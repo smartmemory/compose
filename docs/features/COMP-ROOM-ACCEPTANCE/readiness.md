@@ -4,6 +4,10 @@
 
 The release test is an actual project moving from idea to delivered work with a measured follow-up. Compose owns the project decisions. Stratum owns execution, Cadence owns scheduling and Wiki owns documents. Existing approvals and deep links survive each change. Conversation and future extensions stay outside this release.
 
+## Release scope · December 30
+
+[128 journeys](flows.md) now have individual checkpoints. The 72 earlier checks retain their evidence. The 46 earlier open items plus ten installed checks leave 56 open. P76–P85 cover retained builds, build order, cost, activity and decisions. The [187 backend guarantees](wave-audit.md#backend-inventory) include ARP for activity and DCS for decisions. Neither a mapped source nor an isolated check establishes that the installed journey works.
+
 ## Design approval · December 21
 
 V2.1 sets the suite’s visual target. The dated snapshot walkthrough leaves the production evidence counts below unchanged. Live service acceptance, conversation activation and standalone app redesigns remain separate.
@@ -314,6 +318,19 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 
 - [ ] flow 118 See when and how the roadmap changed
 
+### Release additions · installed verification
+
+- [ ] flow 119 Merge a retained private build · P76 · Inspect the saved copy and destination. Hold a changed revision. Confirm the exact merge, receipt and cleanup after restart.
+- [ ] flow 120 Discard a retained private build · P77 · Show unique files. Cancel without loss, then discard only the reviewed copy in a disposable project. Verify the receipt.
+- [ ] flow 121 Preview and confirm Build all · P78 · Compare the browser and CLI order. Recheck prerequisites at each start and reconcile attempts, independent branches and holds.
+- [ ] flow 122 Manage a feature cost ceiling · P79 · Keep warnings distinct from holds. Change the ceiling, retain unpriced usage as unknown and confirm the correct run resumes.
+- [ ] flow 123 Watch live collaboration · P80 · Expand a live group and compare lane totals with dated readings. Keep the last good reading and age visible during a pause.
+- [ ] flow 124 Replay a selected interval · P81 · The existing reader supplies evidence. Verify the replay cursor and event list across midnight, late arrivals, duplicate events and return from a detail. Hide later outcomes.
+- [ ] flow 125 Trace a handoff to its attempt · P82 · Separate sent and acknowledged times. Match the recipient attempt and return to the same interval. Keep an unmatched transfer unresolved.
+- [ ] flow 126 Answer without leaving Decisions · P83 · Reply in the row. Reconcile a competing answer and a lost acknowledgment. Return to the exact blocked task and distinguish remaining holds.
+- [ ] flow 127 Review and act on an approval in place · P84 · Check responder, scope and revision before acting. Reopen the recorded result and keep changed work waiting for a fresh review.
+- [ ] flow 128 Trace which decision applies · P85 · Trace a scoped replacement from filtered history. Preserve the earlier reason and source. Show ambiguity if current authority cannot be established.
+
 ## Backend guarantees
 
 ### Identity, stores and observations
@@ -323,6 +340,7 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 - [ ] contract AT normalized run step attempt record
 - [ ] contract WK work journal projection
 - [ ] contract WR GET work-control
+- [ ] contract ARP bounded activity and replay records
 - [ ] contract OBS source observation record
 - [ ] contract EV1 GET evidence
 - [ ] contract EV2 GET evidence/:id
@@ -347,6 +365,7 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 - [ ] contract GT2 GET vision/gates/:id
 - [ ] contract GA POST vision/gates/:id/resolve
 - [x] contract NS notify/state read and write · [evidence](verification.md#fleet-warnings-and-owner-questions-on-december-20)
+- [ ] contract DCS decision actions and history
 - [ ] contract DE GET decisions and decisions/ledger-line
 - [x] contract US1 GET usage/seats · [evidence](work-views.md#seat-allowance-evidence)
 - [ ] contract US2 GET usage/credit

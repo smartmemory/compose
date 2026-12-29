@@ -81,7 +81,7 @@ Normalize time to a half-open interval at the data boundary and label the displa
 
 ## Service decisions before coding
 
-Use the existing [observation schema](observation-contract.json) for its roadmap scope. The 185 keys in the service inventory describe requirements. Presence in the register does not establish an implemented route. For every assigned key trace the actual reader, operation, stored result and refresh. Record reuse, extension or missing proof once per key with all consumers. Before extending any interface, first add or update its machine-readable contract in the owning feature folder, for example `docs/features/COMP-V21-4/decision-context-contract.json` (new if needed). Validate both ends before wiring UI. Keep canonical records and existing API, CLI and MCP semantics aligned.
+Use the existing [observation schema](observation-contract.json) for its roadmap scope. The 187 keys in the service inventory describe requirements. Presence in the register does not establish an implemented route. For every assigned key trace the actual reader, operation, stored result and refresh. Record reuse, extension or missing proof once per key with all consumers. Before extending any interface, first add or update its machine-readable contract in the owning feature folder, for example `docs/features/COMP-V21-4/decision-context-contract.json` (new if needed). Validate both ends before wiring UI. Keep canonical records and existing API, CLI and MCP semantics aligned.
 
 | Step | Starting point in Compose (existing) | Evidence needed before the screen can make the claim |
 | --- | --- | --- |
@@ -120,7 +120,7 @@ Keep [001–118](flows.md) and panels P01–P75 intact. The [four additional jou
 
 [126–128 and P83–P85](flows.md#decisions-in-place) bring the V2.1 register to **128 flows and 85 panels**. [Decisions](../COMP-V21-DECISIONS/plan.md) owns the interactive surface. 3A owns approval evidence, 4A resolves scope and replacement, and 6A checks restart, partial reads and direct links.
 
-**DCS · Compose · changed · L · 126, 127, 128.** Join question, gate, approval and history reads with explicit available actions. Preserve existing operation ownership, version comparisons and reply receipts. Keep unknown sources visible. Use the [shared service inventory](wave-audit.md#backend-inventory) and extend its contract before integrating. ARP and DCS supplement the original 185 keys. AR remains the artifact read.
+**DCS · Compose · changed · L · 126, 127, 128.** Join question, gate, approval and history reads with explicit available actions. Preserve existing operation ownership, version comparisons and reply receipts. Keep unknown sources visible. The [shared service inventory](wave-audit.md#backend-inventory) includes ARP and DCS alongside the original 185 keys. AR remains the artifact read.
 
 ## Required regressions from V2.0
 

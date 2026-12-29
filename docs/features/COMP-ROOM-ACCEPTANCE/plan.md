@@ -2,15 +2,15 @@
 
 [Production readiness checklist](readiness.md) · **Related documents** · [Roadmap](../../../ROADMAP.md) · [Feature record](feature.json) · [Shared design](../COMP-ROOM-ACCEPTANCE/design.md) · [Flow register](../COMP-ROOM-ACCEPTANCE/flows.md) · [Shared navigation](../COMP-OVERVIEW-2/plan.md) · [Candidate review](verification.md) · [Work and handoff control](control.md) · [Approved V2.1 design](v2.1.md)
 
-Use V2.1 for visual comparisons and V2 for functional parity. Check all 118 flows across the shared shell and room plans. Record design gaps and live validation separately.
+Use V2.1 for visual comparisons and V2 for functional parity. Check all 128 flows across the shared shell and room plans. Record design gaps and live validation separately.
 
 [Backend plan and data migration](backend-plan.md) · **[Delivery order](wave-audit.md#wave-sequence)** · Check every increment independently. Final sign-off follows the room plans and work recovery. Shell tasks retain their existing COMP-OVERVIEW-2 owner.
 
-**[V2.1](v2.1.md)** · Start in Monitor and follow the linked idea through the suite. Use the original index to check all 118 tasks.
+**[V2.1](v2.1.md)** · Start in Monitor and follow the linked idea through the suite. Use the [release register](v21-parity.csv) to check all 128 tasks and the [panel register](v21-panels.csv) to check 85 interactions.
 
 **V2 functional example** · `review/index.html` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 
-**Inventory** · 001–117 plus [flow 118](../COMP-ROOM-ROADMAP/plan.md#roadmap-history)
+**Inventory** · 001–117, [roadmap history](../COMP-ROOM-ROADMAP/plan.md#roadmap-history) and [119–128](flows.md#v20-release-additions)
 
 **Inspect first** · `src/overview/Overview.jsx` (existing)
 

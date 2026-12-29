@@ -86,16 +86,24 @@ def check_registers():
     names = re.findall(
         r"^\| (\w+) \| [^|]+ \| [^|]+ \| (?:new|changed|existing) \|", baseline, re.M
     )
-    extra = re.findall(r"^\*\*(\w+) · Compose · (?:new|changed) ·", guide, re.M)
+    extensions = re.findall(r"^\*\*(\w+) · Compose · (?:new|changed) ·", guide, re.M)
+    services = set(names)
+    require(len(names) == len(services) == 187, "Missing or duplicate service key")
     require(
-        len(names) == 185 and set(extra) == {"DCS", "ARP"}, "Reconcile service scope"
+        sorted(extensions) == ["ARP", "DCS"] and set(extensions) <= services,
+        "Reconcile activity and decision extensions with the audit",
     )
-    services = set(names + extra)
-    require(len(services) == len(names + extra), "Duplicate service key")
+    tasks = re.findall(r"^\| (\d{3}) \| (.+?) \| [^|]+ \| [^|]+ \| [^|]+ \| ([^|]+) \|", baseline, re.M)
+    require(len(tasks) == len(flows), "Reconcile task counts")
+    by_id = {key: (label, keys) for key, label, keys in tasks}
     used = set()
     for code, flow in flows.items():
         require(
             flow["primary"] and flow["retest"] == "6A", f"Missing assignment for {code}"
+        )
+        require(
+            by_id.get(code) == (flow["task"], flow["backend_keys"]),
+            f"Reconcile task and service links for {code}",
         )
         checks = sorted(k for k, panel in panels.items() if panel["flow"] == code)
         require(

@@ -8,6 +8,8 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 - Run the [Dock service checks](scripts/macos/README.md) in a separate checkout with `npm run test:macos`. Test discovery now checks the Mac runner alongside the default suites.
 
+- Track all 128 [release journeys](docs/features/COMP-ROOM-ACCEPTANCE/readiness.md), including ten new checks for private builds, costs, activity and decisions. Each still requires its own evidence.
+
 - Show both sources when a project question and a queue question share an ID but disagree on author and text. Match questions only to active steps. Flow and Plan next now flag unresolved matches across waves and keep them out of new drafts.
 
 - Open [Compose for macOS](scripts/macos/README.md) from the Dock. Reuse the running project or start it without a terminal, check its status and stop it separately. The launcher keeps its own service record. Project files retain normal permissions and login items stay unchanged.

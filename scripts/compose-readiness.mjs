@@ -28,20 +28,21 @@ function index(list, count, name) {
   return result;
 }
 const ids = (value) => value.split(',').map((s) => s.trim());
+const flowCount = 128;
 const task = ([id]) => /^\d{3}$/.test(id);
 export function inventory(flows = read('flows.md'), audit = read('wave-audit.md')) {
-  const tasks = index(rows(flows).filter(task), 118, 'flow');
+  const tasks = index(rows(flows).filter(task), flowCount, 'flow');
   const table = rows(audit);
-  const paths = index(table.filter(task), 118, 'path');
+  const paths = index(table.filter(task), flowCount, 'path');
   const contracts = index(
     table.filter((row) => row.length === 8 && ['new', 'existing', 'changed'].includes(row[3])),
-    185,
+    187,
     'contract',
   );
   const live = [],
     owners = {},
     missing = [];
-  for (let i = 1; i <= 118; i++) {
+  for (let i = 1; i <= flowCount; i++) {
     const id = String(i).padStart(3, '0');
     const flow = tasks.get(id),
       route = paths.get(id);

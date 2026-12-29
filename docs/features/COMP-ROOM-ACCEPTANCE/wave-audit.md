@@ -1,16 +1,18 @@
 # Compose wave audit · 19 December 2026
 
-[Production readiness checklist](readiness.md) · [118 tasks](flows.md) · [Acceptance plan](plan.md) · [Prior connected checks](verification.md) · [Backend inventory](#backend-inventory) · [What the screens cannot establish](#what-the-screens-cannot-establish)
+[Production readiness checklist](readiness.md) · [128 tasks](flows.md) · [Acceptance plan](plan.md) · [Prior connected checks](verification.md) · [Backend inventory](#backend-inventory) · [What the screens cannot establish](#what-the-screens-cannot-establish)
 
 **Read the roadmap first.** [1A Understand the plan](#1a--understand-the-plan) → [1B Understand the current state](#1b--understand-the-current-state) → [2 Monitor](#2--monitor) → [3 Control](#3--control) → [4 Plan](#4--plan). Start with the eight-task SmartMemory experiment. Retain the accepted frame, links, preferences, approvals and visual fidelity as rooms are rebuilt.
 
 **117 original tasks have a main implementation path. Zero require a candidate just to find that original capability.** This is a reuse count. The redesigned screens are a separate deliverable. The study still runs on fictional records. This source review does not establish end-to-end acceptance for any redesign. Ten specific checks remain open, including a reproducible recovery failure.
 
-**Backend estimate** · [185 entries](#backend-inventory) across five systems. 28 are new to the integration, 127 have a proposed change and 30 can be reused. The 155 new or changed entries are a planning estimate. They include producer records and client contracts as well as service operations. They do not represent 155 missing endpoints or proven defects.
+**Backend estimate** · [187 entries](#backend-inventory) across five systems. 29 are new to the integration, 129 have a proposed change and 29 can be reused. The 158 new or changed entries are a planning estimate. They include producer records and client contracts as well as service operations. They do not represent 158 missing endpoints or proven defects.
 
 [Wave sizes](#wave-sequence) · [Task register](#task-register) · [Open connected checks](#open-connected-checks)
 
 **19 December addition · [Flow 118](../COMP-ROOM-ROADMAP/plan.md#roadmap-history).** The original 117 remain unchanged in scope. The new history screen is example-only. Show the date, time and change first. Place attribution, reason and approvals behind the selected change. The source check for this addition uses Compose `f8075078`. The interactive example is in study commit `65e938e9`. Other source comparisons retain their original pins from 18 December.
+
+**30 December register update.** [119–122](flows.md#v20-release-additions) cover private builds and budgets. [123–125](flows.md#activity-replay) cover activity and handoffs. [126–128](flows.md#decisions-in-place) cover answers, approvals and applicable decisions. Their source locations refer to the release review tree `3842cbff`. For 124 the source is an input to the [Replay candidate](../COMP-V21-REPLAY/plan.md). A source location alone does not close a checkpoint. The [85 panel checks](v21-panels.csv) include P76–P85 for these ten journeys.
 
 ## Scope and evidence
 
@@ -38,10 +40,10 @@ Read-only source comparison. No build, data migration, action, deployment or new
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1A · Understand the plan | 8 | 1 | 2 | 5 | 0 | 7 | 0 | 1 | 0 |
 | 1B · Understand the current state | 8 | 0 | 6 | 2 | 0 | 8 | 0 | 0 | 0 |
-| 2 · Monitor | 62 | 5 | 32 | 25 | 0 | 62 | 0 | 0 | 0 |
-| 3 · Control | 22 | 0 | 4 | 13 | 5 | 22 | 0 | 0 | 0 |
+| 2 · Monitor | 66 | 5 | 33 | 28 | 0 | 65 | 1 | 0 | 0 |
+| 3 · Control | 28 | 0 | 6 | 17 | 5 | 28 | 0 | 0 | 0 |
 | 4 · Plan | 18 | 0 | 10 | 7 | 1 | 18 | 0 | 0 | 0 |
-| Total | 118 | 6 | 54 | 52 | 6 | 117 | 0 | 1 | 0 |
+| Total | 128 | 6 | 57 | 59 | 6 | 126 | 1 | 1 | 0 |
 
 Each task appears once, under the wave that delivers its primary outcome. A read can ship earlier than its action. Sizes cover the remaining integration and checks across the full task. S is direct reuse, M a scoped adapter, L a cross-source interaction and XL a substantial execution or editing contract. Shared work overlaps those estimates. The backend inventory describes the finished product. Its full set of keys is never an entry requirement for a wave.
 
@@ -84,7 +86,7 @@ Use the same 1B readings for all four monitoring destinations. The 55 tasks belo
 | Stratum | 4 | None | 067, 068, 069 | 070 | None |
 | Total | 55 | 3 | 41 | 10 | 1 |
 
-Read all 55 by Monitor. Three already have a 1B path. Of the 62 tasks finishing in wave 2, 41 belong to these four destinations and 21 cover linked evidence, other tools and navigation. The 11 later finishes retain read-only context in Monitor. Their buttons remain inert until their own wave. These are four destinations to check independently, not one 62-task build.
+Read all 55 by Monitor. Three already have a 1B path. Of the original 62 tasks finishing in wave 2, 41 belong to these four destinations and 21 cover linked evidence, other tools and navigation. The 11 later finishes retain read-only context in Monitor. Their buttons remain inert until their own wave. Check those destinations independently. The four additional reads in 123–125 and 128 bring the Monitor wave to 66 tasks. The six actions in 119–122 and 126–127 finish in Control.
 
 - [ ] Monitor shows the actual work, decisions and risk. Compare Flow, Skyline, Board and Lanes, preserve weekly coverage, narrow screens, source timestamps and return focus. Verify 015 against a fresh index and the saved visit mark.
 - [ ] Fleet explains the queue, limiting allowance, usage, sessions and unknown capacity. Cadence ties waits, diary and chains to the scoped unit. Stratum follows an exact run through parallel attempts, evidence and joins. Verify 022 and 094 against connected sources.
@@ -101,7 +103,7 @@ Read all 55 by Monitor. Three already have a 1B path. Of the 62 tasks finishing 
 
 - [ ] Compare initiatives, people, calendars, release constraints, competing files and alternatives. Keep shortlists and scenarios reversible. Show exclusions and unknown estimates. The single-target read in 1A remains independent of these tools.
 - [ ] Enable creation, research, promotion, prioritization, graph organization, relationship editing and mobile changes. Preview semantic changes separately from layout. Reject stale writes and invalid links. Confirm the exact resulting revision through the History view with its timestamp, source and recorded reason where available.
-- [ ] Complete the [acceptance walkthrough](plan.md) across all 118 tasks. Preserve 104, 107 and 115 as connected checks on their respective hosts. Keep approvals, private data boundaries and the return path through every tool.
+- [ ] Complete the [acceptance walkthrough](plan.md) across all 128 tasks. Preserve 104, 107 and 115 as connected checks on their respective hosts. Keep approvals, private data boundaries and the return path through every tool.
 
 **Dependencies and scope.** The arrows in the release order describe usable increments. No whole-room prerequisite should make a reader wait for that room's later editor. The existing frame and final integration links stay in force. The owner has settled the order. This filing grants no additional launch, production cleanup, merge or release authority.
 
@@ -201,6 +203,10 @@ Each ID appears once under its finish wave. The source column points to the orig
 | 110 | Check status remotely | live | L | `src/mobile/tabs/StatusTab.jsx:11` | FL, US1, US2, OG, HE, NS, CF, JF, OBS, MR, RLY | Reconcile remote totals with the same dated desktop selection. |
 | 116 | Inspect the tracker in a separate window | live | M | `src/components/PopoutView.jsx:45` | IT1, IT2, ST1, GT1, GT2, NS, HY, VST, OBS | Restore the precise tracker selection and isolate each window. |
 | 117 | Read a standalone file or graph | live | M | `src/components/PopoutView.jsx:85` | FI, FW | Reopen the requested graph or file safely and remove only its recent entry. |
+| 123 | Watch live collaboration | live | L | `src/components/cockpit/ops/LiveWorkView.jsx:435` | ARP, JF, OBS, WR, WK, LH | P80 · Expand a live group and compare lane totals with dated readings. Keep the last good reading and age visible during a pause. |
+| 124 | Replay a selected interval | candidate | L | `lib/roadmap-activity.js:144` | ARP, JF, OBS, WK, LH | P81 · The existing reader supplies evidence. Verify the replay cursor and event list across midnight, late arrivals, duplicate events and return from a detail. Hide later outcomes. |
+| 125 | Trace a handoff to its attempt | live | M | `src/overview/Handoffs.jsx:45` | ARP, RLY, WR, WK, LR, OBS | P82 · Separate sent and acknowledged times. Match the recipient attempt and return to the same interval. Keep an unmatched transfer unresolved. |
+| 128 | Trace which decision applies | live | L | `src/components/cockpit/DecisionsPane.jsx:4` | DCS, DE, WD1, WD2, WX | P85 · Trace a scoped replacement from filtered history. Preserve the earlier reason and source. Show ambiguity if current authority cannot be established. |
 
 ### 3 · Control tasks
 
@@ -228,6 +234,12 @@ Each ID appears once under its finish wave. The source column points to the orig
 | 105 | Set display or connect a phone | live | M | `src/components/cockpit/DisplayMenu.jsx:8` | ST1, ST2, PA | Keep local appearance separate from device enrollment. |
 | 106 | Configure defaults and policy | live | L | `src/components/vision/SettingsPanel.jsx:46` | ST1, ST2, ST3, PO, RC | Show inheritance and effective restrictions independently of stored defaults. |
 | 115 | Pair a device | live * | L | `src/mobile/pages/PairPage.jsx:53` | PA, PDV | Test reconnect, expiry and revocation against the paired device. |
+| 119 | Merge a retained private build | live | L | `server/build-work-actions.js:54` | BH, HIS, LR | P76 · Inspect the saved copy and destination. Hold a changed revision. Confirm the exact merge, receipt and cleanup after restart. |
+| 120 | Discard a retained private build | live | M | `server/build-work-actions.js:56` | BH, HIS, LR | P77 · Show unique files. Cancel without loss, then discard only the reviewed copy in a disposable project. Verify the receipt. |
+| 121 | Preview and confirm Build all | live | L | `server/build-routes.js:243` | BS, BA, BH, LR, LS | P78 · Compare the browser and CLI order. Recheck prerequisites at each start and reconcile attempts, independent branches and holds. |
+| 122 | Manage a feature cost ceiling | live | L | `server/budget-routes.js:94` | BU, BA, BS, ABS | P79 · Keep warnings distinct from holds. Change the ceiling, retain unpriced usage as unknown and confirm the correct run resumes. |
+| 126 | Answer without leaving Decisions | live | M | `src/overview/Overview.jsx:345` | DCS, OG, OA, RS, OBS | P83 · Reply in the row. Reconcile a competing answer and a lost acknowledgment. Return to the exact blocked task and distinguish remaining holds. |
+| 127 | Review and act on an approval in place | live | L | `src/overview/Approvals.jsx:15` | DCS, GT1, GT2, GA, AR, RV | P84 · Check responder, scope and revision before acting. Reopen the recorded result and keep changed work waiting for a fresh review. |
 
 ### 4 · Plan tasks
 
@@ -254,7 +266,7 @@ Each ID appears once under its finish wave. The source column points to the orig
 
 ## Backend inventory
 
-[Backend build order and one-time migration](backend-plan.md) · [Local 1A implementation evidence](../COMP-ROOM-ROADMAP/reader-checks.md#backend-verification). The original inventory below remains the planning baseline.
+[Backend build order and one-time migration](backend-plan.md) · [Local 1A implementation evidence](../COMP-ROOM-ROADMAP/reader-checks.md#backend-verification). The 185 original entries and the Activity Replay and Decisions extensions share one register.
 
 One entry per shared contract or changed operation, with its consuming task IDs across all waves. Changed HTTP operations have individual keys. Unchanged related reads can share a key. Related operations can share one requirement. Proposed reads and writes without an existing URI are described by intent so the implementer can extend the current service. Sizes describe integration complexity per entry. Related operations share work. HTTP names are relative to /api/. File suffixes after a comma are additional line numbers. New means added to the main integration contract, including pilot-only work. Changed means extend or verify the stated guarantee before reuse. Existing means wire through without a planned service change. These are estimates, not claims that an upstream implementation lacks every field.
 
@@ -262,23 +274,23 @@ Owner means the proposed system responsible for the guarantee. Compose owns host
 
 | System | Entries | New | Changed | Existing | S | M | L | XL |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Compose | 154 | 18 | 108 | 28 | 25 | 90 | 38 | 1 |
+| Compose | 156 | 19 | 110 | 27 | 25 | 90 | 40 | 1 |
 | Stratum | 10 | 4 | 5 | 1 | 1 | 3 | 5 | 1 |
 | Cadence | 8 | 2 | 5 | 1 | 0 | 6 | 2 | 0 |
 | SmartMemory | 7 | 1 | 6 | 0 | 0 | 7 | 0 | 0 |
 | ops tools | 6 | 3 | 3 | 0 | 0 | 2 | 4 | 0 |
-| Total | 185 | 28 | 127 | 30 | 26 | 108 | 49 | 2 |
+| Total | 187 | 29 | 129 | 29 | 26 | 108 | 51 | 2 |
 
 ### Identity, stores and observations
 
 | Key | Route, store or record | Owner | Status | Size | Task IDs | Required guarantee or integration | Evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| RS | records.json and records.schema.json | Compose | changed | L | 001, 002, 003, 007, 019, 027, 029, 041, 046, 047, 051, 052, 056, 059, 060, 067, 068, 071, 075, 076, 079, 085, 097, 098, 099, 100, 109, 112 | Extend job and unit references with scoped work and attempt keys. Retain decision and ask transitions and evidence. | `lib/records.js:3` |
-| JF | job registry → event log | ops tools | changed | L | 001, 002, 008, 009, 019, 023, 027, 028, 029, 047, 052, 056, 059, 060, 064, 066, 067, 068, 071, 075, 076, 078, 080, 081, 092, 095, 100, 110, 112 | Carry immutable workspace, project, wave, step, attempt, event ID and observation time through emission and replay. Quarantine ambiguous legacy joins. | `O:claude/scripts/jobs.py:300` |
+| RS | records.json and records.schema.json | Compose | changed | L | 001, 002, 003, 007, 019, 027, 029, 041, 046, 047, 051, 052, 056, 059, 060, 067, 068, 071, 075, 076, 079, 085, 097, 098, 099, 100, 109, 112, 126 | Extend job and unit references with scoped work and attempt keys. Retain decision and ask transitions and evidence. | `lib/records.js:3` |
+| JF | job registry → event log | ops tools | changed | L | 001, 002, 008, 009, 019, 023, 027, 028, 029, 047, 052, 056, 059, 060, 064, 066, 067, 068, 071, 075, 076, 078, 080, 081, 092, 095, 100, 110, 112, 123, 124 | Carry immutable workspace, project, wave, step, attempt, event ID and observation time through emission and replay. Quarantine ambiguous legacy joins. | `O:claude/scripts/jobs.py:300` |
 | AT | normalized run step attempt record | Stratum | new | L | 002, 029, 052, 056, 059, 060, 067, 068, 100, 112 | Expose parent, definition revision, branch inputs, prior passes, verdict, usage refs and successor. Preserve original trace. | `src/lib/clients/stratum.js:49` |
-| WK | work journal projection | Compose | changed | L | 001, 002, 019, 027, 047, 056, 071, 075, 076 | Promote pilot links to a reconciled read model with responsibility, due check and separate offer, receipt, acceptance and evidence. Reuse RS. | `P:lib/work-control.js:19` |
-| WR | GET work-control | Compose | new | L | 001, 002, 056 | Pilot is opt-in. Return authorized workspace snapshot, unresolved identities, version, last success and degraded sources. Keep reads independent of edit permission. | `P:server/work-control-routes.js:42` |
-| OBS | source observation record | Compose | new | L | 001, 002, 003, 008, 009, 012, 013, 015, 016, 017, 018, 019, 020, 021, 022, 023, 024, 025, 026, 027, 028, 029, 040, 047, 052, 056, 060, 064, 065, 066, 067, 068, 071, 074, 075, 076, 077, 078, 080, 081, 091, 092, 094, 095, 100, 107, 110, 112, 116, 118 | Per scope and source expose revision, coverage interval, read time, error, stale flag and cursor. Reject older responses. Shared contract, no second event log. | `S:design/compose-ux/SPECIFICATIONS.md:20` |
+| WK | work journal projection | Compose | changed | L | 001, 002, 019, 027, 047, 056, 071, 075, 076, 123, 124, 125 | Promote pilot links to a reconciled read model with responsibility, due check and separate offer, receipt, acceptance and evidence. Reuse RS. | `P:lib/work-control.js:19` |
+| WR | GET work-control | Compose | new | L | 001, 002, 056, 123, 125 | Pilot is opt-in. Return authorized workspace snapshot, unresolved identities, version, last success and degraded sources. Keep reads independent of edit permission. | `P:server/work-control-routes.js:42` |
+| OBS | source observation record | Compose | new | L | 001, 002, 003, 008, 009, 012, 013, 015, 016, 017, 018, 019, 020, 021, 022, 023, 024, 025, 026, 027, 028, 029, 040, 047, 052, 056, 060, 064, 065, 066, 067, 068, 071, 074, 075, 076, 077, 078, 080, 081, 091, 092, 094, 095, 100, 107, 110, 112, 116, 118, 123, 124, 125, 126 | Per scope and source expose revision, coverage interval, read time, error, stale flag and cursor. Reject older responses. Shared contract, no second event log. | `S:design/compose-ux/SPECIFICATIONS.md:20` |
 | EV1 | GET evidence | Compose | changed | M | 002, 007, 012, 056, 093 | Return revision, subject, step, attempt, originating check and accessible locator. Do not promote a receipt to verification. | `server/evidence-routes.js:16` |
 | EV2 | GET evidence/:id | Compose | changed | M | 002, 007, 012, 056, 093 | Return revision, subject, step, attempt, originating check and accessible locator. Do not promote a receipt to verification. | `server/evidence-routes.js:29` |
 | ED | typed work ↔ feature ↔ evidence relation record | Compose | changed | L | 003, 041, 046, 052, 079, 085, 109, 118 | Preserve many-to-many scoped IDs, source and status including unknown, disputed and intentionally unlinked. | `P:server/work-control-routes.js:12` |
@@ -290,7 +302,8 @@ Owner means the proposed system responsible for the guarantee. Compose owns host
 | UR | GET units/:id/record | Compose | changed | M | 002, 019, 027, 047, 071, 075, 076 | Resolve one scoped attempt and retain prior attempts and independent milestone evidence. | `server/unit-record-routes.js:168` |
 | UF | GET units/:id/file | Compose | changed | M | 019, 027 | Address the exact brief or report revision and distinguish missing from inaccessible. | `server/unit-record-routes.js:177` |
 | RB | GET ribbon | Compose | changed | M | 012, 021, 022, 025 | Bind intervals to source events and identify unrecorded coverage. | `server/ribbon-routes.js:225` |
-| LH | historical lane, queue and wait observations | Cadence | new | L | 016, 017, 021, 022, 026, 072, 073 | Persist dated state changes with reasons and coverage for replay. Do not backfill unknown intervals from today's belt. | `lib/ribbon-feed.js:3` |
+| ARP | bounded activity and replay records | Compose | new | L | 123, 124, 125 | Keep one project, interval, coverage and stable event cursor across live and replay views. Reconcile later evidence without revealing future outcomes. | `lib/roadmap-activity.js:144` · [Activity contract](v21-build.md#v21-activity-addition) |
+| LH | historical lane, queue and wait observations | Cadence | new | L | 016, 017, 021, 022, 026, 072, 073, 123, 124 | Persist dated state changes with reasons and coverage for replay. Do not backfill unknown intervals from today's belt. | `lib/ribbon-feed.js:3` |
 | OP | GET ops-status/index and ops-status/:name/data | Compose | existing | S | 024, 077 | Use available lane pages and their published timestamps. | `server/ops-status-routes.js:141,142` |
 
 ### Fleet, decisions and capacity
@@ -298,13 +311,14 @@ Owner means the proposed system responsible for the guarantee. Compose owns host
 | Key | Route, store or record | Owner | Status | Size | Task IDs | Required guarantee or integration | Evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | FL | GET fleet | Compose | changed | L | 001, 008, 009, 023, 028, 064, 066, 075, 078, 080, 081, 092, 095, 110 | Join jobs, sessions and seats by scoped IDs. Preserve partial sources, duplicates and unknown attribution outside confirmed totals. | `server/fleet-routes.js:428` |
-| OG | GET fleet/owner-gates | Compose | changed | M | 001, 007, 078, 092, 093, 110 | Return request version, allowed replies, evidence and affected handoff. | `server/fleet-routes.js:447` |
-| OA | POST fleet/owner-answer | Compose | changed | M | 007, 092, 095 | Reject changed or already answered questions and return an authoritative answer receipt. | `server/fleet-routes.js:452` |
-| GT1 | GET vision/gates | Compose | changed | M | 007, 029, 030, 069, 092, 093, 095, 114, 116 | Filter to the selected scope and return a version for each open gate. | `server/vision-routes.js:1065` |
-| GT2 | GET vision/gates/:id | Compose | changed | M | 007, 029, 030, 069, 092, 093, 095, 114, 116 | Supply the exact snapshot, supersession state, authority and expected version for this request. | `server/vision-routes.js:1155` |
-| GA | POST vision/gates/:id/resolve | Compose | changed | L | 030, 093, 114 | Check current revision and authority atomically. Return the stored outcome on replay. | `server/vision-routes.js:1170` |
+| OG | GET fleet/owner-gates | Compose | changed | M | 001, 007, 078, 092, 093, 110, 126 | Return request version, allowed replies, evidence and affected handoff. | `server/fleet-routes.js:447` |
+| OA | POST fleet/owner-answer | Compose | changed | M | 007, 092, 095, 126 | Reject changed or already answered questions and return an authoritative answer receipt. | `server/fleet-routes.js:452` |
+| GT1 | GET vision/gates | Compose | changed | M | 007, 029, 030, 069, 092, 093, 095, 114, 116, 127 | Filter to the selected scope and return a version for each open gate. | `server/vision-routes.js:1065` |
+| GT2 | GET vision/gates/:id | Compose | changed | M | 007, 029, 030, 069, 092, 093, 095, 114, 116, 127 | Supply the exact snapshot, supersession state, authority and expected version for this request. | `server/vision-routes.js:1155` |
+| GA | POST vision/gates/:id/resolve | Compose | changed | L | 030, 093, 114, 127 | Check current revision and authority atomically. Return the stored outcome on replay. | `server/vision-routes.js:1170` |
 | NS | notify/state read and write | Compose | existing | S | 092, 095, 110, 116 | Keep dismissal local to alert state. Read the source for disposition. | `server/notify-state-routes.js:152,156` |
-| DE | GET decisions and decisions/ledger-line | Compose | existing | S | 063, 073, 118 | Resolve source lines in the selected workspace. | `server/decisions-routes.js:154,128` |
+| DCS | decision actions and history | Compose | changed | L | 126, 127, 128 | Join questions, gates and scoped history. Use permitted actions and versioned receipts from the actual owner. Keep unreadable sources explicit. | `src/overview/RoomDecisions.jsx:11` · [Decision contract](v21-build.md#decisions-in-place) |
+| DE | GET decisions and decisions/ledger-line | Compose | existing | S | 063, 073, 118, 128 | Resolve source lines in the selected workspace. | `server/decisions-routes.js:154,128` |
 | US1 | GET usage/seats | Compose | changed | M | 001, 008, 023, 025, 081, 110 | Preserve sample time, account, limits, reset windows, unknown and retired seats. | `server/usage-routes.js:183` |
 | US2 | GET usage/credit | Compose | changed | M | 001, 023, 025, 081, 110 | Preserve sample time, account, limits, reset windows, unknown and retired seats. | `server/usage-routes.js:175` |
 | UH | GET usage/hourly | Compose | changed | M | 028, 080 | Include time zone, completeness, bucket boundaries and drill-through keys. | `server/usage-routes.js:179` |
@@ -331,8 +345,8 @@ Owner means the proposed system responsible for the guarantee. Compose owns host
 
 | Key | Route, store or record | Owner | Status | Size | Task IDs | Required guarantee or integration | Evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| BA | GET build/state | Compose | changed | M | 029, 056, 060, 100, 112 | Separate missing, unreadable and inactive. Include workflow revision and attempt ID. | `server/vision-server.js:216` |
-| BH | GET builds | Compose | changed | M | 029, 059, 112 | Group by subject with separately addressable attempts and restart provenance. | `server/build-routes.js:50` |
+| BA | GET build/state | Compose | changed | M | 029, 056, 060, 100, 112, 121, 122 | Separate missing, unreadable and inactive. Include workflow revision and attempt ID. | `server/vision-server.js:216` |
+| BH | GET builds | Compose | changed | M | 029, 059, 112, 119, 120, 121 | Group by subject with separately addressable attempts and restart provenance. | `server/build-routes.js:50` |
 | SR1 | GET stratum-ui/runs | Stratum | changed | L | 067, 068 | Read the recorded DAG, exact revision, attempt evidence and failed or waiting joins. | `src/lib/clients/stratum.js:47` |
 | SR2 | GET stratum-ui/runs/:id | Stratum | changed | L | 052, 056, 060, 067, 068 | Read the recorded DAG, exact revision, attempt evidence and failed or waiting joins. | `src/lib/clients/stratum.js:49` |
 | SG | stratum-ui/gates | Stratum | changed | M | 069 | Return exact Compose gate ID where known and a scoped fallback when unknown. | `src/lib/clients/stratum.js:54` |
@@ -364,14 +378,14 @@ Owner means the proposed system responsible for the guarantee. Compose owns host
 | DV2 | POST design/revise | Compose | changed | M | 053 | Retain former options, decision and successor revision. | `server/design-routes.js:505` |
 | VA | GET validate | Compose | changed | M | 061 | Bind results and missing checks to the head being reviewed. | `server/validate-routes.js:41` |
 | QA | GET qa-scope | Compose | changed | M | 062 | Include compared revisions and mapping coverage. Separate suggestions from test results. | `server/qa-scope-routes.js:38` |
-| RV | revision and release evidence record | ops tools | new | L | 030, 061, 062, 093, 101 | Collect independent review, checks, merge, deploy, environment and read-back evidence for the exact cut. Preserve failures. | `S:design/compose-ux/SPECIFICATIONS.md:125` |
-| AR | GET vision/items/:id/artifacts | Compose | changed | L | 030, 101 | Expose base, head and actual file delta with immutable locators. | `server/vision-routes.js:1035` |
+| RV | revision and release evidence record | ops tools | new | L | 030, 061, 062, 093, 101, 127 | Collect independent review, checks, merge, deploy, environment and read-back evidence for the exact cut. Preserve failures. | `S:design/compose-ux/SPECIFICATIONS.md:125` |
+| AR | GET vision/items/:id/artifacts | Compose | changed | L | 030, 101, 127 | Expose base, head and actual file delta with immutable locators. | `server/vision-routes.js:1035` |
 | RT | retry scope preview | Stratum | new | L | 059 | Calculate exact rerun set, retained passes, invalidated outputs and join requirements. | `S:design/compose-ux/SPECIFICATIONS.md:109` |
 | LL | GET launch/list | Compose | existing | S | 098 | Enumerate scoped filed units and wave steps. | `server/launch-scope-routes.js:165` |
 | LP | GET launch/plan | Compose | changed | L | 051, 097, 098, 099, 112 | Cover all entry modes with revision, scope hash, workflow, accepted set, exclusions, order, policy and holds. | `server/launch-scope-routes.js:170` |
 | LU | POST launch | Compose | changed | L | 098 | Revalidate filed scope and return durable receipt or explicit refusal. | `server/launch-scope-routes.js:182` |
-| BS | POST build/start | Compose | changed | L | 051, 059, 097, 099, 112 | Converge all modes on the same reviewed plan and reject scope drift. | `server/build-routes.js:61` |
-| LR | execution receipt store | Compose | new | L | 051, 059, 097, 098, 099, 112 | Persist request ID, exact plan, acceptance or refusal, run and successor before retry. Reconcile unknown outcomes after disconnect. | `S:design/compose-ux/SPECIFICATIONS.md:145` |
+| BS | POST build/start | Compose | changed | L | 051, 059, 097, 099, 112, 121, 122 | Converge all modes on the same reviewed plan and reject scope drift. | `server/build-routes.js:61` |
+| LR | execution receipt store | Compose | new | L | 051, 059, 097, 098, 099, 112, 119, 120, 121, 125 | Persist request ID, exact plan, acceptance or refusal, run and successor before retry. Reconcile unknown outcomes after disconnect. | `S:design/compose-ux/SPECIFICATIONS.md:145` |
 
 ### Planning, research and links
 
@@ -432,9 +446,9 @@ Owner means the proposed system responsible for the guarantee. Compose owns host
 | WQ | POST wiki/query/:name | Compose | existing | M | 052, 082, 084, 085, 086, 087 | Use scoped search, feature_hub, decisions, decisions_page, sources_page, features_page and docs_by_area. | `server/wiki-routes.js:305` |
 | WF | POST wiki/query/ledger | Compose | existing | S | 088 | Use ledger range and cursor, separate from upcoming calls. | `src/lib/clients/wiki.js:35` |
 | WG | POST wiki/query/graph | Compose | changed | L | 083 | Support bounded authorized subgraphs, stable cursors and revision across expansion. | `server/wiki-routes.js:246` |
-| WD1 | GET wiki/note | Compose | changed | M | 041, 050, 052, 063, 086, 087, 088, 089 | Resolve path, source revision, moved anchors and supersession without leaking restricted text. | `server/wiki-routes.js:265` |
-| WD2 | POST wiki/query/doc_by_path | Compose | changed | M | 041, 050, 063, 086, 087, 088, 089 | Resolve path, source revision, moved anchors and supersession without leaking restricted text. | `server/wiki-routes.js:280` |
-| WX | Wiki index identity and visibility record | SmartMemory | changed | M | 041, 050, 052, 063, 082, 083, 084, 085, 086, 087, 088, 089 | Supply index cut, last successful sync, scope, access and partial coverage to the Compose proxy. | `S:design/compose-ux/SPECIFICATIONS.md:170` |
+| WD1 | GET wiki/note | Compose | changed | M | 041, 050, 052, 063, 086, 087, 088, 089, 128 | Resolve path, source revision, moved anchors and supersession without leaking restricted text. | `server/wiki-routes.js:265` |
+| WD2 | POST wiki/query/doc_by_path | Compose | changed | M | 041, 050, 063, 086, 087, 088, 089, 128 | Resolve path, source revision, moved anchors and supersession without leaking restricted text. | `server/wiki-routes.js:280` |
+| WX | Wiki index identity and visibility record | SmartMemory | changed | M | 041, 050, 052, 063, 082, 083, 084, 085, 086, 087, 088, 089, 128 | Supply index cut, last successful sync, scope, access and partial coverage to the Compose proxy. | `S:design/compose-ux/SPECIFICATIONS.md:170` |
 | FI | GET files and file | Compose | changed | S | 050, 100, 117 | [List by configured feature folder](feature-documents.md#file-service) and verify the selected version before reading. | `server/file-watcher.js:165,128` |
 | JR | GET journal and changelog | Compose | existing | S | 090 | Keep source kind, feature and date on each entry. | `server/journal-routes.js:58,70` |
 | JW | POST journal | Compose | changed | S | 090 | Return durable note identity for confirmation after a lost reply. | `server/journal-routes.js:83` |
@@ -464,7 +478,7 @@ Owner means the proposed system responsible for the guarantee. Compose owns host
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | HY | /ws/vision initial state and updates | Compose | changed | L | 012, 056, 100, 112, 116 | Resume by scoped revision after a gap. Reconcile the initial read with late, duplicate and out-of-order events. | `server/vision-server.js:445,463` |
 | FW | file watcher subscription | Compose | existing | S | 117 | Keep a window on its selected source and close stale subscriptions. | `src/components/PopoutView.jsx:98` |
-| BU | GET lifecycle/budget | Compose | changed | M | 060, 095 | Identify measured work and configured ceilings separately, including missing prices. | `server/vision-routes.js:1417` |
+| BU | GET lifecycle/budget | Compose | changed | M | 060, 095, 122 | Identify measured work and configured ceilings separately, including missing prices. | `server/vision-routes.js:1417` |
 | CP | GET completions and POST vision/items/:id/completion-projection | Compose | existing | M | 041 | Use recorded completion and its verified projection. A read must never trigger a projection. | `server/vision-routes.js:146,245` |
 | FC | POST fleet/projects | Compose | changed | M | 031 | Validate project identity and refresh the catalog before changing scope. | `server/process-routes.js:359` |
 | HR | POST environment-health/repair-hooks | Compose | existing | S | 094 | Explicit local repair only. Refresh health to confirm the result. | `server/health-routes.js:211` |
@@ -476,20 +490,20 @@ Owner means the proposed system responsible for the guarantee. Compose owns host
 | VST | vision-state.json | Compose | changed | L | 007, 029, 030, 034, 042, 043, 045, 046, 048, 069, 091, 092, 093, 095, 096, 100, 111, 114, 116 | Preserve persisted items, connections and gates. Add revision preconditions and scope for concurrent reads and edits. | `server/vision-store.js:21,22` |
 | MR | optional SmartMemory mirror queue | Compose | existing | S | 001, 007, 078, 092, 093, 110 | Keep ask and decision copies asynchronous. A queued copy is not an acknowledgement by a person. | `lib/records-sm-mirror.js:4` |
 | AP | agent/proxy/stream, session, message, interrupt and session/status | Compose | existing | S | 048, 103, 107, 114 | Reuse scoped transport. Validate each upstream session separately from proxy availability. | `server/remote-utils.js:57,58,59,60,61` |
-| RLY | ops event envelope | ops tools | changed | M | 001, 002, 008, 009, 019, 023, 027, 028, 029, 047, 052, 056, 059, 060, 064, 066, 067, 068, 071, 075, 076, 078, 080, 081, 092, 095, 100, 110, 112 | Keep source ID, time and actor through deduplication. Expose missed or degraded publications for replay. | `O:claude/scripts/ev_emit.py:383` |
+| RLY | ops event envelope | ops tools | changed | M | 001, 002, 008, 009, 019, 023, 027, 028, 029, 047, 052, 056, 059, 060, 064, 066, 067, 068, 071, 075, 076, 078, 080, 081, 092, 095, 100, 110, 112, 125 | Keep source ID, time and actor through deduplication. Expose missed or degraded publications for replay. | `O:claude/scripts/ev_emit.py:383` |
 | PSW | POST project/switch | Compose | changed | M | 031, 035 | Return the bound workspace generation and reject stale follow-up navigation. | `server/index.js:230` |
 | PCU | GET project | Compose | existing | S | 031, 035 | Read the current binding independently of the configured catalog. | `server/index.js:211` |
 | GX | GET export/roadmap-graph | Compose | changed | M | 043 | Export only the authorized selection with version, filters and provenance. | `server/graph-export.js:63` |
 | GS | POST export/roadmap-graph/save | Compose | changed | M | 043 | Validate scope and output destination and return the saved revision. | `server/graph-export.js:73` |
-| ABS | active-build.json | Compose | changed | M | 029, 056, 060, 100, 112 | Persist workflow version, active scope, attempt and last verified event. | `server/vision-server.js:217` |
-| HIS | build history record | Compose | changed | M | 029, 059, 112 | Keep predecessor, successor, failure, accepted scope and evidence IDs. | `server/build-routes.js:53` |
+| ABS | active-build.json | Compose | changed | M | 029, 056, 060, 100, 112, 122 | Persist workflow version, active scope, attempt and last verified event. | `server/vision-server.js:217` |
+| HIS | build history record | Compose | changed | M | 029, 059, 112, 119, 120 | Keep predecessor, successor, failure, accepted scope and evidence IDs. | `server/build-routes.js:53` |
 
 ### Additional operations for the proposed records
 
 | Key | Route, store or record | Owner | Status | Size | Task IDs | Required guarantee or integration | Evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | RX | retry commit operation | Stratum | new | XL | 059 | Accept only the reviewed attempt and scope, then return the new or already-created successor. | `S:design/compose-ux/SPECIFICATIONS.md:109` |
-| LS | execution status lookup | Compose | new | M | 051, 059, 097, 098, 099, 112 | Read the receipt by request ID before resubmitting, including refused, unknown and pending states. [Filed launches verified locally](work-views.md#recover-a-filed-launch). Lifecycle, retry and batch coverage remains open. | [Lookup](../../../lib/roadmap-launch-receipts.js) |
+| LS | execution status lookup | Compose | new | M | 051, 059, 097, 098, 099, 112, 121 | Read the receipt by request ID before resubmitting, including refused, unknown and pending states. [Filed launches verified locally](work-views.md#recover-a-filed-launch). Lifecycle, retry and batch coverage remains open. | [Lookup](../../../lib/roadmap-launch-receipts.js) |
 | LO | guidance exposure and outcome record | Compose | new | L | 064, 065, 066 | Link the later run, observed adoption, measure and comparable cohort to the actual guidance revision. | `S:design/compose-ux/SPECIFICATIONS.md:137` |
 | LG | guidance history read | Compose | new | M | 064, 065, 066 | Read evidence, prior revisions, comparison population, missing follow-up and review status together. [Partial](work-views.md#lesson-history) via Stratum and Compose. Cohorts and actual use remain open. | `S:design/compose-ux/SPECIFICATIONS.md:137` |
 | LD | guidance review operation | Compose | new | L | 064, 065, 066 | Record proposal, decision, rationale, affected population, review date and withdrawal separately. Never auto-apply a correlation. | `S:design/compose-ux/SPECIFICATIONS.md:137` |

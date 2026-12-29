@@ -10,7 +10,7 @@ The 16 December 2026 inventory assigns each original task to one primary UX plan
 | UX review | 0 | Finish the interaction and review the remaining design question in its plan. |
 | Live check | 10 | Verify real behavior with the necessary permissions and data. |
 
-These counts describe the original design review. The 17 V2.1 views group tasks across rooms. Keep all 118 flow IDs and check the readiness record for production evidence.
+These counts describe the original design review. The 17 V2.1 views group tasks across rooms. Keep the original 118 IDs. The ten additions below bring the release register to 128 flows and 85 panel checks. See the readiness record for production evidence.
 
 ## Overview
 
@@ -229,18 +229,18 @@ The original 118 study flows retain their numbers. These paths extend [the parit
 
 These V2.1 journeys extend the original study and V2.0 additions. They require recorded evidence and cannot trigger delivery or execution.
 
-| ID | Task | Journey | Panel |
-| --- | --- | --- | --- |
-| 123 | Watch live collaboration | Monitor → Flow → Activity → Live → expand group → inspect active lane | P80 |
-| 124 | Replay a selected interval | Skyline → Flow → Activity → Replay → scrub and step → return to the same interval | P81 |
-| 125 | Trace a handoff to its attempt | Flow → Activity → transfer → inspect receipt or wait → open exact attempt → return | P82 |
+| ID | Task | Journey | Primary plan | Next check |
+| --- | --- | --- | --- | --- |
+| 123 | Watch live collaboration | Monitor → Flow → Activity → Live → expand group → inspect active lane | [Replay](../COMP-V21-REPLAY/plan.md) | P80 and installed retest in 6A |
+| 124 | Replay a selected interval | Skyline → Flow → Activity → Replay → scrub and step → return to the same interval | [Replay](../COMP-V21-REPLAY/plan.md) | P81 and installed retest in 6A |
+| 125 | Trace a handoff to its attempt | Flow → Activity → transfer → inspect receipt or wait → open exact attempt → return | [Replay](../COMP-V21-REPLAY/plan.md) | P82 and installed retest in 6A |
 
 ## Decisions in place
 
 [Feature plan](../COMP-V21-DECISIONS/plan.md) · [Release guide](v21-build.md#decisions-in-place) · [Panel checks](v21-panels.csv)
 
-| ID | Task | Journey | Panel |
-| --- | --- | --- | --- |
-| 126 | Answer without leaving Decisions | Needs you → see affected work and wait → choose an option or reply → verify receipt | P83 |
-| 127 | Review and act on an approval in place | Needs you → review exact change → use permitted action → reopen the recorded result | P84 |
-| 128 | Trace which decision applies | In effect → affected work → replacement → earlier reason and source → return to filtered History | P85 |
+| ID | Task | Journey | Primary plan | Next check |
+| --- | --- | --- | --- | --- |
+| 126 | Answer without leaving Decisions | Needs you → see affected work and wait → choose an option or reply → verify receipt | [Decisions](../COMP-V21-DECISIONS/plan.md) | P83 and installed retest in 6A |
+| 127 | Review and act on an approval in place | Needs you → review exact change → use permitted action → reopen the recorded result | [Decisions](../COMP-V21-DECISIONS/plan.md) | P84 and installed retest in 6A |
+| 128 | Trace which decision applies | In effect → affected work → replacement → earlier reason and source → return to filtered History | [Decisions](../COMP-V21-DECISIONS/plan.md) | P85 and installed retest in 6A |
