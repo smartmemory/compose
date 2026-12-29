@@ -38,6 +38,9 @@ Build alongside [Activity Replay](../COMP-V21-REPLAY/plan.md). Share the selecte
 
 Link Skyline, Trend, Calendar, Board and the lane heatmap through one interval. Keep the count and its rows together. Show what changed on Project Home before advancing the visit marker.
 
+- [x] A02-N1 · Verify [Project Home](../../../src/components/cockpit/what/ProjectNews.jsx) (new) with [packaged browser journeys](../../../e2e/project-news.spec.js) (new). Cover empty trackers, same-second arrivals, retries, repeated IDs, keyboard return and searching past the first page. The [landing report](../../../src/components/cockpit/what/landingReport.js) (new) uses one project reading for both the summary and the list.
+- [ ] Confirm the installed view against a connected queue. Check that leaving one project keeps another project’s visit unchanged.
+
 - Trace or reuse `src/components/ribbon/DayView.jsx` (existing)
 - Trace or reuse `src/components/cockpit/ops/looks/SkylineLook.jsx` (existing)
 - Trace or reuse `src/components/cockpit/ops/looks/FlowLook.jsx` (existing)

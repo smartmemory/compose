@@ -57,6 +57,8 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 - Inspect a task in Monitor to see the attempts Compose can still verify, including duration, agent, session and checkout history. Lane and machine appear when recorded. An older observation shows the last known state. Refresh keeps your selection. A new recorded result closes the inspector. A retry can replace an earlier claim and leave that attempt unavailable.
 
+- See what landed since your last visit in [Projects](docs/features/COMP-V21-2/plan.md), even with an empty tracker. Browse by title, unit or lane and open the exact record. A failed reading keeps your place.
+
 - Pick up a shared roadmap edit made just as a project opens or its file watch restarts. The open page catches up without another edit or a manual refresh.
 
 - Run the [Dock service checks](scripts/macos/README.md) in a separate checkout with `npm run test:macos`. Test discovery now checks the Mac runner alongside the default suites.

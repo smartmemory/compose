@@ -122,18 +122,37 @@ export function whatCounts(raw) {
 export const lastVisitKey = (project) => `${LAST_VISIT_KEY}:${project}`;
 
 /** The stored mark of one project; null when absent or storage throws. One far ahead of the clock is no mark: it would hide every landing until then. */
-export function readLastVisit(project, storage = globalThis.localStorage) {
+export function readLastVisit(project, storage) {
   if (!project) return null;
   try {
-    const n = Number(storage?.getItem(lastVisitKey(project)));
+    const n = Number((storage ?? globalThis.localStorage)?.getItem(lastVisitKey(project)));
     return Number.isFinite(n) && n > 0 && n < Date.now() + 3_600_000 ? n : null;
   } catch { return null; }
 }
 
 /** `coversTo`: epoch ms the answer shown last covers; anything else (nothing was shown) leaves the mark where it is. */
-export function saveLastVisit(project, coversTo, storage = globalThis.localStorage) {
+export function saveLastVisit(project, coversTo, storage, boundary) {
   if (!project || !Number.isFinite(coversTo)) return;
-  try { storage?.setItem(lastVisitKey(project), String(coversTo)); } catch { /* storage denied */ }
+  try {
+    const store = storage ?? globalThis.localStorage;
+    if (readLastVisit(project, store) >= coversTo) return; // an older tab left later
+    store?.setItem(lastVisitKey(project), String(coversTo));
+    if (boundary?.length) store?.setItem(boundaryKey(project), JSON.stringify({ coversTo, boundary }));
+    else store?.removeItem?.(boundaryKey(project));
+  } catch { /* storage denied */ }
+}
+
+// Only remember exact lane, ID and timestamp triples in the final second.
+// The numeric visit key remains compatible with Day, Monitor and older clients.
+const boundaryKey = project => 'compose:seenLandings:' + project;
+export function readBoundary(project, after, storage) {
+  if (project && Number.isFinite(after)) {
+    try {
+      const value = JSON.parse((storage ?? globalThis.localStorage)?.getItem(boundaryKey(project)) ?? 'null');
+      if (value?.coversTo === after && Array.isArray(value.boundary)) return new Set(value.boundary);
+    } catch { /* A missing or damaged receipt must never hide news. */ }
+  }
+  return new Set();
 }
 
 /** Stamps have whole seconds, answers do not: what is later than this may not have been in the answer the mark stands for. */

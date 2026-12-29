@@ -24,6 +24,7 @@ import { useVisionStore } from './useVisionStore.js';
 import { useConfirmWithReason } from '@/components/ui/DialogProvider.jsx';
 import { useShownGateScope, captureGateRef, refusalNow, decisionOpts } from './shared/gateDecision.js';
 import WhatLine from '../cockpit/what/WhatLine.jsx';
+import ProjectNews from '../cockpit/what/ProjectNews.jsx';
 import { itemTitle } from '../../../lib/item-record.js';
 import { useWorkspace } from '../../contexts/WorkspaceContext.jsx';
 import { useRead } from '../roadmap/reader/useReader.js';
@@ -288,10 +289,13 @@ export default function DashboardView({
   const askRoadmap = !featureCode && isEmptyProject && workspaceId;
   const roadmap = useRead(askRoadmap ? workspaceId : null, '');
 
-  // Empty project: the create-feature CTA only (COMP-COCKPIT-5).
+  // A tracker can be empty while the project has new landings. Keep the
+  // same visit across the roadmap read and changes in tracker state.
+  const news = <ProjectNews onNavigate={onNavigate} />;
   if (askRoadmap && !roadmap.none && !(roadmap.data && !roadmap.data.features?.length)) {
     return (
       <div className="flex-1 overflow-auto p-4" data-testid="home">
+        {news}
         <div className="flex flex-col items-center justify-center gap-4 py-16 text-center">
           {roadmap.data || roadmap.error ? (
             <>
@@ -309,8 +313,9 @@ export default function DashboardView({
   if (!featureCode && isEmptyProject) {
     return (
       <div className="flex-1 overflow-auto p-4" data-testid="home">
+        {news}
         <div className="flex flex-col items-center justify-center gap-4 py-16 text-center">
-          <p className="text-sm text-muted-foreground">No items yet.</p>
+          <p className="text-sm text-muted-foreground">No items in the tracker yet.</p>
           {onCreateFeature && (
             <Button variant="outline" size="sm" onClick={onCreateFeature}>
               Create your first feature
@@ -472,7 +477,8 @@ export default function DashboardView({
 
   return (
     <div className="flex-1 overflow-auto p-4 space-y-5" data-testid="home">
-      <WhatLine onOpenFleet={onOpenFleet} onNavigate={onNavigate} />
+      {news}
+      <WhatLine separateLandings onOpenFleet={onOpenFleet} onNavigate={onNavigate} />
       {featureCode ? (
         <section aria-label="Focused feature" className="pb-4 border-b border-border">
           <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-2" data-testid="home-feature-source">

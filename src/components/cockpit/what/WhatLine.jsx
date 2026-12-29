@@ -151,7 +151,7 @@ function NeedsYou({ n, first, why, unread, onClick }) {
 }
 
 /** `visit` and `onShown` come from a page that keeps the visit itself (Day, `useDayVisit`); without them the line keeps it. */
-export default function WhatLine({ visit, onShown, updating, onOpenFleet, onNavigate, onCountOpen, paused = null }) {
+export default function WhatLine({ visit, onShown, updating, onOpenFleet, onNavigate, onCountOpen, paused = null, separateLandings = false }) {
   const decisions = useRoomDecisions();
   const fleetSrc = useFleet();
   const indexSrc = useUnitIndex();
@@ -171,7 +171,7 @@ export default function WhatLine({ visit, onShown, updating, onOpenFleet, onNavi
   const agent = useAgentState();
   const { workspace, error: projectError } = useWorkspace();
   const project = workspace?.root ?? null;
-  const own = useVisit(project, { enabled: visit === undefined });
+  const own = useVisit(project, { enabled: visit === undefined && !separateLandings });
   const lastVisitAt = visit === undefined ? own.after : visit;
   const shown = visit === undefined ? own.shown : onShown;
   const { loading: notifyLoading, collected, notify } = useNotifySources();
@@ -240,14 +240,16 @@ export default function WhatLine({ visit, onShown, updating, onOpenFleet, onNavi
       <Count id="working" n={counts.working} label="working" why={fleetWhy ?? partialWhy(fleet) ?? (isMissing(smError) ? 'fleet not found' : 'fleet not reachable, retrying')} onClick={() => (onCountOpen ? onCountOpen('working') : onOpenFleet?.())} />
       <span aria-hidden="true">·</span>
       <Count id="review" n={counts.waitingReview} label="waiting on review" why={indexWhy ?? 'unit index not loaded, retrying'} onClick={() => (onCountOpen ? onCountOpen('waiting') : onNavigate?.('process'))} />
-      <span aria-hidden="true">·</span>
-      <Count
-        id="landed" of={`:${project}`} updating={updating || lastVisitAt === null /* no visit to count from: an earlier count says nothing */}
-        n={updating ? null : counts.landedSinceVisit}
-        label="landed since your last visit"
-        why={updating ? 'Updating landings' : indexWhy ?? (lastVisitAt === null && index?.units ? noVisitWhy : 'unit index not loaded, retrying')}
-        onClick={() => (onCountOpen ? onCountOpen('landed') : onNavigate?.('process'))}
-      />
+      {!separateLandings && <>
+        <span aria-hidden="true">·</span>
+        <Count
+          id="landed" of={`:${project}`} updating={updating || lastVisitAt === null /* no visit to count from: an earlier count says nothing */}
+          n={updating ? null : counts.landedSinceVisit}
+          label="landed since your last visit"
+          why={updating ? 'Updating landings' : indexWhy ?? (lastVisitAt === null && index?.units ? noVisitWhy : 'unit index not loaded, retrying')}
+          onClick={() => (onCountOpen ? onCountOpen('landed') : onNavigate?.('process'))}
+        />
+      </>}
       {fleetRead?.refreshing?.includes('sm_status') && <span className="text-[11px] text-muted-foreground">Refreshing Fleet</span>}
       {asOf && <span data-testid="what-asof" className="text-[11px] text-muted-foreground">{asOf}</span>}
       {(fleetSrc.error || indexUnknown) && (

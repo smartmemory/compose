@@ -15,6 +15,7 @@ import { wsFetch } from '../../src/lib/wsFetch.js';
 import WhatLine from '../../src/components/cockpit/what/WhatLine.jsx';
 import DayView from '../../src/components/ribbon/DayView.jsx';
 import { resetFleetPoller } from '../../src/lib/fleetPoller.js';
+import { readBoundary, saveLastVisit, readLastVisit } from '../../src/components/cockpit/what/whatRules.js';
 import { resetUnitIndex } from '../../src/lib/useUnitIndex.js';
 
 const ok = (body) => ({ ok: true, status: 200, json: async () => body, text: async () => '' });
@@ -174,4 +175,16 @@ describe('each project has its own last visit', () => {
     expect(await visit()).toBe('landed since your last visit: the project could not be read');
     expect(JSON.stringify({ ...localStorage })).toBe(before);
   });
+});
+
+it('a late departure cannot rewind the visit or claim another project’s landing', () => {
+  const second = ago(60);
+  saveLastVisit('/one/demo', second + 700, localStorage, ['recent']);
+  saveLastVisit('/one/demo', second, localStorage, ['older']);
+  expect(readLastVisit('/one/demo')).toBe(second + 700);
+  expect([...readBoundary('/one/demo', second + 700)]).toEqual(['recent']);
+  expect(readBoundary('/two/demo', second + 700).size).toBe(0);
+  expect(readBoundary('/one/demo', second).size).toBe(0);
+  saveLastVisit('/one/demo', second + 5000, localStorage);
+  expect(readBoundary('/one/demo', second + 700).size).toBe(0);
 });

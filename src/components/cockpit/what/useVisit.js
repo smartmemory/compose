@@ -17,7 +17,7 @@ export function useVisit(project, { enabled = true, again = false } = {}) {
   const current = visit.project === project ? visit : { project, after: readLastVisit(project) };
   if (current !== visit) setVisit(current);
   const covers = useRef(null);
-  const shown = useCallback((coversTo) => { covers.current = { project, coversTo }; }, [project]);
+  const shown = useCallback((coversTo, boundary) => { covers.current = { project, coversTo, boundary }; }, [project]);
   useEffect(() => {
     if (!enabled) return undefined;
     let visible = document.visibilityState !== 'hidden';
@@ -25,7 +25,8 @@ export function useVisit(project, { enabled = true, again = false } = {}) {
     const leave = () => {
       if (!visible) return;
       visible = false;
-      if (covers.current?.project === project) saveLastVisit(project, covers.current.coversTo);
+      const last = covers.current;
+      if (project && last?.project === project) saveLastVisit(project, last.coversTo, undefined, last.boundary);
     };
     const enter = () => {
       if (visible) return;
