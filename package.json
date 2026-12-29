@@ -22,6 +22,7 @@
     "build:package": "COMPOSE_REQUIRE_WIKI=npm COMPOSE_REQUIRE_CADENCE=1 COMPOSE_NOTICE=${COMPOSE_NOTICE:-write} vite build",
     "preview": "vite preview",
     "test": "node --import ./test/suppress-expected-drift.js --test --test-concurrency=4 --test-timeout=900000 test/*.test.js test/comp-obs-branch/*.test.js test/integration/*.test.js test/golden/*.test.js test/tracker/*.test.js && npm run test:ui && npm run test:tracker",
+    "test:macos": "node --import ./test/suppress-expected-drift.js --test --test-concurrency=1 test/macos/*.test.js",
     "test:ui": "vitest run",
     "test:tracker": "vitest run --config vitest.tracker.config.js",
     "test:integration": "node --import ./test/suppress-expected-drift.js --test --test-timeout=900000 test/integration/*.test.js",
