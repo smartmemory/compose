@@ -5,6 +5,7 @@
  */
 
 import { RECORDS_FOLDER, recordFiles } from '../lib/build-record.js';
+import { isEnrolled } from './enrolled-items.js';
 import { featureDocuments } from './feature-documents.js';
 import { WebSocketServer } from 'ws';
 import fs from 'node:fs';
@@ -351,12 +352,9 @@ export class FileWatcherServer {
         // treated it as unhandled. Either way the failure was completely silent:
         // the pane simply stops updating.
         //
-        // Deliberately NOT given the backstop poll that cc-session-watcher and
-        // the build-stream bridge now carry. Those lose data that never returns
-        // (branch DecisionEvents, a build's live output); this one loses a
-        // hot-reload, and the REST path already serves current content on load,
-        // so a refresh recovers it. A recursive re-stat of docs/** on a timer is
-        // real cost for a recoverable symptom. Logged, so it stops being silent.
+        // An ordinary document can be read again on refresh. Do not poll
+        // the document tree. Shared records also feed the live store, so
+        // their watch gets one startup check below.
         watcher.on?.('error', (err) => {
           console.error(`[file-watcher] watch on ${prefix}/ died — changes there stop live-updating until restart: ${err?.message}`);
         });
@@ -444,7 +442,15 @@ export class FileWatcherServer {
     // The records of an enrolled project.
     watchDir(path.join(this.projectRoot, '.compose/roadmaps'), '.compose/roadmaps', () => records.trigger(),
       (f) => path.basename(f) === 'feature.json', { debounceMs: 0 });
-    this.watchers.push({ flush: records.flush, close: records.cancel });
+    // On macOS fs.watch can return before the OS starts reporting changes.
+    // After each start, give enrolled records one late read. Reuse the normal
+    // coalescer and project context, including on a same-project restart.
+    const catchUp = isEnrolled(this.projectRoot) ? setTimeout(records.trigger, 1000) : null;
+    catchUp?.unref();
+    this.watchers.push({
+      flush: records.flush,
+      close() { clearTimeout(catchUp); records.cancel(); },
+    });
 
     // Watch pipelines/ for *.stratum.yaml changes (COMP-PIPE-EDIT-6). A spec the
     // pipeline editor has open can be edited externally (another writer, the user

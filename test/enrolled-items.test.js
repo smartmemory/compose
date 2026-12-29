@@ -130,6 +130,56 @@ test('C6-D-8: documents of an enrolled project never outvote the shared record, 
   await pollUntil(() => status(context, 'HD-3') === 'parked', 'the open project follows the record');
 });
 
+// Keep the real watchers, workspace, records and store. Drop the native change
+// notifications before the write so this cannot pass by winning the startup race.
+test('an enrolled record missed on open and on watch restart reaches the active store without a refresh', async t => {
+  const root = folder(), oldRoot = getTargetRoot();
+  enrol(root);
+  const code = 'HD-7';
+  record(root, code, { status: 'PLANNED' });
+  write(join(root, 'docs/features', code, 'design.md'), '# A task\n\n**Status:** Planned\n');
+  const runtime = new WorkspaceRuntime(express());
+  t.after(() => { runtime.close(); switchProject(oldRoot); });
+  const first = runtime.switch(root);
+  const status = () => first.store.getItemByFeatureCode(code).status;
+  const dropChanges = () => {
+    const native = first.fileWatcher.watchers.filter(w => w.listenerCount?.('change'));
+    assert.ok(native.length, 'the OS watches are actually running');
+    for (const watcher of native) watcher.removeAllListeners('change');
+  };
+  assert.equal(status(), 'planned');
+  dropChanges();
+  record(root, code, { status: 'IN_PROGRESS' });
+  await pollUntil(() => status() === 'in_progress', 'recover the first missed edit without a GET');
+  assert.equal(runtime.switch(root), first, 'refresh restarts watchers in the same context');
+  assert.equal(status(), 'in_progress');
+  dropChanges();
+  record(root, code, { status: 'PARKED' });
+  await pollUntil(() => status() === 'parked', 'recover the missed edit after restart');
+});
+
+test('a suspended project cancels its pending record check while the next project catches up', async t => {
+  const oldRoot = getTargetRoot(), runtime = new WorkspaceRuntime(express());
+  t.after(() => { runtime.close(); switchProject(oldRoot); });
+  const open = () => {
+    const root = folder();
+    enrol(root);
+    record(root, 'HD-8', { status: 'PLANNED' });
+    write(join(root, 'docs/features/HD-8/design.md'), '# Task\n');
+    const context = runtime.switch(root);
+    for (const watcher of context.fileWatcher.watchers) watcher.removeAllListeners?.('change');
+    return { root, status: () => context.store.getItemByFeatureCode('HD-8').status };
+  };
+  const previous = open();
+  record(previous.root, 'HD-8', { status: 'COMPLETE' });
+  const current = open();
+  record(current.root, 'HD-8', { status: 'PARKED' });
+  await pollUntil(() => current.status() === 'parked', 'the new project reads its own pending edit');
+  assert.equal(previous.status(), 'planned', 'the stopped project does no background work');
+  runtime.switch(previous.root);
+  assert.equal(previous.status(), 'complete', 'resuming reads the right project');
+});
+
 test('a feature completed on the roadmap is complete in the tracker too, and nothing says the two differ', async () => {
   record(enrolledRoot, 'HD-4', { status: 'PLANNED' });
   const { id } = await post(desk, { type: 'feature', title: 'Sort', phase: 'planning', featureCode: 'HD-4' });
