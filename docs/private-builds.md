@@ -131,8 +131,10 @@ Git starts other programs by itself: hooks, filters, diff and merge drivers. In 
 - The settings for Git (`.git/config`, `info/exclude`, `info/attributes` and your own Git settings) are taken from your project when the build starts, and once more when you merge again or go on with a kept build. So a hook or a setting that you repaired counts. What an agent changes in the Git folder of the copy is not used when Compose calls Git.
 - The hooks of your project run when the work is saved and merged. They work on the copy, never on the files you have open. A committed hook runs in its committed version. A hook in your hook folder that is not committed yet runs as well: Compose takes it into the copy and keeps it out of the result. Only when the hook folder is the top folder of the project do uncommitted hooks not run. Hooks in a folder outside the project run from there.
 - A `post-checkout` hook does not run when the copy is made, because what it calls may not be there yet.
-- When your branch now has other hooks than at the start of the build, the merge runs none of the project's hooks and says so.
-- Hooks get the same environment as the other commands of a build, without keys and tokens.
+- Compose skips the configured hook folder for routine project operations, including status checks, transfers and recovery. The delivery merge and a roadmap commit still run your project checks.
+- When Compose recognizes that the incoming files change the hook folder, it skips that folder for this merge and tells you. Check those files before another build merges or you run Git. The next merge or Git command can use them.
+- Detection does not cover every setup. Links, included settings, differences in capitalization of absolute paths and hooks defined directly in Git settings can fall outside this check.
+- Hooks in the private copy get the same environment as the other commands of a build, without keys and tokens.
 
 ## Keys and passwords in a build
 
@@ -214,6 +216,10 @@ The request is unchanged, see `contracts/build-start-receipt.schema.json`. A sta
 ```
 
 Merges the saved result. No agent runs and no model is called. Checks run again when the combination with your branch is new. `200 { "ok": true, "work": {}, "completion": { "held": false } }`. A second request after success answers `"repeated": true`.
+
+A build that changes who may answer owner questions needs your approval. Compose brings the proposed revision into the project without changing your branch or working files. It compares the two versions of `ownerGateSessions` there. It uses the same list of incoming files to check for local edits, changes to Git hooks and records maintained by Compose. This includes the current feature and audit files, the roadmap, routing and approval settings. Changes to these records stay in the private copy for correction. If a transfer stopped early, retrying retrieves missing files before the project changes.
+
+The question shows the current and proposed settings alongside any unfinished steps. If a linked file, a checkout rule or an unreadable setting prevents verification, the question says so. Review the proposed revision in the project before deciding. Compose asks again if the revision or the comparison changes. An unrelated edit with unchanged linked settings or a change to `decisionWriters` alone in an ordinary settings file follows the usual project rules.
 
 When the build had a review and your branch has moved, or the copy was corrected since, that version needs a new yes. The answer is 409 with `work.hold.kind` `approval` and `work.hold.commit`. The same answer comes when the save was refused before the run reached its last approval or step, and `work.hold.owed` names those. Send the request again with `"approve": "<that commit>"`.
 

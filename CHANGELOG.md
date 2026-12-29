@@ -50,6 +50,12 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 - Add a manual release for the five approved 2.0.0 npm packages. It verifies the reviewed archives, checks new installations and advances the default versions only after all five downloads match.
 
+## [2.0.1] - 2026-12-29
+
+- Git failures in a project name the command you requested and keep the original exit details.
+
+- Ask for approval before a build changes who may answer owner questions. Compose checks the incoming revision in the receiving project. Approval covers that revision and the settings shown. The same check protects project records. Routine Git operations use a separate hook policy. Review changes to a recognized hook folder before the next merge or Git command. [Private builds](docs/private-builds.md) explains the limits for links, included settings and hooks defined in Git settings. Retrying an interrupted transfer retrieves missing files. If a linked or transformed file leaves the settings uncertain, Compose asks for review. Changing `decisionWriters` alone in a regular settings file still follows the usual project rules.
+
 ## [2.0.0] - 2026-12-28
 
 - Start code builds from a private local clone of the selected branch. Save the integrated revision and keep unresolved changes in their own folder for recovery. The receipt of a copy and the requests to merge or discard it are described in docs/private-builds.md.

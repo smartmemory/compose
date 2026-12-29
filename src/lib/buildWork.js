@@ -83,7 +83,9 @@ export const isOpenWork = (work) => work.live || isKept(work) || (Boolean(work.d
 /** Why the yes to a version is asked. `hold.owed` are the approvals and steps the run never reached, because its save was refused. */
 function approvalWords({ hold, seal }) {
   const version = shortCommit(hold.commit) + ' needs your approval before it is merged.';
-  if (hold.owed?.length) return 'The save was refused before this build reached its end. Still open: ' + hold.owed.join(', ') + '. The version ' + version;
+  const authority = hold.authority ? 'Review who may answer owner questions. ' : '';
+  if (hold.owed?.length) return authority + 'The save was refused before this build reached its end. Still open: ' + hold.owed.join(', ') + '. The version ' + version;
+  if (hold.authority) return authority + 'The version ' + version;
   return (hold.commit === seal?.commit ? 'The build folder changed since the review. The version ' : 'Your branch has moved since the review. The combined version ') + version;
 }
 
