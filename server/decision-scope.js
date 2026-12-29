@@ -50,10 +50,17 @@ export function decisionProof(record, { workspace, store, root }) {
   if (!gate) return uncertain('The referenced approval is unavailable.');
   if (gate.status === 'pending') return { draft: true };
   if (gate.status !== 'resolved') return { unverified: true };
-  if (gate.stepId !== 'decision_scope' || !gate.reviewedVersion || gate.reviewedVersion !== record.keys.review_version) {
-    return uncertain('The approval does not match the saved decision version.');
+  const matching = gate.stepId === 'decision_scope' && !!gate.reviewedVersion &&
+    gate.reviewedVersion === record.keys.review_version;
+  // A refusal never established a rule. Only the exact version may carry
+  // that outcome on the decision row. The gate retains its own history.
+  if (gate.outcome === 'kill' || gate.outcome === 'revise') {
+    return matching ? { unverified: true, outcome: gate.outcome }
+      : { unverified: true, notice: 'The review belongs to another version or step.' };
   }
-  if (gate.outcome !== 'approve') return { unverified: true, outcome: gate.outcome };
+  if (gate.outcome !== 'approve' || gate.stepId !== 'decision_scope') {
+    return uncertain('A decision approval could not be verified.');
+  }
   const hash = gate.artifactVersions?.answered;
   const saved = hash && gateVersion(store, gate, root, hash, true);
   if (!saved || createHash('sha256').update(saved.text).digest('hex') !== hash) {
@@ -66,6 +73,7 @@ export function decisionProof(record, { workspace, store, root }) {
   const raw = header?.item;
   const affected = raw?.workspace === workspace && name(raw.project) && name(raw.topic)
     ? { project: raw.project, topic: raw.topic } : undefined;
+  if (!matching) return uncertain('The approval does not match the saved decision version.', affected);
   const item = header && reviewedScope(header, record, workspace);
   if (!item) return uncertain('The reviewed project, scope or decision identity could not be verified.', affected);
   const approved = instant(gate.resolvedAt);

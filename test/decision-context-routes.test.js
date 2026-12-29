@@ -58,7 +58,7 @@ async function fixture(t, { fallback = false } = {}) {
     writeFileSync(join(root, artifact), 'An unapproved edit');
     return gate;
   }
-  return { data, file, gateTime, read: (params = {}, expected, headers) =>
+  return { data, store, file, gateTime, read: (params = {}, expected, headers) =>
     http('decisions/context?' + new URLSearchParams(params), undefined, expected, headers) };
 }
 
@@ -250,4 +250,66 @@ test('stale approvals stop every project even if the selected topic is otherwise
   const context = await read({ project: 'books' });
   assert.ok(context.sourceErrors.approvals);
   assert.deepEqual(context.effective, []);
+});
+
+for (const outcome of ['kill', 'revise']) {
+  test('a ' + outcome + ' for a different revision cannot hold another project or decide this record', async t => {
+    const { file, read } = await fixture(t);
+    await file('test-books', 'Book reports');
+    await file('test-art', 'Art reports', { project: 'art' });
+    await file('test-wrong', 'Changed recommendation', { project: 'art', replaces: 'test-art' }, { outcome, wrong: true });
+    const context = await read();
+    assert.deepEqual(context.sourceErrors, {});
+    assert.deepEqual([...new Set(context.effective.map(r => r.current.id))].sort(), ['test-art', 'test-books']);
+    const unmatched = context.rows.find(r => r.id === 'test-wrong');
+    assert.equal(unmatched.verified, false);
+    assert.notEqual(unmatched.state, outcome);
+    assert.match(unmatched.problem, /another version/);
+    assert.ok(context.rows.some(r => r.kind === 'approval' && r.state === outcome));
+  });
+}
+
+test('a mismatched approval holds only the topic named by its saved copy when the original is gone', async t => {
+  const { file, read, data } = await fixture(t);
+  await file('test-books', 'Book reports');
+  await file('test-art', 'Art reports', { project: 'art' });
+  await file('test-notes', 'Art notes', { project: 'art', topic: 'notes' });
+  await file('test-wrong', 'Wrong version', { project: 'art', replaces: 'test-art' }, { wrong: true });
+  rmSync(join(data, '../../docs/test-wrong.md'));
+  const books = await read({ project: 'books' });
+  assert.deepEqual(books.sourceErrors, {});
+  assert.deepEqual(books.effective.map(r => r.current.id), ['test-books', 'test-books']);
+  const art = await read({ project: 'art' });
+  assert.match(art.sourceErrors.evidence, /art.*report/);
+  assert.deepEqual(art.effective.map(r => r.current.id), ['test-notes', 'test-notes']);
+  assert.ok(art.rows.find(row => row.id === 'test-wrong').problem.includes('version'));
+});
+
+test('a missing gate leaves both projects uncertain when no approved copy can identify its topic', async t => {
+  const { file, read, data } = await fixture(t);
+  await file('test-books', 'Book reports');
+  await file('test-art', 'Art reports', { project: 'art' });
+  openRecord(data, { kind: 'decision', id: 'test-gap', title: 'Unknown project', by: 'test_owner',
+    keys: { review_gate: 'test-missing', review_version: 'unknown' } });
+  for (const project of ['books', 'art']) {
+    const context = await read({ project });
+    assert.ok(context.sourceErrors.evidence);
+    assert.deepEqual(context.effective, []);
+  }
+});
+
+test('when the approved copy is gone, even a readable working document cannot safely bound a warning', async t => {
+  const { file, read, data, store } = await fixture(t);
+  await file('test-books', 'Book reports');
+  const gate = await file('test-art', 'Art reports', { project: 'art' });
+  const state = JSON.parse(readFileSync(join(data, 'vision-state.json'), 'utf8'));
+  const approval = state.gates.find(g => g.id === gate.id);
+  assert.ok(approval.artifactVersions.answered);
+  writeFileSync(join(data, '../../docs/test-art.md'), approval.artifactSnapshot);
+  delete approval.artifactTexts;
+  delete approval.artifactSnapshot;
+  store.replaceState(state);
+  const result = await read({ project: 'books' });
+  assert.ok(result.sourceErrors.evidence);
+  assert.deepEqual(result.effective, []);
 });

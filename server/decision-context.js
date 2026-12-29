@@ -21,7 +21,7 @@ function historicalRow(r, proof) {
     at: entry?.approvedAt || recorded || r.created_at, filed: r.created_at, by: text(r.created_by), source: text(r.keys?.source),
     changed: r.transitions.length > 1 ? last?.at : null,
     change: text(last?.why), successor: text(last?.successor),
-    verified: !!entry, draft, problem, affected: proof.affected, scope: entry,
+    verified: !!entry, draft, problem: problem || proof.notice, affected: proof.affected, scope: entry,
   };
 }
 
