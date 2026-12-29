@@ -52,7 +52,7 @@ export function fixtureWork(t, target, code = 'TEST-1', mode = 'feature') {
   git(work.root, 'init', '-qb', work.branch);
   git(work.root, 'config', 'user.name', 'Build Test');
   git(work.root, 'config', 'user.email', 'test@example.invalid');
-  git(work.root, 'fetch', '-q', target, work.base);
+  git(work.root, 'fetch', '-q', work.target, work.base);
   git(work.root, 'checkout', '-qB', work.branch, work.base);
   activateWork(work);
   return work;

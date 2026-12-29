@@ -283,6 +283,15 @@
           "type": "boolean",
           "description": "The saved work changed, or a person asked again. The tests run once more before the merge."
         },
+        "authorityReview": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "Fingerprint of the project revisions and the owner settings presented for review."
+        },
+        "authorityApproved": {
+          "$ref": "#/$defs/commit",
+          "description": "Exact revision a person approved after seeing a change to who may answer owner questions."
+        },
         "approve": {
           "type": "boolean",
           "description": "The copy changed after the review. The merge waits for a yes to `hold.commit`."
@@ -514,7 +523,7 @@
             "approval",
             "health"
           ],
-          "description": "commands: a command of the run was not seen to end. checks: the work could not be saved, or the checks did not prove the result. approval: the project moved or the copy changed after the review, and that version needs a person's yes. health: the score of the run is below the lowest score the project asks for, or it was not measured."
+          "description": "commands: a command of the run was not seen to end. checks: the work could not be saved, or the checks did not prove the result. approval: the version needs a person's yes after a change to the project, the reviewed copy or who may answer owner questions. health: the score of the run is below the lowest score the project asks for, or it was not measured."
         },
         "reason": {
           "type": "string"
@@ -525,6 +534,15 @@
         },
         "at": {
           "type": "string"
+        },
+        "authorityReview": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "Fingerprint of the project revisions and the owner settings presented for review."
+        },
+        "authority": {
+          "type": "boolean",
+          "description": "The approval names a change to ownerGateSessions. A person must approve the exact commit shown."
         },
         "owed": {
           "type": "array",
@@ -731,7 +749,7 @@
         },
         "approve": {
           "$ref": "#/$defs/commit",
-          "description": "The combination the person approves: `hold.commit` of a hold of kind approval."
+          "description": "The revision the person approves: `hold.commit` of a hold of kind approval."
         }
       },
       "description": "POST /api/build/work/:id/integrate"
