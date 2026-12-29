@@ -100,6 +100,25 @@ function setup(t) {
   }
   return { root, events, event, read, receipts, flow };
 }
+test('a verified attempt exposes only recorded placement, never command text or unrelated private job details', t => {
+  const { root, event, read, receipts } = setup(t);
+  const first = { ...event(1), lane: 'export' };
+  const second = event(2);
+  const job = join(root, 'ops/units', first.unit, first.label + '.job.json');
+  write(job, { ...JSON.parse(readFileSync(job)), engine: 'codex', model: 'model-a', host: 'worker-east',
+    started_ts: Math.floor(now / 1000) - 60, account: 'private-account', cwd: '/private/source', report: '/private/report' });
+  receipts([first, second]);
+  for (const e of [first, second]) assert.equal(recordLaunchEvent(root, e).status, 'written');
+  const result = read();
+  const [latest, earlier] = result.rows;
+  assert.deepEqual(earlier.placement, { label: 'job-1', session: 'test', engine: 'codex', model: 'model-a',
+    lane: 'export', host: 'worker-east', finishedAt: at, startedAt: new Date((Math.floor(now / 1000) - 60) * 1000).toISOString() });
+  assert.deepEqual(latest.placement, { label: 'job-2', session: 'test', finishedAt: at });
+  assert.doesNotMatch(JSON.stringify(result), /private-|\/private\//);
+  write(job, { ...JSON.parse(readFileSync(job)), mark: 'wrong-start' });
+  assert.deepEqual(read().rows.map(row => row.job), [second.mark]);
+});
+
 test('replays, reversed attempts and duplicate events preserve the verified workflow attempt, separate from retries', (t) => {
   const { root, events, event, read, receipts, flow } = setup(t);
   const first = event(1),

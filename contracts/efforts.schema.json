@@ -109,6 +109,17 @@
           "type": "string",
           "minLength": 1
         },
+        "workflow": {
+          "type": "object",
+          "description": "Run and step confirmed by the wave and Stratum. Does not imply a start or a result.",
+          "additionalProperties": false,
+          "required": ["run", "step", "wave"],
+          "properties": {
+            "run": { "type": "string", "minLength": 1 },
+            "step": { "type": "string", "minLength": 1 },
+            "wave": { "type": "string", "minLength": 1 }
+          }
+        },
         "recorded": {
           "type": "object",
           "description": "Last recorded Stratum step attempt. This can precede a current retry.",

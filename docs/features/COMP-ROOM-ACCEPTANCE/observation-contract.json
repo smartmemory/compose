@@ -16,6 +16,21 @@
     "coverage":{"enum":["complete","partial","unknown"]},
     "invalid":{"type":"integer","minimum":0},
     "rows":{"type":"array","items":{"type":"object","required":["project","feature","unit","job","run","step","attempt","retry","state","at","fresh","current","responsible","checkAt","evidence"],"properties":{
+      "checkouts":{"type":"object","additionalProperties":false,"required":["places","more"],"properties":{
+        "more":{"type":"integer","minimum":0},
+        "places":{"type":"array","maxItems":5,"items":{"type":"object","additionalProperties":false,
+          "required":["folder","createdAt","last","at"],"properties":{
+            "folder":{"type":"string"},"branch":{"type":"string"},"head":{"type":"string"},
+            "createdAt":{"type":"string","format":"date-time"},"at":{"type":"string","format":"date-time"},
+            "last":{"enum":["created","removing","gone","removed","kept"]}
+          }
+        }}
+      }},
+      "placement":{"type":"object","additionalProperties":false,"properties":{
+        "session":{"type":"string"},"label":{"type":"string"},"engine":{"type":"string"},"model":{"type":"string"},
+        "host":{"type":"string"},"lane":{"type":"string"},"startedAt":{"type":"string","format":"date-time"},
+        "finishedAt":{"type":"string","format":"date-time"}
+      }},
       "attempt":{"type":"integer","minimum":0},"retry":{"type":"integer","minimum":0},
       "current":{"type":"boolean"},"fresh":{"type":"boolean"},"at":{"type":"string","format":"date-time"},
       "evidence":{"enum":["unit + Stratum","ops job + launch","unit + Stratum wave"]},"state":{"enum":["running","failed","refused","queued","dequeued","requested","ended"]}

@@ -56,7 +56,7 @@ import { optionsOf, choiceText } from '../lib/ask-options.js';
 import { OWNER_QUEUE_SETTINGS, foldQueueText, versionOf, readOpenQueuePanel, readOwnerGates, resolveOwnerQueueFile } from '../lib/owner-gates.js';
 import { NOT_RECORDED } from '../lib/build-facts.js';
 import { requireSensitiveOrPaired } from './security.js';
-import { jobFolderPath, withJobFacts } from './fleet-job-facts.js';
+import { jobFolderPath, withJobFacts, worktreesDir } from './fleet-job-facts.js';
 import { OPEN_PATH_ROUTE, openLocalPath, defaultSpawner } from './open-path.js';
 import { isExpectedAbsence, neverHad } from '../lib/ops-setup.js';
 import { getStartupRoot } from './project-root.js';
@@ -94,7 +94,7 @@ export function resolveFleetReaders(env = process.env) {
     ownerQueue: env.COMPOSE_FLEET_OWNER_QUEUE || join(homedir(), '.claude', 'scripts', 'owner_queue.py'),
     detachedDir: env.COMPOSE_FLEET_DETACHED_DIR || join(homedir(), '.claude', 'session-state', 'detached'),
     jobsDir: jobRegistryDir(env),
-    worktreesDir: env.COMPOSE_FLEET_WORKTREES_DIR || join(homedir(), '.claude', 'state', 'job-worktrees'),
+    worktreesDir: worktreesDir(env),
   };
 }
 

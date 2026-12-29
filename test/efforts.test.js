@@ -72,6 +72,8 @@ test('rule 1: a wave with a claims record is one effort, its steps in file order
     assert.match(e.pieces[0].line.text, /done at 73991f940b7c/);
     assert.deepEqual(e.pieces[0].recorded, { run: RUN, step: 'build_envelope', number: 1, at: '2026-12-13T08:28:58.737Z' });
     assert.equal(e.pieces[2].recorded, undefined);
+    assert.deepEqual(e.pieces[0].workflow, { run: RUN, step: 'build_envelope', wave: DESK });
+    assert.deepEqual(e.pieces[2].workflow, { run: RUN, step: 'build_look_at_this', wave: DESK });
     assert.equal(e.pieces[0].doneAt, '2026-12-13T08:28:58.737Z');
     assert.equal('doneAt' in e.pieces[2], false, 'only a finished step has a finish time');
     assert.equal(e.vis.kind, 'steps');
@@ -99,6 +101,7 @@ test('rule 1: a recent wave file named in the ledger with no Stratum run says so
     const e = effort(doc, BOARDS);
     assert.equal(e.state, 'next');
     assert.ok(e.pieces.some((p) => /no Stratum run yet/.test(p.line.text)));
+    assert.ok(e.pieces.every(p => !p.workflow));
   } finally { s.done(); }
 });
 

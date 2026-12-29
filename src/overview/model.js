@@ -89,6 +89,7 @@ export function model(workspace, a, f, meta = {}) {
       id: p.id,
       name: p.name,
       unit: p.today?.unit,
+      ...(p.workflow && { workflow: p.workflow }),
       ...(p.recorded && { recorded: p.recorded }),
       ...(p.doneAt !== undefined && { doneAt: p.doneAt }),
       ...(p.today?.gone && { gone: true }),

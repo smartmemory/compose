@@ -9,6 +9,7 @@ import SourceCite from '../components/first/shared/SourceCite.jsx';
 import EntityLink from '../components/shared/EntityLink.jsx';
 import { EffortHistory, StepDayLink } from './History.jsx';
 import { AlertCount, heldSteps } from './Alerts.jsx';
+import { TaskExecution } from './TaskExecution.jsx';
 import { TaskQuestions } from './TaskDecision.jsx';
 import { DraftButton } from './PlanNext.jsx';
 import { approvalsCount } from './Approvals.jsx';
@@ -294,6 +295,7 @@ export function Detail({ p, e, open, data, plan, toggle, scope, ...options }) {
       <p className="muted">{e.name}</p>
       <StepLinks p={p} e={e} data={data} open={open} />
       <StepDayLink p={p} />
+      {!data.workElsewhere && <TaskExecution task={p} effort={e} workspace={options.workspaceId} />}
       {p.recorded && <section aria-label="Last recorded attempt">
         <h3>Last recorded attempt</h3>
         <p>Attempt {p.recorded.number} · <time dateTime={p.recorded.at}>{stamp(p.recorded.at)}</time></p>

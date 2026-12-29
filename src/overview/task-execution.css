@@ -1,0 +1,35 @@
+/* The task stays in its original drawer while the reader inspects launches. */
+.ov .execution { overflow-wrap: anywhere; margin-block: 10px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 10px; background: var(--bg); }
+.ov .execution svg:not(.ov-plain *) { width: 15px; height: 15px; flex-shrink: 0; }
+.ov .execution .execution-toggle:not(.ov-plain *) {
+  display: flex; width: 100%; align-items: center; gap: 8px; min-height: 42px; color: var(--accent); font-weight: 560;
+}
+.ov .execution-toggle > svg:last-child { margin-left: auto; }
+.ov .execution-toggle[aria-expanded=true] > svg:last-child { transform: rotate(180deg); }
+.ov .execution-heading { border-top: 1px solid var(--rule); display: flex; align-items: center; justify-content: space-between; }
+.ov .execution-heading button:not(.ov-plain *) { justify-content: center; height: 38px; width: 38px; }
+.ov .execution small:not(.ov-plain *) { display: block; line-height: 1.45; }
+.ov .execution-bars { display: grid; gap: 5px; margin: 10px 0 12px; }
+.ov .execution-bars button:not(.ov-plain *) {
+  position: relative; display: grid; grid-template-columns: 1fr auto auto; gap: 4px 12px; text-align: left;
+  align-items: center; min-height: 42px; padding: 7px 9px 10px; background: var(--surface);
+  border: 1px solid var(--rule); border-radius: 6px; font-variant-numeric: tabular-nums;
+}
+.ov .execution-bars button[aria-pressed=true]:not(.ov-plain *) { border-color: var(--accent); background: var(--accentBg); }
+.ov .execution-bars button:hover:not(.ov-plain *) { background: var(--hover); }
+.ov .execution-bars button > i { position: absolute; inset: auto auto 0 0; height: 3px; border-radius: 3px; background: var(--accent); }
+.ov .execution-bars button:is([data-result=failed],[data-result=refused]) > i { background: var(--held); }
+.ov .execution-job { padding-bottom: 9px; font-size: 13px; }
+.ov .execution-job code { white-space: normal; }
+.ov .execution-job dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 15px; margin: 10px 0; }
+.ov .execution-job dt, .ov .execution-job h4 { display: flex; align-items: center; gap: 7px; color: var(--muted); }
+.ov .execution-job dt:not(:has(svg)) { padding-left: 22px; }
+.ov .execution-job dd { margin: 0; min-width: 0; }
+.ov .execution-job h4 { margin: 12px 0 4px; font-weight: 530; }
+.ov .execution-place { padding-block: 4px; }
+.ov .execution-job details { border-top: 1px solid var(--rule); margin-top: 10px; }
+.ov .execution-job summary { padding: 10px 0; color: var(--accent); cursor: pointer; }
+@media (max-width: 420px) {
+  .ov .execution-bars button:not(.ov-plain *) { grid-template-columns: minmax(0, 1fr) auto; }
+  .ov .execution-bars small { grid-column: 1 / -1; }
+}

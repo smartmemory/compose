@@ -10,6 +10,7 @@
  * "unknown". The page gets the last two parts of a folder; the whole path stays here, and `jobFolderPath` finds it again for
  * `POST /api/fleet/open-path {job, session, folder}`.
  */
+import { homedir } from 'node:os';
 import { open, readFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { NOT_RECORDED } from '../lib/build-facts.js';
@@ -60,6 +61,13 @@ async function launchOf(job, readers, listed) {
   return { record: { mark: row.mark, report, ...(mine(beside, row.mark) ? beside : {}) }, startedAt: isoOf(row.ts) };
 }
 
+export const worktreesDir = (env = process.env) => env.COMPOSE_FLEET_WORKTREES_DIR || join(homedir(), '.claude', 'state', 'job-worktrees');
+
+// A name may be reused, so each caller must check the launch mark too.
+export function worktreeRows(label, dir = worktreesDir()) {
+  return safeName(label) && dir ? readRows(join(dir, label + '.jsonl'), TAIL_BYTES) : [];
+}
+
 /** `[{path, branch}]` of the folders this start works in, those with a branch first. */
 async function foldersOf(id, record, dir) {
   const standing = new Map();
@@ -74,7 +82,7 @@ async function foldersOf(id, record, dir) {
   return [...standing].map(([path, branch]) => ({ path, branch })).sort((a, b) => Boolean(b.branch) - Boolean(a.branch));
 }
 
-const shortFolder = (path) => path.split('/').filter(Boolean).slice(-2).join('/');
+export const shortFolder = (path) => path.split('/').filter(Boolean).slice(-2).join('/');
 
 function listReader(dir) {
   const seen = new Map();

@@ -40,12 +40,13 @@ async function start(sb, config) {
     }
   }
 }
-export async function project(page, body, { ready = false, prepare, openTask = true } = {}) {
+export async function project(page, body, { ready = false, prepare, openTask = true, localRun = false } = {}) {
   test.skip(!existsSync(writer), 'A local owner_queue.py is required for this write-through test');
   const sb = makeSandbox('test-decisions');
   let app;
   try {
-    const ops = join(sb.ws, 'ops'), flows = join(sb.work, 'flows'), claims = join(sb.work, 'claims');
+    const ops = join(sb.ws, 'ops'), claims = join(sb.work, 'claims');
+    const flows = localRun ? join(sb.ws, '.stratum/ts/flows') : join(sb.work, 'flows');
     for (const p of [flows, claims, 'queues', 'coordination', 'units/TEST-WAVE', 'units/' + unit, 'units/TEST-CHECK-1']) {
       mkdirSync(p.startsWith('/') ? p : join(ops, p), { recursive: true });
     }
@@ -73,7 +74,7 @@ export async function project(page, body, { ready = false, prepare, openTask = t
       });
     if (prepare) {
       writeFileSync(queue, '');
-      prepare({ add, queue, ops, claims, flows });
+      prepare({ add, queue, ops, claims, flows, ws: sb.ws, home: sb.home });
     }
     const launch = () => start(sb, config);
     app = await launch();

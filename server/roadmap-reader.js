@@ -1,3 +1,4 @@
+import { withCheckouts } from './attempt-checkouts.js';
 import { heldInitiative } from './initiative-paths-routes.js';
 import { sourceRevision, withOwnership } from '../lib/roadmap-reader/membership.js';
 // Local, workspace-bound reads only. The client must present its original cut for follow-up reads.
@@ -294,12 +295,12 @@ export function attachReader(app, {
           if (req.params.id && req.query.unit && unit !== req.query.unit) return res.sendStatus(400);
           if ([unit, job].some((v) => v !== undefined && (typeof v !== 'string' || !v.trim())))
             return res.sendStatus(400);
-          if (unit || job)
-            return res.json({
-              ...report,
-              filtered: true,
-              rows: report.rows.filter((r) => (!unit || r.unit === unit) && (!job || r.job === job)),
-            });
+          if (unit || job) {
+            const matches = report.rows.filter(r => (!unit || r.unit === unit) && (!job || r.job === job));
+            const rows = req.params.id ? await withCheckouts(matches, report.readAt) : matches;
+            if (cuts.get(cut) !== entry) return expired();
+            return res.json({ ...report, filtered: true, rows });
+          }
           return res.json(report);
         }
         if (req.path === route + '/export') {

@@ -93,6 +93,10 @@ Flows · 004, 005, 006, 013, 014, 038, 039, 041, 042, 043, 045, 046, 072, 100, 1
 
 Follow a unit to lane, checkout, worker, machine, workflow version and attempt. Keep the Agent draft separate from launch. Preserve existing Ask tools. New conversation and provider activation remain outside this increment.
 
+- [x] Inspect a selected wave task in [Monitor](../../../src/overview/TaskExecution.jsx) (new). Match the workspace, run, wave, step and unit before showing jobs. Mark a recorded result only when one attempt and finish time match. Keep earlier attempts selectable. A missing selection stays missing on refresh. The [packaged task journey](../../../e2e/task-execution.spec.js) (new) exercises this at desktop and phone widths.
+- [x] Report only [observed placement](../../../lib/attempt-placement.js) (new) and [checkout history](../../../server/attempt-checkouts.js) (new). The unit activity request reads the last 256 KiB for each exact job label and selects the matching launch mark. Show up to five dated checkouts with their initial revision. Removal, elapsed time and the last known machine are observations. They do not prove a current assignment, tested revision, billed usage or merge.
+- [ ] Connect historical jobs outside the active Monitor window, effective workflow versions, dated machine evidence, handoff and recovery. Prove the full [execution journey](../COMP-ROOM-ACCEPTANCE/execution-visibility.md) after integration.
+
 - Trace or reuse `src/components/LaunchReview.jsx` (existing)
 - Trace or reuse `src/components/cockpit/ContextStepDetail.jsx` (existing)
 - Trace or reuse `src/overview/Handoffs.jsx` (existing)
