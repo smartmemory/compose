@@ -342,3 +342,17 @@ if (uiDir) test('Cadence, Fleet and Overview use project start decisions even wh
   assert.equal(fixed.generatedAt, before.generatedAt);
   assert.deepEqual(byId(fixed.units)['RD3-A'].briefLacks, []);
 });
+
+test('a stalled project check releases the Fleet response and leaves placement unknown', { timeout: 2000 }, async () => {
+  let finish;
+  const pending = new Promise(resolve => { finish = resolve; });
+  const req = { app: { locals: { checkReadyUnits: () => pending } } };
+  const raw = { readiness: { launchable: 1 }, ready: [{ id: 'test-job', lane: 'test', column: 'ready', decision: 'launchable' }] };
+  const read = await projectReadiness(req, raw, 'ready', { timeoutMs: 25 });
+  assert.equal(read.readiness.launchable, null);
+  assert.equal(read.ready[0].decision, 'unknown');
+  assert.match(read.ready[0].blocker, /did not finish in time/);
+  finish({ sources: { readable: true }, entries: [{ id: 'test-job', lane: 'test', launchable: true }] });
+  assert.equal((await projectReadiness(req, raw, 'ready')).readiness.launchable, 1);
+  assert.equal(read.ready[0].decision, 'unknown');
+});

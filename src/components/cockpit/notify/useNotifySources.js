@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useFleet } from '../../../lib/fleetPoller.js';
 import { createCadenceDataClient } from '../../../lib/clients/cadence.js';
 import { collect, chipState } from './notifyLogic.js';
+import { firstFleetRead } from '../../../lib/fleetReading.js';
 import { smPanel } from '../fleetLogic.js';
 import { releaseKeys } from './notifyState.js';
 import { useNotifyState, releaseOnce } from './useNotifyState.js';
@@ -89,13 +90,13 @@ export function useNotifySources() {
   useEffect(() => subscribeCadence(setCad), []);
   const sink = useSyncExternalStore(attentionSink.subscribe, attentionSink.readState);
   const notify = useNotifyState();
-  const loading = (fleetLoading && !fleet) || cad.outage === null;
+  const loading = (fleetLoading && firstFleetRead(fleet)) || cad.outage === null;
   const out = useMemo(() => {
     const collected = { ...collect({ fleet, fleetError, outage: cad.outage, attention: cad.attention, review: cad.review, sink }, Date.now(), notify.state), stateUnavailable: notify.unavailable };
     return { loading, collected, chip: chipState(collected), notify };
   }, [fleet, fleetError, cad, sink, loading, notify]);
   useEffect(() => {
-    if (out.loading || !notify.state) return;
+    if (out.loading || fleet?.pending || !notify.state) return;
     const keys = releaseKeys(out.collected, notify.state, smPanel(fleet, 'queue')?.value);
     if (keys.length) releaseOnce(keys, fleet);
   }, [out, notify.state, fleet]);

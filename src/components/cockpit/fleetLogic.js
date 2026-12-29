@@ -12,11 +12,11 @@ export const DISK_RED_GB = 100;
 /** A reader is up when it answered; a down reader hides its panels and pills. */
 export function readerUp(data, name) {
   const src = data?.sources?.[name];
-  return Boolean(src && src.error == null && src.value != null);
+  return Boolean(src && !src.pending && src.error == null && src.value != null);
 }
 
 export function anyReaderUp(data) {
-  return ['stratum', 'sm_status', 'cadence'].some((n) => readerUp(data, n));
+  return ['stratum', 'sm_status', 'cadence'].some((n) => readerUp(data, n) || data?.sources?.[n]?.pending);
 }
 
 /** Nobody ever set up the fleet's status on this computer (server/fleet-routes.js): not a fault, and no screen names it. */
@@ -30,6 +30,8 @@ const NONE = { sessions: [], jobs: [], queue: [] };
  */
 export function smPanel(data, name) {
   if (noFleetStatus(data)) return { value: NONE[name] ?? null, error: null, absent: true };
+  // The owner queue is read separately, even while the other status panels are on their way.
+  if (data?.sources?.sm_status?.pending) return data.sources.sm_status.value?.[name] ?? null;
   if (!readerUp(data, 'sm_status')) return null;
   return data.sources.sm_status.value[name] ?? { value: null, error: `no ${name} source` };
 }

@@ -213,7 +213,7 @@ export function sessionsSource(fleet, laneName) {
   const sm = fleet?.data?.sources?.sm_status;
   const panel = livePanel(fleet?.data, 'sessions');
   if (panel && Array.isArray(panel.value)) return { status: 'ok', sessions: sessionsForLane(panel.value, laneName), reason: null };
-  if (!fleet?.data && fleet?.loading) return { status: 'loading', sessions: [], reason: null };
+  if (sm?.pending || (!fleet?.data && fleet?.loading)) return { status: 'loading', sessions: [], reason: null };
   const old = oldFleetAt(fleet?.data);
   if (old) return { status: 'unavailable', sessions: [], reason: `the fleet reading is old (${shortStamp(old)})` };
   const reason = panel ? panel.error : (sm?.error ?? fleet?.error ?? (fleet?.data ? 'sm_status reader is down' : 'no fleet data'));

@@ -160,18 +160,19 @@ function AnotherJob({ data, now }) {
 }
 
 export function Capacity({ data, go, compact = false, refresh, busy: refreshing }) {
-  const { seats, active, max, openJobs, busy, agents, launchable } = data;
+  const { seats, active, max, openJobs, busy, agents, launchable, fleetLoading: loading = {} } = data;
+  const pending = loading.slots || loading.status || loading.queue;
   // Nobody set up seats, a fleet or Cadence here, and none of them failed: there is nothing to read.
   if (data.statusAbsent && data.queueAbsent && active == null && !seats?.length && !data.missing?.includes('seats')) {
     return <section data-visual="panel" className="capacity"><h2>Capacity</h2><p>No seats or fleet are set up on this computer.</p></section>;
   }
   const now = Date.now();
   const slotTime = data.times?.slots;
-  const {gap} = slotEvidence(data,now);
+  const gap = loading.slots ? null : slotEvidence(data, now).gap;
   const future = slotTime?.at > now;
   const slotError = future ? 'Slot reading is in the future' : gap;
-  const fit = capacityFor(1, data, now);
-  const facts = fit.state === 'free' ? null : roomFacts(data, now);
+  const fit = loading.slots ? null : capacityFor(1, data, now);
+  const facts = !fit || fit.state === 'free' ? null : roomFacts(data, now);
   const blocked = data.queue?.filter((x) => x.decision === 'blocked').length;
   return (
     <section data-visual="panel" className="capacity">
@@ -184,13 +185,13 @@ export function Capacity({ data, go, compact = false, refresh, busy: refreshing 
           </button>
         )}
       </div>
-      <p data-testid="overview-fit" className={fit.state === 'free' ? 'muted' : 'caution'}>
-        <strong>One more job · </strong>{capacityLine(fit)}
+      <p data-testid="overview-fit" className={loading.slots || fit.state === 'free' ? 'muted' : 'caution'}>
+        <strong>One more job · </strong>{loading.slots ? 'Checking slots…' : capacityLine(fit)}
         {!compact && ' Cadence evaluates eligibility separately. Starting work still requires approval.'}
       </p>
-      <Room facts={facts} starts={startBound(slotFacts(data, now))} />
+      {!loading.slots && <Room facts={facts} starts={startBound(slotFacts(data, now))} />}
       {compact && <small className="muted" data-testid="overview-fleet-time">
-        Fleet · {data.fleetAt ? stamp(data.fleetAt) : 'time unavailable'}
+        Fleet · {data.fleetRefreshing && 'Refreshing · last read '}{data.fleetAt ? stamp(data.fleetAt) : pending ? 'Loading…' : 'time unavailable'}
         {data.fleetStale && ' · Last known'}
       </small>}
       <Seats bars={seats} />
@@ -203,35 +204,35 @@ export function Capacity({ data, go, compact = false, refresh, busy: refreshing 
       <div className="fleet">
         <div className="pair">
           <span>
-            Stratum slots used{!compact && (future
+            Stratum slots used{!compact && !loading.slots && (future
               ? <small className="when caution" data-testid="capacity-time-slots"> {slotError}</small>
               : <When t={slotTime} k="slots" />)}
           </span>
-          <strong>{active == null || future ? 'Unknown' : active + ' / ' + max}</strong>
+          <strong>{loading.slots ? 'Loading…' : active == null || future ? 'Unknown' : active + ' / ' + max}</strong>
           {slotError && active != null && <small className="caution">{future ? 'Check the source clock' : 'Last known · ' + slotError}</small>}
         </div>
         {!compact && !data.statusAbsent && (
           <div className="pair">
             <span>
-              Busy sessions<When t={data.times?.busy} k="busy" />
+              Busy sessions{!loading.status && <When t={data.times?.busy} k="busy" />}
             </span>
-            <strong>{busy ?? 'Unknown'}</strong>
+            <strong>{loading.status ? 'Loading…' : busy ?? 'Unknown'}</strong>
           </div>
         )}
         {!data.queueAbsent && <button className="pair" onClick={() => go('queue')}>
           <span>
-            Cadence queue{!compact && <When t={data.times?.queue} k="queue" />}
+            Cadence queue{!compact && !loading.queue && <When t={data.times?.queue} k="queue" />}
           </span>
           <strong>
-            {launchable == null ? 'Unknown' : launchable + ' launchable'}
+            {loading.queue ? 'Loading…' : launchable == null ? 'Unknown' : launchable + ' launchable'}
             {blocked != null ? ' · ' + blocked + ' blocked' : ''} <ArrowRight />
           </strong>
         </button>}
         {!data.statusAbsent && <div className="pair">
           <span>
-            Open jobs{!compact && <When t={jobsTime(data.times?.jobs)} k="jobs" />}
+            Open jobs{!compact && !loading.status && <When t={jobsTime(data.times?.jobs)} k="jobs" />}
           </span>
-          {openJobs == null ? (
+          {loading.status ? <span role="status">Loading…</span> : openJobs == null ? (
             <span className="caution" data-testid="overview-jobs-unavailable">
               <AlertCircle />
               Jobs unavailable
@@ -260,7 +261,7 @@ export function Capacity({ data, go, compact = false, refresh, busy: refreshing 
             : 'No fleet reading yet.'}
         </p>
       )}
-      {(data.fleetError || openJobs == null || data.stale.length > 0 || active == null || launchable == null) && (
+      {!pending && (data.fleetError || openJobs == null || data.stale.length > 0 || active == null || launchable == null) && (
         <div className="recovery">
           <small>
             Check for a newer reading.
@@ -296,7 +297,7 @@ export function Capacity({ data, go, compact = false, refresh, busy: refreshing 
               </div>
             ))
           ) : (
-            <p>{agents ? 'No jobs reported' : 'Job details unavailable'}</p>
+            <p>{loading.slots ? 'Loading…' : agents ? 'No jobs reported' : 'Job details unavailable'}</p>
           )}
           {data.fleetAt && <p className="muted">Fleet reading · {stamp(data.fleetAt)}</p>}
         </>
@@ -328,6 +329,7 @@ export function Queue({ data }) {
   const [filter, select] = useKeptFilter(['queue', 'status'], 'all');
   const [q, search] = useKeptFilter(['queue', 'search']);
   const [limit, show] = useState(40);
+  if (data.fleetLoading?.queue) return <p role="status">Loading Cadence queue…</p>;
   if (data.queueAbsent) return <p>No Cadence is set up on this computer, so there is no queue to show.</p>;
   if (!data.queue) return <p>Cadence queue unavailable. Check the source in Compose.</p>;
   const results = data.queue.filter(

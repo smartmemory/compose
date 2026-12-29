@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { firstStatusRead } from '../../lib/fleetReading.js';
 import { useFleet } from '../../lib/fleetPoller.js';
 import { defaultUsageClient } from '../usage/usageClient.js';
 import { fleetSpend, useSeatsTick } from '../usage/FleetUsage.jsx';
@@ -42,7 +43,7 @@ export function useCostMeterProps(client = defaultUsageClient) {
     seatsError: seats.error || (src?.absent ? null : src?.error) || null,
     absent: Boolean(src?.absent) && !seats.error && noFleetStatus(fleet.data), // no meter at all
     loading: seats.loading,
-    spend: fleet.loading && !fleet.data ? null : { ceiling, spend },
+    spend: fleet.loading && firstStatusRead(fleet.data) ? null : { ceiling, spend },
     asOf: src?.value?.generated_at ?? null,
     credit,
     fleetState: fleet, // not a CostMeter prop: the glance shows the shared stale/unreadable note from it

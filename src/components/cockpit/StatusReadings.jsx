@@ -54,7 +54,7 @@ export default function StatusReadings({ fleet }) {
       </span>}
     </span>
     <span data-testid="status-fleet-time" className="text-muted-foreground">
-      Fleet · {fleet.fetchedAt ? fleetWord+' · '+stamp(fleetAt) : 'No successful read'}
+      Fleet · {fleet.data?.refreshing?.length ? 'Refreshing · last read ' + stamp(fleetAt) : fleet.loading ? 'Loading…' : fleet.fetchedAt ? fleetWord+' · '+stamp(fleetAt) : 'No successful read'}
     </span>
     <button type="button" className="self-start text-primary underline" disabled={refreshing} onClick={async () => {
       setRefreshing(true);

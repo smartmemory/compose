@@ -43,7 +43,8 @@
  * COMPOSE_FLEET_WORKTREES_DIR.
  */
 import { randomUUID } from 'node:crypto';
-import { projectReadiness, readBelt } from './cadence-readiness.js';
+import { sendFleetReading } from './fleet-progress.js';
+import { readBelt } from './cadence-readiness.js';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { open, stat, readFile } from 'node:fs/promises';
@@ -60,7 +61,6 @@ import { OPEN_PATH_ROUTE, openLocalPath, defaultSpawner } from './open-path.js';
 import { isExpectedAbsence, neverHad } from '../lib/ops-setup.js';
 import { getStartupRoot } from './project-root.js';
 import { jobRegistryDir } from '../lib/job-life.js';
-import { oldReadingAt } from '../lib/reading-age.js';
 
 export const FLEET_ROUTE = '/api/fleet';
 export const OWNER_ANSWER_ROUTE = '/api/fleet/owner-answer';
@@ -540,22 +540,17 @@ export function attachFleetRoutes(app, {
     try {
       const after = visitMark(req, now);
       const visit = { after, waitForRefresh: after !== null };
-      const [stratum, smStatus, cadence] = await Promise.all([caches.stratum, caches.sm_status, caches.cadence].map((c) => c.get(visit)));
-      if (smStatus.value?.jobs) {
-        smStatus.value = { ...smStatus.value, jobs: { ...smStatus.value.jobs, value: await withJobFacts(await withSeat(await withLogAge(mergeJobs(smStatus.value.jobs.value, stratum.value), readers.detachedDir, now(), readers.jobsDir, jobStartsSeen), readers.jobsDir, jobStartsSeen), readers) } };
-      }
-      // The cached sm_status entry is never mutated: the owner-gates panel goes on a copy, read fresh per request.
-      const sm = ownerQueueFile && smStatus.value ? { ...smStatus, value: { ...smStatus.value, queue: readOpenQueuePanel({ file: ownerQueueFile, env, now: now(), warn }) } } : { ...smStatus };
-      // Read just now, but made long ago: the facts in it are old (C9-G01-2).
-      if (oldReadingAt(sm, now()) !== null) sm.stale = true;
-      res.set('cache-control', 'no-store');
-      const scoped = { ...cadence, value: await projectReadiness(req, cadence.value, 'ready') };
-      const body = { generated: new Date(now()).toISOString(), sources: { stratum, sm_status: sm, cadence: scoped } };
-      if (notifyStore) {
-        try { body.notify = notifyStore.get(); } catch (error) { body.notify = { error: String(error?.message ?? error).slice(0, 200) }; }
-      }
-      res.json(body);
+      await sendFleetReading(req, res, {
+        caches, visit, now, notifyStore,
+        readQueue: ownerQueueFile && (() => readOpenQueuePanel({ file: ownerQueueFile, env, now: now(), warn })),
+        async jobFacts(jobs, stratum) {
+          const aged = await withLogAge(mergeJobs(jobs, stratum), readers.detachedDir, now(), readers.jobsDir, jobStartsSeen);
+          const seated = await withSeat(aged, readers.jobsDir, jobStartsSeen);
+          return withJobFacts(seated, readers);
+        },
+      });
     } catch (error) {
+      if (res.headersSent) return res.destroy();
       res.status(500).json({ error: String(error?.message ?? error) });
     }
   });

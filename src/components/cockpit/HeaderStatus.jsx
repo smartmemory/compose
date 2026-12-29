@@ -44,7 +44,8 @@ export function AgentStatusPill({ wrap = false }) {
   const working = now.composeWorking || started !== '';
   const fleetBusy = now.fleetKnown && now.busy + now.jobs > 0;
   const agentText = wrap ? 'Compose agent events · '+(now.composeWorking ? now.composeLabel : started || 'No current activity reported') : `Compose agent: ${now.composeWorking ? now.composeLabel : started || now.composeLabel}`;
-  const fleetText = `Fleet: ${now.oldAt ? 'old reading · ' + shortStamp(now.oldAt) : now.text || (now.fleetKnown ? 'quiet' : 'unknown')}`;
+  const loading = fleetSrc.loading && (!fleet || fleet.sources?.sm_status?.pending);
+  const fleetText = `Fleet: ${now.oldAt ? 'old reading · ' + shortStamp(now.oldAt) : now.text || (now.fleetKnown ? 'quiet' : loading ? 'loading…' : 'unknown')}${fleet?.refreshing?.includes('sm_status') ? ' · refreshing' : ''}`;
   return (
     <span data-testid="header-agent-pill" className={wrap ? "flex min-w-0 flex-col items-start gap-1 text-[12px] font-medium" : "flex min-w-0 shrink items-center gap-1.5 text-[11px] font-medium"}>
       <span
@@ -83,7 +84,7 @@ export function AgentStatusPill({ wrap = false }) {
  * says "Status" plus a short state; a failure (fleet unreadable, agent error) is written on the button itself in the
  * caution colour, never only inside the panel. The panel holds the full, wrapped lines.
  */
-export function statusSummary(now, fleetError, agentState, started = '') {
+export function statusSummary(now, fleetError, agentState, started = '', loading = false) {
   const agentFailed = /fail|error/i.test(String(now.composeLabel ?? '')) || /fail|error/i.test(String(agentState?.status ?? ''));
   if (fleetError && agentFailed) return { text: 'agent failed · fleet unreadable', failing: true };
   if (fleetError) return { text: 'fleet unreadable', failing: true };
@@ -91,6 +92,7 @@ export function statusSummary(now, fleetError, agentState, started = '') {
   if (now.composeWorking) return { text: 'agent working', failing: false };
   if (now.fleetKnown && now.busy + now.jobs > 0) return { text: now.busy + ' busy', failing: false };
   if (started) return { text: started, failing: false };
+  if (loading && !now.fleetKnown) return { text: 'fleet loading…', failing: false };
   if (!now.fleetKnown) return { text: now.oldAt ? 'fleet reading old' : 'fleet unknown', failing: false };
   return { text: 'quiet', failing: false };
 }
@@ -101,7 +103,9 @@ export function StatusControl({ workspace } = {}) {
   const fleet = fleetSrc.error ? null : fleetSrc.data;
   const now = React.useMemo(() => runningNow(fleet, agentState), [fleet, agentState]);
   const started = useStartedAgents();
-  const sum = statusSummary(now, !!fleetSrc.error, agentState, started);
+  const loading = fleetSrc.loading && (!fleet || fleet.sources?.sm_status?.pending);
+  const summary = statusSummary(now, !!fleetSrc.error, agentState, started, loading);
+  const sum = fleet?.refreshing?.length ? { ...summary, text: summary.text + ' · refreshing' } : summary;
   const [open, setOpen] = React.useState(false);
   const root = React.useRef(null);
   React.useEffect(() => {

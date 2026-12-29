@@ -155,6 +155,12 @@ export default function FleetPanels({ data, variant = 'desktop' }) {
   const old = oldFleetAt(data);
   const smTs = old ?? data?.sources?.sm_status?.ts;
 
+  if (Object.values(data?.sources ?? {}).some(source => source?.pending)) {
+    out.push(<p key="loading" role="status" className={cls.note}>Loading the rest of the fleet…</p>);
+  }
+  if (data?.refreshing?.length) {
+    out.push(<p key="refreshing" role="status" className={cls.note}>Refreshing Fleet. The last reading stays visible until the new one arrives.</p>);
+  }
   out.push(<OwnerQueueCard key="owner-queue" data={data} variant={variant} />);
 
   out.push(panelOr(smPanel(data, 'sessions'), 'sessions', 'Sessions', cls, (rows) => (

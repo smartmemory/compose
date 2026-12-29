@@ -3,7 +3,7 @@
  * project-specific start rules. Apply those after the raw cache on both reads,
  * keeping the original verdict separate from any newer local evidence.
  */
-export async function projectReadiness(req, board, key) {
+export async function projectReadiness(req, board, key, { timeoutMs = 10_000 } = {}) {
   const check = req.app?.locals?.checkReadyUnits;
   if (!check || !Array.isArray(board?.[key])) return board;
   const candidate = unit => unit.column === 'ready';
@@ -13,14 +13,21 @@ export async function projectReadiness(req, board, key) {
   let entries;
   let unavailable = 'Start checks are unavailable for this project.';
   if (offered.length) {
+    let timer;
     try {
-      const list = await check(req, new Set(offered.map(unit => unit.id)));
-      if (list.readOnly) unavailable = 'The launcher is unavailable. Open Start for details.';
+      // Project checks are local reads. A stalled one must not hold the fleet
+      // stream open or count Cadence's previous verdict as an admission.
+      const list = await Promise.race([
+        check(req, new Set(offered.map(unit => unit.id))),
+        new Promise(resolve => { timer = setTimeout(() => resolve(null), timeoutMs); }),
+      ]);
+      if (list === null) unavailable = 'Start checks did not finish in time. Refresh to check again.';
+      else if (list.readOnly) unavailable = 'The launcher is unavailable. Open Start for details.';
       else if (list.sources.readable) entries = new Map(list.entries.map(entry => [entry.id, entry]));
       else unavailable = 'The work lists could not be read in full. Open Start for details.';
     } catch {
       // An unbound workspace or unreadable project is not proof that a unit can start.
-    }
+    } finally { clearTimeout(timer); }
   }
   const previouslyAllowed = offered.filter(unit => unit.decision === 'launchable').length;
   let accepted = 0;

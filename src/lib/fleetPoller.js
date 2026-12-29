@@ -4,16 +4,22 @@
  * The Ops strip pills, the Sessions tab Fleet view and the mobile Status tab subscribe to the same loop, so
  * a page makes one request per interval however many consumers are mounted. The loop runs only while a
  * subscriber exists and pauses while the document is hidden; it fetches at once when the tab is shown
- * again. The server caches each reader on its own window, so polling faster than that buys nothing.
+ * again. A slow first read sends progress while its readers work. Bound both silence and total duration.
  */
 import { useEffect, useState } from 'react';
 import { wsFetch } from './wsFetch.js';
+import { boundedFleetResponse } from './fleetStream.js';
 import { getPageProject, PAGE_PROJECT_CHANGED, PAGE_PROJECT_READY } from './pageProject.js';
-import { INITIAL_SOURCE, newestSources, sourceFromBody, sourceFail } from './sourceState.js';
+import { mergeFleetReading } from './fleetReading.js';
+import { INITIAL_SOURCE, sourceFromBody, sourceFail } from './sourceState.js';
 
 export const FLEET_POLL_MS = 15_000;
-/** A fleet request still pending after this long is abandoned as a failure (COMP-COCKPIT-UNKNOWN-FU-1), well under the poll interval. */
+/** A fleet request silent for this long is abandoned as a failure (COMP-COCKPIT-UNKNOWN-FU-1), well under the poll interval. */
 export const FLEET_TIMEOUT_MS = 10_000;
+
+// The status reader has a 150 s limit. Allow its final error to reach the page,
+// but do not let an endless stream of progress keep the shared poll locked.
+export const FLEET_MAX_READ_MS = 160_000;
 
 const subscribers = new Set();
 let state = INITIAL_SOURCE;
@@ -39,30 +45,32 @@ function followProject() {
 async function poll() {
   followProject();
   if (inflight) return;
+  const previous = state; // Progress frames never replace the last complete reading after a failure.
   const ctrl = new AbortController();
   inflight = ctrl;
-  let timer_;
-  const deadline = new Promise((_, reject) => {
-    timer_ = setTimeout(() => { ctrl.abort(); reject(new Error(`fleet request timed out after ${FLEET_TIMEOUT_MS / 1000}s`)); }, FLEET_TIMEOUT_MS);
-  });
+  const current = () => ctrl === inflight && project === getPageProject() && !ctrl.signal.aborted;
+  const progress = body => {
+    if (!current()) return;
+    if (!subscribers.size) {
+      ctrl.abort();
+      inflight = null;
+      state = previous;
+      return;
+    }
+    const snapshot = mergeFleetReading(state.data, body);
+    emit({ ...sourceFromBody(snapshot), loading: true });
+  };
   try {
-    // The race also covers a transport that ignores the abort signal: the loop must not hang on one request.
-    const body = await Promise.race([
-      (async () => {
-        // We start the replacement read on the project event. Pin this one so
-        // wsFetch does not retry the discarded request in the new workspace.
-        const headers = project ? { 'X-Compose-Workspace-Id': project } : {};
-        const res = await wsFetch('/api/fleet', { signal: ctrl.signal, headers });
-        if (!res.ok) throw new Error(`fleet route ${res.status}`);
-        return res.json();
-      })(),
-      deadline,
-    ]);
-    if (ctrl === inflight && project === getPageProject()) emit(sourceFromBody(newestSources(state.data, body)));
+    // Pin this request so wsFetch cannot retry it in a workspace the page just opened.
+    const headers = { Accept: 'application/x-ndjson' };
+    if (project) headers['X-Compose-Workspace-Id'] = project;
+    const request = wsFetch('/api/fleet', { signal: ctrl.signal, headers });
+    const body = await boundedFleetResponse(request, ctrl, progress, FLEET_TIMEOUT_MS, FLEET_MAX_READ_MS);
+    if (current()) emit(sourceFromBody(mergeFleetReading(state.data, body)));
   } catch (error) {
-    if (ctrl === inflight && project === getPageProject()) emit(sourceFail(state, error));
+    ctrl.abort();
+    if (ctrl === inflight && project === getPageProject()) emit(sourceFail(previous, error));
   } finally {
-    clearTimeout(timer_);
     if (ctrl === inflight) inflight = null;
   }
 }

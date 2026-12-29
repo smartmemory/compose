@@ -71,6 +71,7 @@ export function model(workspace, a, f, meta = {}) {
     })),
   }));
   const sources = f?.sources;
+  const loading = name => Boolean(meta.loading && (!sources || sources[name]?.pending));
   const read = (source) => (source?.error ? null : source?.value);
   const stale = Object.entries(sources ?? {})
     .filter(([, s]) => s.value && isKept(s))
@@ -105,6 +106,8 @@ export function model(workspace, a, f, meta = {}) {
     // The project never had a decision record (nothing broke).
     asksAbsent: !asksUnread && asksSource?.absent === true,
     fleetError: meta.error ?? null,
+    fleetRefreshing: Boolean(f?.refreshing?.length),
+    fleetLoading: { status: loading('sm_status'), slots: loading('stratum'), queue: loading('cadence') },
     fleetStale: Boolean(meta.stale),
     fleetFetchedAt: meta.fetchedAt ?? null,
     // fix r1 (Capacity recovery): each figure's own source time and state (src/overview/figures.js).
@@ -123,7 +126,7 @@ export function model(workspace, a, f, meta = {}) {
     busy: Array.isArray(sessions) ? sessions.filter((s) => s.busy).length : null,
     openJobs: Array.isArray(jobs) ? jobs.length : null,
     // fix r2 (correction 5): the raw reason the jobs count is missing, shown only on demand under one plain line.
-    jobsError: Array.isArray(jobs)
+    jobsError: loading('sm_status') || Array.isArray(jobs)
       ? null
       : sources?.sm_status?.error ?? status?.jobs?.error ?? (sources?.sm_status ? 'the status reading has no jobs list' : 'no status reading yet'),
     // Never set up on this computer (nothing broke): the pages name no reading of it.
