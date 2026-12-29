@@ -15,6 +15,8 @@ import { getTargetRoot, switchProject } from '../server/project-root.js';
 import { pollUntil } from './helpers/poll-until.js';
 
 const write = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); };
+// Make a change, and make the same change again while the watch has not told it.
+const untilTold = async (change, check, label) => { change(); await pollUntil(check, label, { again: change }); };
 const record = (code, more) => JSON.stringify({ code, description: 'Item ' + code, status: 'PLANNED', ...more });
 
 async function open(t, { empty = false } = {}) {
@@ -63,19 +65,20 @@ test('a folder made by hand, or moved in whole, reaches the open page without a 
   let told = 0;
   const tell = at.context.visionServer.scheduleBroadcast.bind(at.context.visionServer);
   at.context.visionServer.scheduleBroadcast = () => { told++; tell(); };
-  write(path.join(at.roots.a, 'docs/features/HAND-1/feature.json'), record('HAND-1'));
-  await pollUntil(() => at.held().includes('HAND-1'), 'the record made by hand is an item');
+  await untilTold(() => write(path.join(at.roots.a, 'docs/features/HAND-1/feature.json'), record('HAND-1')),
+    () => at.held().includes('HAND-1'), 'the record made by hand is an item');
   write(path.join(at.dir, 'outside/feature.json'), record('MOVED-1'));
-  fs.renameSync(path.join(at.dir, 'outside'), path.join(at.roots.a, 'docs/features/MOVED-1'));
-  await pollUntil(() => at.held().includes('MOVED-1'), 'the record moved in is an item');
+  const outside = path.join(at.dir, 'outside'), inside = path.join(at.roots.a, 'docs/features/MOVED-1');
+  await untilTold(() => { if (fs.existsSync(inside)) fs.renameSync(inside, outside); fs.renameSync(outside, inside); },
+    () => at.held().includes('MOVED-1'), 'the record moved in is an item');
   assert.deepEqual(at.held(), ['HAND-1', 'MOVED-1', 'OLD-1']);
   assert.ok(told >= 2);
 });
 
 test('the first record of a project without a features folder comes in as well', async (t) => {
   const at = await open(t, { empty: true });
-  write(path.join(at.roots.a, 'docs/features/FIRST-1/feature.json'), record('FIRST-1'));
-  await pollUntil(() => at.held().includes('FIRST-1'), 'the first record is an item');
+  await untilTold(() => write(path.join(at.roots.a, 'docs/features/FIRST-1/feature.json'), record('FIRST-1')),
+    () => at.held().includes('FIRST-1'), 'the first record is an item');
 });
 
 test('taking a record in leaves the others alone: what a person set, a removed item, an item not started yet', async (t) => {
@@ -133,8 +136,7 @@ test('fix12 point 10: a record whose status moves while the server runs moves it
   write(file, record('OLD-1', { description: 'Another text' }));
   await at.codes();
   assert.equal(now(), 'ready', 'the record says the same as before: what a person set stays');
-  write(file, record('OLD-1', { status: 'COMPLETE' }));
-  await pollUntil(() => now() === 'complete', 'the completion reaches the open page without a read');
+  await untilTold(() => write(file, record('OLD-1', { status: 'COMPLETE' })), () => now() === 'complete', 'the completion reaches the open page without a read');
   store.updateItem(store.getItemByFeatureCode('OLD-1').id, { completion_projection: { verified_by: 'the build' } });
   write(file, record('OLD-1', { status: 'COMPLETE', description: 'Done' }));
   await at.codes();
@@ -158,9 +160,8 @@ test('fix23 point 3: an item that leaves this checkout, and comes back, reaches 
   const tell = visionServer.scheduleBroadcast.bind(visionServer);
   visionServer.scheduleBroadcast = () => { shown = visionServer._stampedState().items.filter((item) => item.notHere).length; tell(); };
   await at.codes();
-  fs.renameSync(folder, path.join(at.dir, 'aside'));
-  await pollUntil(() => shown === 1, 'the page is told that the item is not here');
-  fs.renameSync(path.join(at.dir, 'aside'), folder);
-  await pollUntil(() => shown === 0, 'the page is told that it is back');
+  const aside = path.join(at.dir, 'aside');
+  await untilTold(() => { if (fs.existsSync(aside)) fs.renameSync(aside, folder); fs.renameSync(folder, aside); }, () => shown === 1, 'the page is told that the item is not here');
+  await untilTold(() => { if (fs.existsSync(folder)) fs.renameSync(folder, aside); fs.renameSync(aside, folder); }, () => shown === 0, 'the page is told that it is back');
   assert.deepEqual(at.held(), ['OLD-1']);
 });

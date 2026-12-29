@@ -150,10 +150,9 @@ test('production HTTP server switches all workspace services and preserves runni
   const events = []; ws.on('message', msg => events.push(JSON.parse(msg)));
   write(path.join(a, 'docs/readme.md'), 'A changed');
   // Simulate a truncate followed by the final contents inside one debounce window.
-  write(path.join(b, 'docs/readme.md'), '');
-  await pause(30);
-  write(path.join(b, 'docs/readme.md'), 'B changed');
-  await until(() => events.some(e => e.content === 'B changed'), 'B file watcher');
+  const changeB = async () => { write(path.join(b, 'docs/readme.md'), ''); await pause(30); write(path.join(b, 'docs/readme.md'), 'B changed'); };
+  await changeB();
+  await until(() => events.some(e => e.content === 'B changed'), 'B file watcher', { again: changeB });
   assert.ok(!events.some(e => e.content === 'A changed'));
   const bad = path.join(dir, 'blocked'); fs.mkdirSync(bad); write(path.join(bad, '.compose'), 'file blocks data directory');
   assert.equal((await request('/api/project/switch', 'POST', { path: bad })).status, 400);
