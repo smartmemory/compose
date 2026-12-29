@@ -258,7 +258,7 @@ if (!['off', 'false', '0', 'no'].includes(process.env.COMPOSE_LOCAL_DESKTOP?.tri
 // Being on this computer is no sign of the person: a build is there too. After this line every write has shown who asks.
 const resolveKnownWorkspace = (id) => workspaces.resolveKnownWorkspace(id);
 if (!remoteMode) app.use(createWriteAuthority({ resolveKnownWorkspace }));
-await attachStratumUiRoutes(app, { remote: remoteMode });
+await attachStratumUiRoutes(app, { remote: remoteMode, resolveKnownWorkspace });
 const _agentPort = parseInt(process.env.AGENT_PORT || '4002', 10);
 
 app.use(createWorkspaceMiddleware({ pairedRoot, resolveKnownWorkspace }));

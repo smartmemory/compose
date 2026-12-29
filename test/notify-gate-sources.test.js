@@ -13,7 +13,7 @@ import {
   stratumGateRows, composeGateRows, mergeGateRows, publishComposeGates, pollStratumGates, startStratumGatePoller,
   STRATUM_LABEL, COMPOSE_LABEL, lastBuildStart,
 } from '../src/components/cockpit/notify/gatePublishers.js';
-import { collect, chipState, sinkAdapter, rowTarget, attentionList } from '../src/components/cockpit/notify/notifyLogic.js';
+import { collect, chipState, sinkAdapter, rowTarget, attentionList, waitingApprovals } from '../src/components/cockpit/notify/notifyLogic.js';
 import { releaseKeys } from '../src/components/cockpit/notify/notifyState.js';
 
 const schema = JSON.parse(readFileSync(new URL('../contracts/subapp-host.schema.json', import.meta.url), 'utf8'));
@@ -67,7 +67,7 @@ describe('mappers', () => {
 
   test('A02-N2: a Stratum gate row says that nothing is broken and what a person can do', () => {
     const { rows } = stratumGateRows([pg('run-a', 'ship', { flowName: 'wave-7' }), pg('run-b', 'ship', { round: 2 })], NOW);
-    assert.equal(rows[0].title, 'wave-7: the step "ship" waits for your approval');
+    assert.equal(rows[0].title, 'wave-7: the step "ship" needs approval');
     assert.match(rows[0].detail, /^Nothing has failed\. The run goes on when you approve the step, or you send it back or stop the run/);
     assert.match(rows[1].detail, /round 2/);
   });
@@ -385,4 +385,65 @@ describe('COMP-UI-GATES-IN-DRAWER-1 (#13): Compose gate rows older than the last
     assert.deepEqual(gateRows.map((r) => r.gateId), ['fresh:s:1']);
     assert.equal(chipState(collected).count, collected.rows.length);
   });
+});
+
+describe('Which approvals belong in Decisions for this project', () => {
+  const workspace = { id: 'desk', root: '/work/desk' };
+  const gates = stratumGateRows([
+    pg('home', 'design', { approvalProject: { placement: 'here', kind: 'folder' }, project: { name: 'desk', root: '/work/desk/', internal: 'omit' } }),
+    pg('module', 'build', { approvalProject: { placement: 'here', kind: 'folder' }, project: { name: 'parts', root: '/work/desk/parts' } }),
+    pg('alike', 'review', { approvalProject: { placement: 'elsewhere', kind: 'folder' }, project: { name: 'desk', root: '/elsewhere/desk' } }),
+    pg('prefix', 'review', { approvalProject: { placement: 'elsewhere', kind: 'folder' }, project: { name: 'desk2', root: '/work/desk2' } }),
+    pg('unknown', 'qa'), pg('name-only', 'ship', { project: { name: 'desk' } }),
+  ], NOW).rows;
+  test('project names alone cannot assign gates, and clearing an alert cannot hide a gate', () => {
+    const a = waitingApprovals({ rows: gates.slice(1), cleared: [gates[0]], workspace });
+    assert.deepEqual(a.rows.map(r => r.runId), ['module', 'home']);
+    assert.deepEqual(a.other.map(r => r.runId), ['alike', 'prefix', 'unknown', 'name-only']);
+    assert.deepEqual(a.other.map(r => r.placement), ['elsewhere', 'elsewhere', 'unknown', 'unknown']);
+    assert.equal(gates.some(g => /tok-|omit|your approval/.test(JSON.stringify(g))), false);
+    assert.deepEqual(waitingApprovals({ rows: gates, workspace: null }).rows, []);
+  });
+  test('a missing or malformed placement cannot be inferred from a matching folder', () => {
+    const rows = stratumGateRows([undefined, { placement: 'here', kind: 'invalid' }, { placement: 'unverified' }]
+      .map((approvalProject, i) => pg('no-proof-' + i, 'step', { project: workspace, approvalProject }))).rows;
+    const result = waitingApprovals({ rows, workspace });
+    assert.deepEqual(result.rows, []);
+    assert.deepEqual(result.other.map(r => r.placement), ['unknown', 'unknown', 'unknown']);
+  });
+  test('a project switch reassigns the same open rows without mutating their source', () => {
+    const current = composeGateRows([cg('flow', 'step')], { scope: 'desk' })[0];
+    const other = composeGateRows([cg('flow', 'step')], { scope: 'different' })[0];
+    const rows = [current, other, ...gates];
+    const a = waitingApprovals({ rows, workspace });
+    assert.equal(a.rows[0], current);
+    assert.equal(a.other[0].key, other.key);
+    // The poller retires the old page’s response and reads the next one.
+    const refreshed = gates.map(row => ({
+      ...row, approvalProject: { placement: row.runId === 'alike' ? 'here' : 'elsewhere', kind: 'folder' },
+    }));
+    const next = waitingApprovals({ rows: [current, other, ...refreshed], workspace: { id: 'different', root: '/elsewhere/desk' } });
+    assert.deepEqual(next.rows, [other, refreshed[2]]);
+    assert.deepEqual(waitingApprovals({ rows, workspace }).rows, a.rows);
+    assert.equal(next.other[0].key, current.key);
+    assert.equal(rows.some(r => 'placement' in r), false);
+    assert.equal(waitingApprovals({ rows: [{ ...current, gateRef: { workspaceId: 'desk' } }], workspace }).rows.length, 0);
+  });
+});
+
+test('a path with parent segments or a mismatched gate identity cannot establish a personal decision', () => {
+  const workspace = { id: 'desk', root: '/home/desk' };
+  const gate = composeGateRows([cg('run', 'qa')], { scope: workspace.id })[0];
+  const rows = [
+    ...stratumGateRows([pg('outside', 'qa', { project: { root: '/home/desk/../other' } })]).rows,
+    { ...gate, gateId: 'a-different-id' },
+    { ...gate, gateRef: { workspaceId: workspace.id, gateId: 'a-different-id' } },
+    { ...gate, gateRef: { workspaceId: 'other', gateId: gate.gateId } },
+  ];
+  assert.equal(waitingApprovals({ rows, workspace }).rows.length, 0);
+  assert.equal(waitingApprovals({ rows, workspace }).other.length, 4);
+  const pending = waitingApprovals({ rows: [gate], workspace: null });
+  assert.deepEqual(pending.other, []);
+  assert.deepEqual(pending.unplaced, [gate]);
+  assert.ok(pending.unread.includes('the open project'));
 });

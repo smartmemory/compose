@@ -36,7 +36,7 @@ import { pushUrl, restorePlace, takePlace } from '../../overview/place.js';
 import { publishOverviewWork } from '../../overview/searchBridge.js';
 import { useInitiativePaths } from '../../overview/useInitiativePaths.js';
 import { useNotifySources } from '../cockpit/notify/useNotifySources.js';
-import { waitingApprovals } from '../cockpit/notify/notifyLogic.js';
+import { hasSeparateWork, waitingApprovals } from '../cockpit/notify/notifyLogic.js';
 import '../../overview/overview.css';
 import '../../overview/details.css';
 import '../../overview/initiatives.css';
@@ -299,7 +299,7 @@ function OverviewHost({ workspaceKey, workspaceName, project, onOpenRoom, onNavi
         const piece = view.efforts.find(e => e.id === row.effort)?.pieces.find(p => p.id === row.step && p.unit === row.unit);
         return taskDecision(workspaceKey, row, piece);
       }}
-      onRecorded={efforts.refresh} empty={approvals && !approvals.rows.length && !approvals.unread.length && !view?.asksUnread ? undefined : 'No questions wait on you.'} /> : null);
+      onRecorded={efforts.refresh} empty={approvals && !approvals.rows.length && !approvals.unread.length && !hasSeparateWork(approvals) && !view?.asksUnread ? undefined : 'No questions wait on you.'} /> : null);
   const pending = view ? null : loading ? (
     'Reading what is being worked on…'
   ) : error === 'HTTP 404' && isRemoteMode() ? (

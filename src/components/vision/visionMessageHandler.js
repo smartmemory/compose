@@ -64,9 +64,9 @@ export function handleVisionMessage(msg, refs, setters) {
 
     setItems(incoming);
     setConnections(msg.connections || []);
-    setGates(msg.gates || []);
-    // COMP-UI-GATES-IN-DRAWER-1 fix r2 (H1): whose records these are (the server stamps every full snapshot).
-    if (setters.setSnapshotWorkspace) setters.setSnapshotWorkspace(msg.workspaceId ?? null);
+    // Publish the full gate list and its workspace stamp atomically. A subscriber
+    // must never attribute this snapshot to the previous open project.
+    setGates(msg.gates || [], msg.workspaceId ?? null);
     if (setSessions && Array.isArray(msg.sessions)) setSessions(msg.sessions); // a state that says nothing about sessions empties nothing
     // COMP-OBS-TIMELINE: seed decision events from hydrate snapshot
     if (setDecisionEventsSnapshot && Array.isArray(msg.decisionEventsSnapshot)) {

@@ -116,6 +116,8 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 - Read a fixed interval of activity from recorded attempts and handoffs. Replay keeps the same evidence while paging, separates delivery from acceptance and carries a waiting request across midnight.
 
+- Count owner questions and approvals for the project in this window in **Decisions waiting**, including private and guided builds verified by their receipts. Include module approvals even when you open the parent through a link or another name for the same folder. Switching projects refreshes the count immediately in that window without changing other windows. Keep overdue Cadence reviews and unverified approvals visible separately. If the project cannot be read, retry without leaving Decisions. Keep Status, alerts and the menu in reach when a window is narrow.
+
 - Show both sources when a project question and a queue question share an ID but disagree on author and text. Match questions only to active steps. Flow and Plan next now flag unresolved matches across waves and keep them out of new drafts.
 
 - Open [Compose for macOS](scripts/macos/README.md) from the Dock. Reuse the running project or start it without a terminal, check its status and stop it separately. The launcher keeps its own service record. Project files retain normal permissions and login items stay unchanged.

@@ -5,7 +5,8 @@
  * COMP-SUBAPP-ATTENTION-1: the host attention sink (`attentionSink`, fed by gatePublishers.js) is read too, by subscription:
  * its rows and unavailable labels go into `collect` beside Cadence's, so gates rank with them under the one rule.
  */
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useWorkspace } from '../../../contexts/WorkspaceContext.jsx';
 import { useFleet } from '../../../lib/fleetPoller.js';
 import { createCadenceDataClient } from '../../../lib/clients/cadence.js';
 import { collect, chipState } from './notifyLogic.js';
@@ -85,6 +86,7 @@ export function resetNotifyPoller() {
  * Every mount also runs the release check: an ack or dismiss whose source answered without the row is released once.
  */
 export function useNotifySources() {
+  const { workspace } = useWorkspace();
   const { data: fleet, loading: fleetLoading, error: fleetError } = useFleet();
   const [cad, setCad] = useState(state);
   useEffect(() => subscribeCadence(setCad), []);
@@ -92,10 +94,10 @@ export function useNotifySources() {
   const notify = useNotifyState();
   const loading = (fleetLoading && firstStatusRead(fleet)) || cad.outage === null;
   const out = useMemo(() => {
-    const collected = { ...collect({ fleet, fleetError, outage: cad.outage, attention: cad.attention, review: cad.review, sink }, Date.now(), notify.state), stateUnavailable: notify.unavailable };
+    const collected = { ...collect({ fleet, fleetError, outage: cad.outage, attention: cad.attention, review: cad.review, sink }, Date.now(), notify.state), stateUnavailable: notify.unavailable, workspace };
     const refreshing = !!fleet?.refreshing?.includes('sm_status');
     return { loading, refreshing, collected, chip: chipState(collected), notify };
-  }, [fleet, fleetError, cad, sink, loading, notify]);
+  }, [fleet, fleetError, cad, sink, loading, notify, workspace]);
   useEffect(() => {
     if (out.loading || fleetError || fleet?.pending || !notify.state) return;
     const keys = releaseKeys(out.collected, notify.state, smPanel(fleet, 'queue')?.value);
@@ -120,9 +122,15 @@ export async function readActiveWorkspaceId() {
  */
 export function useGatePublishers({ stratumAvail, stratumBuilt, store, createStratumClient, sink = attentionSink, readWorkspaceId = readActiveWorkspaceId, intervalMs = NOTIFY_POLL_MS }) {
   useEffect(() => trackComposeGates({ store, sink, readWorkspaceId }), [store, sink, readWorkspaceId]);
-  useEffect(() => {
-    if (stratumAvail === 'yes') return startStratumGatePoller({ client: createStratumClient(), sink, intervalMs });
+  // A workflow list includes private build attributions for the requesting page.
+  // Retire the old reading before paint, including any reply still in flight.
+  const { workspace } = useWorkspace();
+  useLayoutEffect(() => {
+    if (stratumAvail === 'yes') {
+      markStratumUnknown(sink);
+      return startStratumGatePoller({ client: createStratumClient(), sink, intervalMs });
+    }
     if (stratumAvail === 'unknown' && stratumBuilt) return markStratumUnknown(sink);
     return undefined;
-  }, [stratumAvail, stratumBuilt, sink, createStratumClient, intervalMs]);
+  }, [stratumAvail, stratumBuilt, sink, createStratumClient, intervalMs, workspace?.id, workspace?.root]);
 }

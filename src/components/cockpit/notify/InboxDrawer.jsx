@@ -19,7 +19,7 @@ import AskFacts from '../../shared/AskFacts.jsx';
 import NotifyActions, { useRowKeys } from './NotifyActions.jsx';
 import { useNotifyState } from './useNotifyState.js';
 import { useNotifySources } from './useNotifySources.js';
-import { ownerAsks, waitingApprovals, unreadWords } from './notifyLogic.js';
+import { ownerAsks, waitingApprovals, followUpCount, otherCount, unreadWords } from './notifyLogic.js';
 import { openAlertsTray } from './NotifyChip.jsx';
 import SourceNote from '../SourceNote.jsx';
 import { isCleared, securityAck, answeredOf, answerHolds, answeredFold, fnv1a, keyOf, hhmm } from './notifyState.js';
@@ -146,23 +146,31 @@ function AnsweredFold({ rows, asks }) {
 
 /**
  * COMP-V2-ACCEPTANCE-FIXES-1: "3 needs you" opens this drawer, and the queue holds only the questions. The approvals and
- * reviews of that count are named here with the way to them, so "Waiting on you" never shows less than the count did.
+ * reviews are shown separately here, so the personal total is still explained.
  * Mounted only while the drawer is open. `empty`: the queue was read and holds nothing.
  */
 function AlsoWaiting({ empty, onAlerts }) {
   const { loading, collected } = useNotifySources();
   const waiting = loading ? null : waitingApprovals(collected);
   const n = waiting?.rows.length ?? 0;
-  const unread = waiting ? unreadWords(waiting.unread) : 'still reading approvals';
+  const other = waiting?.other.length ?? 0;
+  const reviews = waiting?.followUps.length ?? 0;
+  const unread = waiting ? unreadWords([...waiting.unread, ...waiting.followUpsUnread]) : 'still reading approvals';
   return (
     <>
       {n > 0 && (
         <button type="button" data-testid="inbox-approvals" className="mb-3 block text-left underline" onClick={onAlerts}>
-          {n === 1 ? '1 approval or review also waits' : `${n} approvals and reviews also wait`} on you. Open alerts
+          {n === 1 ? '1 approval also waits' : `${n} approvals also wait`} on you. Open alerts
         </button>
       )}
+      {other > 0 && <button type="button" data-testid="inbox-other" className="mb-3 block text-left underline" onClick={onAlerts}>
+        {otherCount(other)}. Open alerts
+      </button>}
+      {reviews > 0 && <button type="button" data-testid="inbox-follow-ups" className="mb-3 block text-left underline" onClick={onAlerts}>
+        {followUpCount(reviews)}. Open alerts
+      </button>}
       {unread && <div data-testid="inbox-approvals-unread" role="status" className="mb-2 text-muted-foreground">{unread}</div>}
-      {empty && !n && !unread && <div className="text-muted-foreground">Nothing open.</div>}
+      {empty && !n && !other && !reviews && !unread && <div className="text-muted-foreground">Nothing open.</div>}
     </>
   );
 }

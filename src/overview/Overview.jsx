@@ -18,6 +18,7 @@ import ProjectWork from './ProjectWork.jsx';
 import { requestKey, taskAt, taskDecision } from '../../lib/decision-place.js';
 import { BlockedTasks } from './TaskDecision.jsx';
 import { DecisionsUnread } from './DecisionsUnread.jsx';
+import { hasSeparateWork } from '../components/cockpit/notify/notifyLogic.js';
 import { Approvals } from './Approvals.jsx';
 import { DecisionDesk } from './DecisionDesk.jsx';
 import { openAlertsTray } from '../components/cockpit/notify/NotifyChip.jsx';
@@ -320,11 +321,13 @@ export function Header({ page, alerts, data = null, workspace = data?.workspace,
       )}
       {/* fix r2 (Astra Q4): one labelled Status control; alerts once (home: Attention's count opens this tray) */}
       {shell?.views}
-      {shell?.status}
-      {data?.projectWork && (page === 'home' || page === 'work') && alerts?.state === 'unknown'
-        ? <>{shell?.alertsTray}<button onClick={openAlertsTray} title="View alert sources">Alerts</button></>
-        : page === 'home' && !data?.projectWork ? shell?.alertsTray : shell?.alerts}
-      {shell?.controls}
+      <div className="suite-signals">
+        {shell?.status}
+        {data?.projectWork && (page === 'home' || page === 'work') && alerts?.state === 'unknown'
+          ? <>{shell?.alertsTray}<button onClick={openAlertsTray} title="View alert sources">Alerts</button></>
+          : page === 'home' && !data?.projectWork ? shell?.alertsTray : shell?.alerts}
+        {shell?.controls}
+      </div>
     </header>
   );
 }
@@ -356,7 +359,7 @@ function Content(props) {
     <DecisionDesk {...props}>
         {data.workElsewhere && <p className="caution" role="alert">These operations belong to another project. Open that project to answer its questions.</p>}
         {data.asksUnread && <DecisionsUnread data={data} refresh={props.refresh} busy={props.busy} />}
-        {data.asks != null && (data.asksAbsent && !data.asks.length && !props.decision && !props.approvals?.rows.length ? (
+        {data.asks != null && (data.asksAbsent && !data.asks.length && !props.decision && !props.approvals?.rows.length && !hasSeparateWork(props.approvals) ? (
           <p className="muted">No decisions are recorded for this project yet.</p>
         ) : (
           <div className="ov-plain">{renderPage?.('review')}</div>

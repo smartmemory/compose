@@ -25,6 +25,8 @@ export function whatInputs({ fleet, agent, index, now = Date.now(), lastVisitAt 
   // A08-F4: `approvals` is `waitingApprovals` of the chip's rows: null = not read yet, undefined = the caller has no such source.
   const approvalRows = approvals?.rows?.length ?? 0;
   const approvalsUnread = approvals === null || Boolean(approvals?.unread?.length);
+  const reviews = approvals?.followUps?.length ?? 0;
+  const reviewsUnread = Boolean(approvals?.followUpsUnread?.length);
   const decisionsUnread = Boolean(decisions?.partial || decisions?.loading);
   const landed = units ? units.map((u) => ms(u?.landedAt)).filter((t) => t !== null) : null;
   const windowStart = now - MOVING_WINDOW_H * 3_600_000;
@@ -35,9 +37,9 @@ export function whatInputs({ fleet, agent, index, now = Date.now(), lastVisitAt 
     running,
     isRunning: running.composeWorking || (running.busy ?? 0) > 0 || (running.jobs ?? 0) > 0 ? true : running.fleetKnown ? false : null,
     landedInWindow: landed ? landed.some((t) => t >= windowStart) : null,
-    waitingAny: decisions?.count || (waitingIndex ?? 0) + (owner?.n ?? 0) + approvalRows > 0
-      ? true : waitingIndex === null || owner === null || approvalsUnread || decisionsUnread ? null : false,
-    decisionsUnread,
+    waitingAny: decisions?.count || (waitingIndex ?? 0) + (owner?.n ?? 0) + approvalRows + reviews > 0
+      ? true : waitingIndex === null || owner === null || approvalsUnread || reviewsUnread || decisionsUnread ? null : false,
+    decisionsUnread, reviewsUnread, otherApprovals: approvals?.other?.length ?? 0,
     landed,
     ownerCount: owner ? owner.n : null,
     approvalRows,
@@ -53,6 +55,7 @@ const RUNNING_UNKNOWN = 'the fleet is unreadable';
 export function unknownWhat(i) {
   const parts = [];
   if (i.landedInWindow === null) parts.push(LANDINGS_UNKNOWN);
+  if (i.waitingAny === null && i.reviewsUnread) parts.push('Cadence reviews could not be read');
   if (i.waitingAny === null && i.decisionsUnread) parts.push('decisions are not all readable');
   if (i.waitingAny === null && (!i.units || i.ownerCount === null || i.approvalsUnread)) parts.push(i.units && i.ownerCount !== null ? 'the approvals are not all readable' : i.units ? 'the owner queue is unreadable' : 'the unit index or the owner queue is unreadable');
   if (i.isRunning === null) parts.push(RUNNING_UNKNOWN);
@@ -86,7 +89,9 @@ export const WHAT_RULES = [
     when: 'nothing is running and at least one unit waits on a review or on you',
     test: (i) => i.waitingAny === true,
   },
-  { id: 'idle', state: 'Idle', when: `nothing is running, nothing waits and nothing landed in the last ${MOVING_WINDOW_H} hours, all three known`, test: () => true },
+  { id: 'idle', state: 'Idle', words: i => i.otherApprovals
+    ? { state: 'Other approvals waiting', when: 'no active local work is recorded, but some approvals are outside this project’s count' }
+    : null, when: `nothing is running, nothing waits and nothing landed in the last ${MOVING_WINDOW_H} hours, all three known`, test: () => true },
 ];
 
 /** The matching row of `WHAT_RULES` for raw inputs, with `state`/`when` worded from what is known; the Unknown row also carries `reason`. */

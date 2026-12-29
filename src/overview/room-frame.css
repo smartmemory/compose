@@ -156,3 +156,29 @@
 @media (max-width:520px) {
   .ov aside nav.suite-group button { flex-direction: column; padding: 3px 4px; gap: 3px; border-radius: 8px; }
 }
+
+/* The reading, project name and alert categories vary independently. Keep the buttons
+   whole and allow a second line before the last control leaves the workspace. */
+.ov > .workspace > header:not(.ov-plain *), .ov.room-bar > header:not(.ov-plain *) {
+  flex-wrap: wrap;
+  height: auto;
+  min-height: 52px;
+  row-gap: 2px;
+}
+.ov > .workspace > header > button,
+.ov.room-bar > header > button { flex-shrink: 0; }
+.ov .suite-signals {
+  display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap;
+  margin-left: auto; max-width: 100%; gap: inherit;
+}
+.ov header:has(.stamp) .suite-signals { margin-left: 0; }
+@media (max-width: 1120px) {
+  .ov header:has(.stamp) .suite-signals { margin-left: auto; }
+}
+.ov header [data-testid="notify-chip-root"] { max-width: 100%; }
+.ov header [data-testid="notify-chip"] { white-space: normal; overflow-wrap: anywhere; }
+@media (min-width: 621px) and (max-width: 1120px) {
+  .ov > .workspace > header:not(.ov-plain *), .ov.room-bar > header:not(.ov-plain *) { column-gap: 4px; padding-inline: 1.5%; }
+  .ov header .search :is(span,kbd), .ov header .sep { display: none; }
+  .ov header [data-testid="notify-chip-root"] { max-width: 9.5rem; }
+}

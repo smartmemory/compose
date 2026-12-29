@@ -59,7 +59,7 @@ function WaitingGroup({ id, label, rows, more = [], unread = '', now, onApproval
     <section data-testid={'now-group-' + id}>
       <h3 className={sec}>{label} ({unknown ? '?' : all.length})</h3>
       {rows === null && <Unavailable />}
-      {unread && <p className={'m-0 ' + sub} role="status" data-testid="now-approvals-unread">{unread}</p>}
+      {unread && <p className={'m-0 ' + sub} role="status" data-testid={id === 'you' ? 'now-approvals-unread' : 'now-reviews-unread'}>{unread}</p>}
       {rows !== null && !unread && all.length === 0 && <p className={'m-0 ' + sub}>None.</p>}
       {all.length > 0 && (
         <ul className="m-0 p-0 list-none">
@@ -71,7 +71,10 @@ function WaitingGroup({ id, label, rows, more = [], unread = '', now, onApproval
           ))}
         </ul>
       )}
-      {more.length > 0 && <button type="button" className="mt-1 text-[13px] underline" data-testid="now-approvals-open" onClick={onApprovals}>Open approvals and reviews in alerts</button>}
+      {more.length > 0 && <button type="button" className="mt-1 text-[13px] underline"
+        data-testid={id === 'you' ? 'now-approvals-open' : id === 'other' ? 'now-other-open' : 'now-reviews-open'} onClick={onApprovals}>
+        {id === 'follow-ups' ? 'Open reviews in alerts' : 'Open approvals in alerts'}
+      </button>}
     </section>
   );
 }
@@ -81,6 +84,10 @@ function Waiting({ lists, now, onApprovals }) {
     <div className="flex flex-col gap-3">
       <WaitingGroup id="review" label="Waiting on review" rows={lists.review} now={now} />
       <WaitingGroup id="you" label="Waiting on you" rows={lists.you} more={lists.approvals} unread={lists.unread} now={now} onApprovals={onApprovals} />
+      {!!lists.other.length && <WaitingGroup id="other" label="Other approvals" rows={[]}
+        more={lists.other} now={now} onApprovals={onApprovals} />}
+      {!!(lists.followUps.length || lists.reviewsUnread) && <WaitingGroup id="follow-ups" label="Cadence follow-ups" rows={[]}
+        more={lists.followUps} unread={lists.reviewsUnread} now={now} onApprovals={onApprovals} />}
     </div>
   );
 }
@@ -146,6 +153,9 @@ export default function NowDrawer({ kind, onClose, fleet, index, feed, feedLoadi
       you: lists?.you ?? null,
       review: Array.isArray(index?.units) ? lists.review : null, // the unit index says nothing about who waits on you
       approvals: waitingApprovalRows(approvals, now),
+      other: waitingApprovalRows({ rows: approvals?.other }, now),
+      followUps: waitingApprovalRows({ rows: approvals?.followUps }, now),
+      reviewsUnread: unreadWords(approvals?.followUpsUnread),
       unread: approvals ? unreadWords(approvals.unread) : 'still reading approvals',
     };
   }, [kind, index, fleet, now, notifyState, notifyLoading, collected, pausedLanes]);
@@ -158,12 +168,14 @@ export default function NowDrawer({ kind, onClose, fleet, index, feed, feedLoadi
     body = <Working rows={working} now={now} loading={feedLoading} />;
   } else if (kind === 'waiting') {
     // U2 (COUNT-ONE M2): with the owner queue unreadable the total is unknown, so the title never sums it as zero.
-    const { review, you, approvals, unread } = waiting;
+    const { review, you, approvals, unread, other, followUps, reviewsUnread } = waiting;
     const mine = you === null || (unread && !(you.length + approvals.length)) ? null : you.length + approvals.length;
-    const unknown = [review === null && 'reviews', you === null ? 'owner questions' : mine === null && 'approvals'].filter(Boolean).join(' and ');
-    title = unknown ? unknown[0].toUpperCase() + unknown.slice(1) + ' unknown' : (review.length + mine) + ' waiting';
+    const unknown = [review === null && 'reviews', reviewsUnread && 'Cadence follow-ups', you === null ? 'owner questions' : mine === null && 'approvals'].filter(Boolean).join(' and ');
+    title = unknown ? unknown[0].toUpperCase() + unknown.slice(1) + ' unknown' : (review.length + mine + other.length + followUps.length) + ' waiting';
     if (review !== null && mine === null) title = review.length + ' waiting on review, ' + unknown + ' unknown';
     line = 'review ' + (review?.length ?? '?') + ', you ' + (mine ?? '?');
+    if (other.length) line += ', other approvals ' + other.length;
+    if (followUps.length || reviewsUnread) line += ', Cadence ' + (reviewsUnread ? '?' : followUps.length);
     body = <Waiting lists={waiting} now={now} onApprovals={() => { onClose(); openAlertsTray(); }} />;
   } else {
     title = landed === null ? 'Landed since you left' : `${landed.rows.length} landed since you left`;

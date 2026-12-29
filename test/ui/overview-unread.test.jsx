@@ -76,3 +76,22 @@ it('A02-N3, A02-N4: a finished step says what its record lacks: the finish time,
   expect(say(2)).not.toMatch(/not recorded|missing/);
   expect(say(3)).toMatch(/Finished · 24 Dec/);
 });
+
+it.each([
+  ['other', { other: [{ key: 'other', title: 'Elsewhere', placement: 'elsewhere' }] }, '1 other approval'],
+  ['review', { followUps: [{ key: 'review:one', kind: 'review', title: 'Look again' }] }, '1 Cadence follow-up'],
+  ['partial', { followUpsUnread: ['reviews of landed work'] }, 'No questions waiting, reviews of landed work could not be read'],
+])('an empty personal queue with %s work avoids a false all-clear on both screens', (_, extra, words) => {
+  const approvals = { rows: [], unread: [], ...extra };
+  const data = read({ sources: { asks: { ok: true } } });
+  const { container, unmount } = render(<Attention data={data} approvals={approvals} filter={noop} go={noop} />);
+  const button = container.querySelector('button');
+  expect(button.textContent).toBe(words);
+  expect(button.querySelector('svg.next')).toBeTruthy();
+  expect(button.querySelector('svg.done')).toBeNull();
+  unmount();
+  const first = read({ sources: { asks: { ok: true, absent: true } } });
+  render(<OverviewView data={first} page="review" approvals={approvals} go={noop} refresh={noop} renderPage={() => <p>answer list</p>} />);
+  expect(screen.queryByText('No decisions are recorded for this project yet.')).toBeNull();
+  expect(screen.getByText('answer list')).toBeTruthy();
+});

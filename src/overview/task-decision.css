@@ -151,3 +151,39 @@
   .ov .decision-request { padding: 11px; }
   .ov .answer-inline textarea { font-size: 16px; }
 }
+
+.ov .decision-group { border-block: 1px solid var(--rule); }
+.ov .decision-group summary {
+  padding: 12px 4px;
+  cursor: pointer;
+  color: var(--text);
+  font-weight: 600;
+}
+.ov .decision-group summary span, .ov .decision-group small {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.ov .decision-group summary span { margin-left: 8px; }
+.ov .decision-group .decision-gate {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  margin-bottom: 5px;
+}
+@media (max-width: 930px) {
+  .ov .decision-group .decision-gate { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}
+
+.ov .decision-group .review-records {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.ov .review-records > * { min-width: 0; max-width: 100%; white-space: normal; }

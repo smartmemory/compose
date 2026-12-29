@@ -206,12 +206,13 @@ export function reviewAdapter(review, now = Date.now()) {
         key: `review:${g.id}`, kind: 'review', severity: 'critical',
         title: `Post-land review over ${Number.isFinite(v.reviewMaxH) ? v.reviewMaxH : 24} h: ${g.lane}`,
         detail: `${g.rows?.length ?? 0} landed ${g.rows?.length === 1 ? 'row' : 'rows'} waiting in review`,
+        records: Array.isArray(g.rows) ? g.rows.filter(r => typeof r === 'string' && r.trim()) : [],
         since: ageS, sourceLabel: label, action: 'cadence', lane: g.lane,
         // A08-F3: the group's landed rows and its hand-over time, never its age: a change brings a dismissed row back.
         textHash: fnv1a(JSON.stringify([g.lane, g.rows ?? [], g.dispatchedAt ?? null])),
       };
     });
-  return { rows, unavailable: null };
+  return { rows, unavailable: v.unread?.includes('groups') ? label : null };
 }
 
 /**
@@ -270,24 +271,54 @@ export function collect(sources, now = Date.now(), state = null) {
 
 /** The row kinds that wait on the owner: the count `ownerAsks` makes (the chip, WHAT and the NOW drawer show this one number). */
 const OWNER_KINDS = new Set(['security', 'ask', 'ask-overdue']);
-/** The other rows that wait on the owner: approvals (Stratum and Compose gates) and landed work whose review is overdue. */
-const APPROVAL_KINDS = new Set(['stratum-gate', 'compose-gate', 'review']);
-/** Those sources in plain words, for a line that says one of them could not be read. */
-const APPROVAL_SOURCES = { [COMPOSE_LABEL]: 'project approvals', [STRATUM_LABEL]: 'workflow approvals', 'post-land review': 'reviews of landed work' };
+// A08-F4: the same reading powers the sidebar, Decisions, Day and both
+// drawers. A quiet alert still represents pending work. A Cadence review
+// is a team follow-up, never an additional personal approval.
+const APPROVAL_SOURCES = { [COMPOSE_LABEL]: 'project approvals', [STRATUM_LABEL]: 'workflow approvals' };
+export const followUpCount = n => n + (n === 1 ? ' Cadence follow-up' : ' Cadence follow-ups');
+export const otherCount = n => n + (n === 1 ? ' other approval' : ' other approvals');
+export const hasSeparateWork = a => !!(a?.unplaced?.length || a?.other?.length || a?.followUps?.length || a?.followUpsUnread?.length);
 
-/**
- * COMP-V2-ACCEPTANCE-FIXES-1 (A08-F4): the approvals and reviews that wait on the owner, from the chip's own `collect`, for
- * every line that says whether something waits (Day, Home, the Overview, Decisions). `{rows, unread}`: `unread` names the
- * sources that could not be read, so none of those lines says "nothing" for them. A row the owner acknowledged, snoozed or
- * dismissed is quiet in the chip but its gate is still open, so it still waits (as an acknowledged ask does). `null` (the
- * sources have not answered yet) stays null. `pausedLanes` leaves out rows of lanes that are paused on purpose.
- */
+// The server resolves workflow ownership for this page. A stale or incomplete
+// response cannot establish ownership from the name or location of a run.
+function placementOf(row, workspace) {
+  if (row.kind === 'stratum-gate') {
+    const placement = row.approvalProject?.placement;
+    return placement === 'here' || placement === 'elsewhere' ? placement : 'unknown';
+  }
+  const key = gateKeyOf(row.key);
+  const ref = row.gateRef ?? { workspaceId: key?.scope, gateId: key?.gateId };
+  if (!workspace?.id || !ref?.workspaceId || !ref.gateId || ref.gateId !== row.gateId ||
+      ref.workspaceId !== key?.scope || ref.gateId !== key.gateId) return 'unknown';
+  return ref.workspaceId === workspace.id ? 'here' : 'elsewhere';
+}
+
 export function waitingApprovals(collected, pausedLanes = []) {
   if (!collected) return null;
   const paused = new Set(pausedLanes);
-  const rows = [...(collected.rows ?? []), ...(collected.cleared ?? [])]
-    .filter((r) => APPROVAL_KINDS.has(r.kind) && !(r.lane && paused.has(r.lane)));
-  return { rows, unread: (collected.unknown ?? []).map((l) => APPROVAL_SOURCES[l]).filter(Boolean) };
+  const pending = [...(collected.rows ?? []), ...(collected.cleared ?? [])]
+    .filter(r => !(r.lane && paused.has(r.lane)));
+  const missing = collected.unknown ?? [];
+  const rows = [];
+  const other = [];
+  const unplaced = [];
+  for (const row of pending) {
+    if (!GATE_KINDS.has(row.kind)) continue;
+    if (!collected.workspace?.id || (row.kind === 'stratum-gate' && !collected.workspace.root)) {
+      unplaced.push(row);
+      continue;
+    }
+    const placement = placementOf(row, collected.workspace);
+    if (placement === 'here') rows.push(row);
+    else other.push({ ...row, placement });
+  }
+  const unread = missing.map(label => APPROVAL_SOURCES[label]).filter(Boolean);
+  if (unplaced.length) unread.unshift('the open project');
+  return {
+    rows, other, unplaced, unread,
+    followUps: pending.filter(r => r.kind === 'review'),
+    followUpsUnread: missing.includes('post-land review') ? ['reviews of landed work'] : [],
+  };
 }
 
 /** "project approvals and reviews of landed work could not be read"; '' when every source was read. */
@@ -310,6 +341,7 @@ export function rowTarget(row) {
   if (row?.kind === 'compose-gate') return { to: 'gate', id: row.gateId, workspaceId: row.gateRef?.workspaceId ?? gateKeyOf(row.key)?.scope ?? null };
   if (row?.kind === 'feature-limit') return { to: 'feature-budget', code: row.limitRef?.featureCode, workspaceId: row.limitRef?.workspaceId ?? null };
   if (row?.action === 'inbox') return { to: 'inbox' };
+  if (row?.kind === 'review' && row.lane) return { to: 'room', room: 'cadence', focus: { kind: 'lane', lane: row.lane } };
   if (row?.action === 'cadence') return { to: 'view', view: 'cadence' };
   return { to: 'fleet' };
 }

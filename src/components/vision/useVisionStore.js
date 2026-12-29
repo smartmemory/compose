@@ -422,14 +422,16 @@ export const useVisionStore = create((set, get) => {
         }, {
           setItems: (updater) => set(s => ({ items: typeof updater === 'function' ? updater(s.items) : updater })),
           setConnections: (updater) => set(s => ({ connections: typeof updater === 'function' ? updater(s.connections) : updater })),
-          setGates: (updater) => {
+          setGates: (updater, workspaceId) => {
             set(s => {
               const next = typeof updater === 'function' ? updater(s.gates) : updater;
               refs.gates = next; // keep ref in sync
-              return { gates: next };
+              // An incremental event keeps the stamp of its full snapshot.
+              if (workspaceId === undefined) return { gates: next };
+              const snapshotWorkspace = typeof workspaceId === 'string' && workspaceId !== '' ? workspaceId : null;
+              return { gates: next, snapshotWorkspace };
             });
           },
-          setSnapshotWorkspace: (v) => set({ snapshotWorkspace: typeof v === 'string' && v !== '' ? v : null }),
           setGateEvent: (v) => set({ gateEvent: v }),
           setRecentChanges: (updater) => set(s => ({ recentChanges: typeof updater === 'function' ? updater(s.recentChanges) : updater })),
           setAgentActivity: (updater) => set(s => ({ agentActivity: typeof updater === 'function' ? updater(s.agentActivity) : updater })),

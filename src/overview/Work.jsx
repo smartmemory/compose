@@ -13,28 +13,30 @@ import { TaskExecution } from './TaskExecution.jsx';
 import { TaskQuestions } from './TaskDecision.jsx';
 import { DraftButton } from './PlanNext.jsx';
 import { approvalsCount } from './Approvals.jsx';
-import { unreadWords } from '../components/cockpit/notify/notifyLogic.js';
+import { followUpCount, otherCount, hasSeparateWork, unreadWords } from '../components/cockpit/notify/notifyLogic.js';
 import useKeptFilter from '../lib/useKeptFilter.js';
 
 /** "No decisions waiting" is said only when every place they are recorded was read. */
 export function decisionsText({ decisions, asksUnread, asksAbsent }, approvals = { rows: [], unread: [] }) {
   const n = decisions?.length;
   const open = approvals?.rows.length ?? 0;
-  const unread = approvals ? unreadWords(approvals.unread) : 'still reading approvals';
+  const elsewhere = approvals?.other?.length ?? 0;
+  const reviews = approvals?.followUps?.length ?? 0;
+  const unread = approvals ? unreadWords([...approvals.unread, ...approvals.followUpsUnread ?? []]) : 'still reading approvals';
   // A08-F4: open approvals and reviews are said here too, and one that could not be read is named.
-  const more = [open ? approvalsCount(open) : '', unread].filter(Boolean);
+  const more = [open ? approvalsCount(open) : '', reviews ? followUpCount(reviews) : '', elsewhere ? otherCount(elsewhere) : '', unread].filter(Boolean);
   const say = (first) => [first, ...more].join(', ');
   if (n == null) return say('Decisions could not be read');
   if (asksUnread) return say(n + ' awaiting your decision, others could not be read');
   if (n) return say(n + ' awaiting your decision');
-  if (open) return more.join(', ');
+  if (open || reviews || elsewhere) return more.join(', ');
   return say(asksAbsent ? 'No decisions recorded yet' : unread ? 'No questions waiting' : 'No decisions waiting');
 }
 
 // COMP-OVERVIEW-1 (plan section 4): decisions, open alerts, held efforts and held steps are four separate numbers.
 export function Attention({ data, filter, go, alerts = null, approvals }) {
   const n = data.decisions?.length;
-  const clear = n === 0 && !data.asksAbsent && (approvals === undefined || (approvals && !approvals.rows.length && !approvals.unread.length));
+  const clear = n === 0 && !data.asksAbsent && (approvals === undefined || (approvals && !approvals.rows.length && !approvals.unread.length && !hasSeparateWork(approvals)));
   const held = count(data.efforts, 'held');
   const steps = heldSteps(data.efforts);
   return (

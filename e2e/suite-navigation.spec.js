@@ -407,3 +407,20 @@ test('Back from Fleet offers the original workspace even with identical feature 
     sandbox.remove();
   }
 });
+
+test('Decisions keeps its header controls in reach when the rail or alert text changes width', async ({ page }) => {
+  await page.goto(url('view=first&tab=review'));
+  const header = page.getByTestId('overview-stamp').locator('..');
+  await expect(header.getByTestId('notify-chip')).toBeVisible({ timeout: 30000 });
+  const more = header.getByTestId('header-overflow-trigger');
+  for (const width of [320, 621, 800, 850, 940, 941, 1040, 1280]) {
+    await page.setViewportSize({ width, height: 860 });
+    await expect(more).toBeInViewport({ ratio: 1 });
+    await expect(header.getByTestId('overview-find')).toBeInViewport({ ratio: 1 });
+    await expect(header.getByTestId('header-status')).toBeInViewport({ ratio: 1 });
+    await expect(header.getByTestId('notify-chip')).toBeInViewport({ ratio: 1 });
+    expect(await header.evaluate(h => h.scrollWidth <= h.clientWidth + 1)).toBe(true);
+  }
+  await more.click();
+  await expect(page.getByTestId('header-overflow-panel')).toBeVisible();
+});

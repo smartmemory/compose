@@ -15,6 +15,7 @@ import { gateClosure } from '../lib/gate-state.js';
 import { flowWorkspace, gateInEngine } from '../lib/flow-state.js';
 import { unfinishedRuns } from '../lib/unfinished-runs.js';
 import { VisionWriter } from '../lib/vision-writer.js';
+import { approvalProjects } from './approval-project.js';
 import { getTargetRoot } from './project-root.js';
 
 const OUTCOME = { approve: 'approve', revise: 'revise', reject: 'kill' };
@@ -34,8 +35,8 @@ function endedMode(dataDir, flowId) {
 }
 
 /** The newest approval of that step in Compose's list, in the open project or in the run's own. Null: Compose has none. */
-function recordOf(runId, stepId) {
-  for (const root of new Set([getTargetRoot(), flowWorkspace(runId)])) {
+function recordOf(runId, stepId, project = getTargetRoot()) {
+  for (const root of new Set([project, flowWorkspace(runId)])) {
     const dataDir = root && join(root, '.compose', 'data');
     const gate = dataDir && readJson(join(dataDir, 'vision-state.json'))?.gates?.findLast((g) => g.flowId === runId && g.stepId === stepId);
     if (gate) return { root, dataDir, gate };
@@ -65,15 +66,16 @@ export async function answerByRun(runId, stepId, action, { gateToken, note, reso
 }
 
 /** Stratum's open approvals without the ones Compose has an answer to. `stopped`: nobody waits for the answer, and what to do. */
-export function openByRun(gates) {
-  return gates.flatMap((row) => {
+export function openByRun(gates, project = getTargetRoot()) {
+  const open = gates.flatMap((row) => {
     const runId = row.runId ?? row.flow_id;
-    const found = recordOf(runId, row.stepId ?? row.step_id);
+    const found = recordOf(runId, row.stepId ?? row.step_id, project);
     if (!found || gateInEngine(found.gate).answer) return [row];
     const mode = endedMode(found.dataDir, runId);
     if (mode) return [{ ...row, stopped: todo(mode) }];
     return found.gate.status === 'resolved' ? [] : [row];
   });
+  return approvalProjects(open, project);
 }
 
 /**

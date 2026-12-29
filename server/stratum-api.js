@@ -44,10 +44,10 @@ export function createStratumRouter(client) {
     res.json(result);
   }));
 
-  router.get('/gates', ar(async (_req, res) => {
+  router.get('/gates', ar(async (req, res) => {
     const result = await stratum.queryGates();
     if (result?.error) return res.status(_errorStatus(result.error.code)).json(result);
-    res.json(Array.isArray(result) ? openByRun(result) : result);
+    res.json(Array.isArray(result) ? openByRun(result, req.workspace?.root) : result);
   }));
 
   // -- Gate mutation routes --------------------------------------------------

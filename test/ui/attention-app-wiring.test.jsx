@@ -120,3 +120,48 @@ describe('COMP-SUBAPP-ATTENTION-FU-2: App wires the gate publishers', () => {
     expect(releaseKeys(collected(state), state, null)).toEqual([]); // B's empty list is no answer for A's dismissal
   }, 30000);
 });
+
+it('a new page binding rereads workflow approvals at once and discards the late previous reading', async () => {
+  const { WorkspaceProvider, useWorkspace } = await import('../../src/contexts/WorkspaceContext.jsx');
+  const { getWorkspaceId, setWorkspaceId } = await import('../../src/lib/wsFetch.js');
+  let refresh;
+  function Page() {
+    refresh = useWorkspace().refresh;
+    return <App />;
+  }
+  const reads = [];
+  const previous = getWorkspaceId();
+  h.listGates = () => new Promise(resolve => reads.push({ id: getWorkspaceId(), resolve }));
+  h.workspaceId = 'ws-one';
+  h.setAvail('yes');
+  try {
+    render(<WorkspaceProvider><Page /></WorkspaceProvider>);
+    await waitFor(() => expect(reads.at(-1)?.id).toBe('ws-one'));
+    const first = reads.at(-1);
+    h.workspaceId = 'ws-two';
+    await act(async () => refresh());
+    await waitFor(() => expect(reads.at(-1)?.id).toBe('ws-two'));
+    expect(attentionSink.readState().unavailable).toContain(STRATUM_LABEL);
+    expect(answeredBy(STRATUM_SOURCE)).toBeNull();
+    await act(async () => reads.at(-1).resolve([{ runId: 'second', stepId: 'review' }]));
+    await act(async () => first.resolve([{ runId: 'first', stepId: 'review' }]));
+    expect(attentionSink.read().map(r => r.runId)).toEqual(['second']);
+    expect(attentionSink.readState().unavailable).not.toContain(STRATUM_LABEL);
+  } finally {
+    cleanup();
+    setWorkspaceId(previous);
+  }
+}, 30000);
+
+it('uses the workspace stamped on the socket even when the desktop moved to another project', async () => {
+  h.setAvail('no');
+  h.workspaceId = 'ws-elsewhere';
+  render(<App />);
+  act(() => useVisionStore.setState({ connected: true }));
+  await act(async () => {
+    useVisionStore.setState({ gates: [cg('first', 'review')], snapshotWorkspace: 'ws-here' });
+  });
+  await waitFor(() => expect(answeredBy(COMPOSE_SOURCE)?.scope).toBe('ws-here'));
+  expect(attentionSink.read()[0].gateRef.workspaceId).toBe('ws-here');
+  act(() => useVisionStore.setState({ connected: false, snapshotWorkspace: null }));
+}, 30000);

@@ -691,8 +691,11 @@ function AppInner() {
 
   // ── Project info ────────────────────────────────────────────────────────
   const projectChanged = useRef(false);
-  const [projectName, setProjectName] = useState('');
-  const [projectRoot, setProjectRoot] = useState('');
+  const [reportedName, setProjectName] = useState('');
+  const [reportedRoot, setProjectRoot] = useState('');
+  // The page can stay on a different project from the desktop after a switch.
+  const projectRoot = composeWorkspace?.root || reportedRoot;
+  const projectName = projectRoot && (projectRoot !== reportedRoot || !reportedName) ? projectNameOf(projectRoot) : reportedName;
   const { status: mayaStatus, refresh: refreshMayaStatus } = useMayaStatus(projectRoot || null);
   useEffect(() => {
     wsFetch('/api/project').then(r => r.json()).then(data => {

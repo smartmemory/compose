@@ -4,7 +4,7 @@
  * Cadence's rows. Publishers live in Compose and read the data the panes read, independent of which room is open: the
  * Stratum poller calls the Compose Stratum client's `listGates` (the GatesInbox's own read) on the notify cadence, and App
  * publishes the vision store's `gates`. No React here; nothing in this file resolves, approves or dismisses a gate, and no row
- * carries a `gateToken`: a row carries only the ids its click needs.
+ * carries a `gateToken`: a row carries the ids for navigation and the recorded project for display and grouping.
  * COMP-SUBAPP-ATTENTION-FU-2: a row key names ONE gate instance, `<source>:<scope>:<gate>:<round>` (`gateKeyOf` reads it
  * back), and every publish carries its scope, so an answer from another round or another project is never this gate's answer.
  */
@@ -46,7 +46,12 @@ export function stratumGateRows(gates, now = Date.now()) {
       key: `stratum-gate:${runId}:${stepId}:${Number.isInteger(g.round) && g.round >= 0 ? g.round : 0}`,
       kind: 'stratum-gate',
       severity: 'warn',
-      title: `${str(g.flowName) ?? 'A workflow'}: the step "${stepId}" waits for your approval`,
+      title: `${str(g.flowName) ?? 'A workflow'}: the step "${stepId}" needs approval`,
+      project: { root: str(g.project?.root), name: str(g.project?.name) },
+      approvalProject: ['here', 'elsewhere'].includes(g.approvalProject?.placement) &&
+        ['build', 'folder'].includes(g.approvalProject.kind)
+        ? { placement: g.approvalProject.placement, kind: g.approvalProject.kind }
+        : { placement: 'unverified' },
       // A05-F3: Stratum's gates are every project's; the row names whose (Stratum's `project.name`, absent when not recorded).
       detail: `Nothing has failed. The run goes on when you approve the step, or you send it back or stop the run${Number.isFinite(g.round) && g.round > 0 ? ` (round ${g.round})` : ''} · ${str(g.project?.name) ?? 'project not recorded'}`,
       since: sinceAt ? ageSince(sinceAt, now) : null,
@@ -294,10 +299,8 @@ export function publishComposeGates(sink, { gates, connected, items, now = Date.
 
 /**
  * FU-2: Compose's gate publisher over the vision store (`store`: a zustand store, `getState`/`getInitialState`/`subscribe`).
- * The store's `gates` belong to whichever workspace the server had when its socket opened, and a project switch closes every
- * socket (server/workspace-runtime.js, `suspend()`), so a connection is the unit of scope. Per connection:
- *   - the workspace is read (`readWorkspaceId`) AFTER the socket opened, so it is the server's workspace for that socket,
- *     whatever order the client's own workspace refresh lands in;
+ * Full snapshots carry the workspace of the page's live channel. It can differ from the desktop project.
+ *   - prefer that stamp over the fallback lookup made after opening a legacy channel;
  *   - the store's first `gates` replacement after the open is that connection's first `visionState`/`hydrate`; the list
  *     left over from the previous connection (the old project's) is never published as an answer.
  * Until both hold, and while disconnected, the source is published unknown (last rows kept). Subscribing to the store, not
@@ -313,8 +316,9 @@ export function trackComposeGates({ store, sink, readWorkspaceId, warn = console
   const publish = () => {
     if (stopped) return;
     const s = store.getState();
-    const lastBuild = scopedLastBuild(s, scope);
-    if (s.connected && hydrated && scope) publishComposeGates(sink, { gates: s.gates, items: s.items, connected: true, scope, now: now(), lastBuild });
+    const workspace = s.snapshotWorkspace || scope;
+    const lastBuild = scopedLastBuild(s, workspace);
+    if (s.connected && hydrated && workspace) publishComposeGates(sink, { gates: s.gates, items: s.items, connected: true, scope: workspace, now: now(), lastBuild });
     else sink.publish(COMPOSE_SOURCE, null, { unavailable: COMPOSE_LABEL });
   };
   // Fix r1 (M7): a failed workspace read is retried while the socket stays open (RETRY_MS, then every last step), with ONE
@@ -343,10 +347,10 @@ export function trackComposeGates({ store, sink, readWorkspaceId, warn = console
     if (s.connected && !prev.connected) { hydrated = false; opened(); }
     else if (!s.connected && prev.connected) { epoch += 1; scope = null; hydrated = false; clearTimeout(retryTimer); }
     if (s.connected && s.gates !== prev.gates) hydrated = true;
-    const a = scopedLastBuild(s, scope); const b = scopedLastBuild(prev, scope);
+    const a = scopedLastBuild(s, s.snapshotWorkspace || scope); const b = scopedLastBuild(prev, prev.snapshotWorkspace || scope);
     const buildMoved = a?.at !== b?.at || a?.live !== b?.live || a?.flowId !== b?.flowId
       || a?.liveRuns?.length !== b?.liveRuns?.length || a?.liveRuns?.some((run, i) => run !== b?.liveRuns?.[i]);
-    if (s.connected !== prev.connected || s.gates !== prev.gates || s.items !== prev.items || buildMoved) publish();
+    if (s.connected !== prev.connected || s.gates !== prev.gates || s.snapshotWorkspace !== prev.snapshotWorkspace || s.items !== prev.items || buildMoved) publish();
   };
   const s0 = store.getState();
   if (s0.connected) {

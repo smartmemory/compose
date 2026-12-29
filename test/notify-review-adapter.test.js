@@ -4,7 +4,7 @@
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { reviewAdapter, collect, chipState } from '../src/components/cockpit/notify/notifyLogic.js';
+import { reviewAdapter, collect, chipState, waitingApprovals } from '../src/components/cockpit/notify/notifyLogic.js';
 
 const NOW = Date.parse('2026-11-01T12:00:00.000Z');
 const H = 3_600_000;
@@ -57,4 +57,30 @@ describe('collect with the review source', () => {
     assert.deepEqual(c.unknown, ['post-land review']);
     assert.equal(chipState(c).state, 'unknown');
   });
+});
+
+
+it('keeps every quiet review and gate, omits paused lanes, separates unread reviews from approval gaps', () => {
+  const [one, two] = reviewAdapter(ok([group('a','mine',30), group('b','paused',35)]), NOW).rows;
+  const work = { kind: 'compose-gate', key: 'compose-gate@mine/a', gateId: 'a', gateRef: { workspaceId: 'mine', gateId: 'a' } };
+  const flow = { kind: 'stratum-gate', key: 'flow', approvalProject: { placement: 'here', kind: 'folder' }, project: { root: '/mine' } };
+  const input = { workspace: { id: 'mine', root: '/mine' }, rows: [two, flow], cleared: [one, work], unknown: ['post-land review'] };
+  const value = waitingApprovals(input, ['paused']);
+  assert.deepEqual(value.rows, [flow, work]);
+  assert.deepEqual(value.followUps, [one]);
+  assert.deepEqual(value.unread, []);
+  assert.deepEqual(value.followUpsUnread, ['reviews of landed work']);
+  assert.equal(waitingApprovals(null), null);
+});
+
+it('keeps the exact dated work in each review and separates a missing group source from an empty one', async () => {
+  const { rowTarget } = await import('../src/components/cockpit/notify/notifyLogic.js');
+  const { rows } = reviewAdapter(ok([group('recorded', 'my-lane', 40, { rows: ['U1@2026-10-31', 'Manual (note)@2026-11-15'] })]));
+  assert.deepEqual(rows[0].records, ['U1@2026-10-31', 'Manual (note)@2026-11-15']);
+  assert.deepEqual(rowTarget(rows[0]), { to: 'room', room: 'cadence', focus: { kind: 'lane', lane: 'my-lane' } });
+  const answer = ok([]);
+  answer.value.unread = ['groups'];
+  assert.equal(reviewAdapter(answer).unavailable, 'post-land review');
+  answer.value.unread = ['ungrouped'];
+  assert.equal(reviewAdapter(answer).unavailable, null);
 });

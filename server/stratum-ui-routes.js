@@ -21,6 +21,7 @@ import { pathToFileURL } from 'node:url';
 import { resolveStratumUiDir } from '../lib/stratum-ui-link.js';
 import { loopbackAllowedHosts } from './loopback-guard.js';
 import { resolveStratumBin } from '../lib/stratum-engine.js';
+import { createWorkspaceMiddleware } from './workspace-middleware.js';
 import { getTargetRoot } from './project-root.js';
 import { answerByRun, openByRun } from './gate-by-run.js';
 import { resolveStratumEngineDist, SPECS_PATH } from './stratum-spec-routes.js';
@@ -29,7 +30,7 @@ const PREFIX = '/api/stratum-ui';
 const MAX_BODY = 64 * 1024;
 
 /** Returns true when mounted, false when skipped. */
-export async function attachStratumUiRoutes(app, { remote = false, uiDir = resolveStratumUiDir(), env = process.env, engineDist = resolveStratumEngineDist() } = {}) {
+export async function attachStratumUiRoutes(app, { remote = false, resolveKnownWorkspace, uiDir = resolveStratumUiDir(), env = process.env, engineDist = resolveStratumEngineDist() } = {}) {
   if (!uiDir || remote) return false;
   let stratumBin;
   try { stratumBin = resolveStratumBin('cli', getTargetRoot()); } catch (error) {
@@ -47,9 +48,11 @@ export async function attachStratumUiRoutes(app, { remote = false, uiDir = resol
   });
   app.get(`${PREFIX}/available`, (_req, res) => res.json({ available: existsSync(stratumBin) }));
   // Compose's list and this page show the same approvals: one record takes the answer of both (gate-by-run.js).
-  app.get(`${PREFIX}/gates`, (_req, res, next) => {
+  // The package is mounted before the app's workspace middleware. Attribute private
+  // copies to the page making the read, even after another window has switched.
+  app.get(`${PREFIX}/gates`, createWorkspaceMiddleware({ resolveKnownWorkspace }), (req, res, next) => {
     const end = res.end.bind(res);
-    res.end = (body) => end(res.statusCode === 200 ? JSON.stringify(openByRun(JSON.parse(body))) : body);
+    res.end = (body) => end(res.statusCode === 200 ? JSON.stringify(openByRun(JSON.parse(body), req.workspace.root)) : body);
     next();
   });
   app.post(`${PREFIX}/gates/:runId/:stepId/:action`, async (req, res, next) => {
