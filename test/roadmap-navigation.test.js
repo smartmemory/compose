@@ -117,3 +117,31 @@ test('the shell distinguishes reader List from tracker links and never rebinds a
     view: 'tree', rm: 'other', rmTools: 'records', rm_tab: 'list', foreign: 'keep',
   });
 });
+
+test('a saved target never follows an alias to a different owner or broadens an expired selection', async () => {
+  const { waveAddress, waveScope } = await import('../src/components/roadmap/reader/navigation.js');
+  const before = waveAddress('old');
+  const route = readSelection(before, index);
+  assert.equal(index.resolve('old').id, 'step');
+  assert.equal(route.target, 'old');
+  assert.deepEqual([...waveScope(route)], ['old']);
+  assert.deepEqual([...waveScope({ ...route, selection: 'shortlist' })], []);
+  assert.deepEqual([...waveScope({ ...route, selection: 'picked', picks: '[' })], []);
+  assert.equal(route.watch, '');
+  assert.equal(route.simulation, '');
+});
+
+test('the proposal keeps its exact target without overriding other roadmap and research links', () => {
+  const editing = { tab: 'drafts', proposal: 'new', target: 'old' };
+  assert.equal(readSelection(editing, index).target, 'old');
+  assert.equal(readSelection({ ...editing, tab: 'network' }, index).target, 'step');
+  const saved = { ...editing, proposal: 'saved', proposalRevision: 'earlier', against: 'later', forecast: 'waves' };
+  for (const change of [{ tab: 'work' }, { tab: 'drafts', draft: 'idea' }]) {
+    const next = { ...saved, ...changeSelection(saved, change, index) };
+    assert.equal(next.proposal, '');
+    assert.equal(next.proposalRevision, '');
+    assert.equal(next.against, '');
+    assert.equal(next.forecast, '');
+  }
+  assert.equal(changeSelection(saved, { tab: 'drafts', draft: 'idea', proposal: 'new' }, index).proposal, 'new');
+});

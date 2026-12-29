@@ -118,7 +118,7 @@ const pathOf = (route, names = {}) => route.slice(route.indexOf(' ') + 1).replac
 const filled = (body, names) => body && JSON.parse(JSON.stringify(body).replace(/\{(\w+)\}/g, (_, name) => names[name]));
 
 test('every mounted route: without authority nothing is written, started or decided', async t => {
-  const server = await everyRouteServer(t);
+  const server = await everyRouteServer(t, { withProposal: true });
   const routes = [...new Set(server.routes)].filter(route => !route.startsWith('USE '));
   const reads = routes.filter(route => route.startsWith('GET '));
   const writes = routes.filter(route => !route.startsWith('GET '));

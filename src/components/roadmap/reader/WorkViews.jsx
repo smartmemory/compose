@@ -9,7 +9,7 @@ import { projectSummary } from './observations.js';
 import { useHandoffs } from '../../../overview/useHandoffs.js';
 import { label, stamp, saidOf, statusWord, match } from './model.js';
 import { matchesScope } from './parallel.js';
-import { parallelAddress, pickedIds } from './navigation.js';
+import { parallelAddress, pickedIds, waveAddress, waveScope } from './navigation.js';
 import { ordering } from './schedule.js';
 import { Scenario, Intake, ReviewRequest } from './ChangesForm.jsx';
 import './work-views.css';
@@ -91,6 +91,7 @@ function Picker({ row, summary, focus, go }) {
         <div className="rr-line">
           {row && (
             <>
+              <button data-rm="work-waves" onClick={() => go(waveAddress(row.id))}>Preview target waves</button>
               <button
                 onClick={() =>
                   go({
@@ -268,7 +269,7 @@ function Planning(ctx) {
   const active = all.filter((f) => f.commitment === 'active').length;
   const selection = route.selection || 'all';
   const picked = pickedIds(route.picks, data);
-  const scope = selection === 'shortlist' ? route.ownerIds ?? new Set() : selection === 'picked' ? picked : selection;
+  const scope = waveScope({ ...route, selection }, data);
   const filter = (rows) => rows.filter((f) => matchesScope(f, scope));
   const stages = plan.layers.map(([n, items]) => ['Stage ' + n, filter(items)]).filter(([, items]) => items.length);
   const blocked = filter(plan.blocked);
@@ -277,8 +278,8 @@ function Planning(ctx) {
   const pickedCount = all.filter((f) => picked.has(f.id)).length;
   const explore = () =>
     go(
-      selection === 'all'
-        ? parallelAddress(row?.id, '', route.project)
+      ['all', 'target'].includes(selection)
+        ? parallelAddress(selection === 'target' ? route.target : row?.id, '', route.project)
         : parallelAddress('', '', route.project, selection),
     );
   return (
@@ -332,6 +333,8 @@ function Planning(ctx) {
             <>
               Parallel work · {plan.total.toLocaleString()} open {plan.total === 1 ? 'item' : 'items'}
             </>
+          ) : selection === 'target' ? (
+            'Target · ' + (route.target || 'Choose a target in waves')
           ) : selection === 'active' ? (
             'Active plan'
           ) : selection === 'shortlist' ? (

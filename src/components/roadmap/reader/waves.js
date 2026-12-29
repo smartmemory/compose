@@ -10,7 +10,7 @@ import {
   resourceHold,
 } from '../../../../lib/roadmap-dispatch.js';
 import { parallelPlan, traceLanes } from './parallel.js';
-import { pickedIds } from './navigation.js';
+import { waveScope } from './navigation.js';
 import { startBound } from '../../../overview/initiativeAvailability.js';
 
 export function learnFrom(rows, index) {
@@ -53,8 +53,16 @@ export function releaseHolds(path) {
   return holds;
 }
 
-export function wavePlan({ data, index, route, observations, handoffs }, reading) {
-  const scope = route.selection === 'shortlist' ? route.ownerIds ?? new Set() : route.selection === 'picked' ? pickedIds(route.picks, data) : route.selection || 'active';
+// Trace the whole selection before applying a temporary release decision. An
+// independent input stays possible even when the selected goal has to wait.
+export function waveCandidates(path) {
+  const holds = releaseHolds(path);
+  const columns = path.columns.map(column => column.filter(row => !holds.has(row.id)));
+  return { holds, open: { ...path, columns } };
+}
+
+export function wavePlan({ data, index, route, observations, handoffs }, reading, simulation) {
+  const scope = simulation?.targets ?? waveScope(route, data);
   const plan = parallelPlan(index, '', route.project, data.project, scope);
   const path = traceLanes(plan);
   const links = executionLinks(data, handoffs, reading?.entries, reading?.disputes);
@@ -62,7 +70,7 @@ export function wavePlan({ data, index, route, observations, handoffs }, reading
   const resources = occupiedKeys(data, links, attempts);
   const offers = new Map((reading?.entries ?? []).map((e) => [e.id, e]));
   const history = learnFrom(attempts, index);
-  const width = waveWidth(route, reading);
+  const width = simulation ? proposedWidth(simulation) : waveWidth(route, reading);
   const details = (row) => {
     const units = [...(links.byFeature.get(row.id) ?? [])];
     const entries = units.map((id) => offers.get(id)).filter(Boolean);
@@ -91,11 +99,13 @@ export function wavePlan({ data, index, route, observations, handoffs }, reading
       reasons: reasons.filter(Boolean),
     };
   };
-  const holds = releaseHolds(path);
-  const open = { ...path, columns: path.columns.map((column) => column.filter((row) => !holds.has(row.id))) };
+  const { holds, open } = waveCandidates(path);
   const waves = packWaves(open, width, details);
   return { plan, path, links, waves, width, history, scope, holds: [...holds.values()] };
 }
+
+// Break ties by work identity. Visual layout and the order of the picks can change between views.
+const numeric = new Intl.Collator('en', { numeric: true });
 
 // Every item once, each after its prerequisites: critical work first, then by priority. A prerequisite weighs as much as
 // the heaviest item that waits for it. A column would put all its items before the critical work of the next one.
@@ -106,14 +116,14 @@ function inOrderOfWeight(path) {
   for (const row of [...rows].reverse())
     for (const id of row.depends_on) if (weight.has(id)) weight.set(id, Math.min(weight.get(id), weight.get(row.id)));
   const taken = new Set(), order = [];
-  let left = [...rows].sort((a, b) => weight.get(a.id) - weight.get(b.id));
+  let left = [...rows].sort((a, b) => weight.get(a.id) - weight.get(b.id) || numeric.compare(a.id, b.id) || a.id.localeCompare(b.id));
   while (left.length) {
     const next = left.find((row) => row.depends_on.every((id) => !weight.has(id) || taken.has(id))) ?? left[0];
     taken.add(next.id);
     order.push(next);
     left = left.filter((row) => row !== next);
   }
-  return order;
+  return { order, weight };
 }
 
 // Both a single roadmap and a combined shortlist schedule the same dependency
@@ -123,7 +133,8 @@ export function packWaves(path, width, details) {
     placed = new Map(),
     full = new Set();
   let firstFree = 0;
-  for (const row of inOrderOfWeight(path)) {
+  const { order, weight } = inOrderOfWeight(path);
+  for (const row of order) {
     const item = details(row);
     const after = row.depends_on.reduce((n, id) => Math.max(n, placed.get(id) ?? 0), 0);
     const keys = new Set(item.constraints);
@@ -140,6 +151,10 @@ export function packWaves(path, width, details) {
     }
     item.conflicts = [...conflicts];
     const wave = (waves[slot] ??= { number: slot + 1, items: [], keys: new Set() });
+    item.earliest = after + 1;
+    item.wave = wave.number;
+    item.weight = weight.get(row.id);
+    item.keys = keys;
     item.deferred = slot > after;
     wave.items.push(item);
     for (const key of keys) wave.keys.add(key);

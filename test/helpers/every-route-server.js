@@ -125,7 +125,7 @@ async function request(url, method, path, body, headers) {
 }
 
 /** A running server with work, an open approval, a build folder and a session that has enough in it for a journal entry. */
-export async function everyRouteServer(t, { openAgain } = {}) {
+export async function everyRouteServer(t, { openAgain, withProposal = false } = {}) {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'every-route-')));
   // Clean-up runs in the order it was registered: the server stops first, or it still writes while its folder goes.
   const stops = [];
@@ -152,6 +152,19 @@ export async function everyRouteServer(t, { openAgain } = {}) {
   const { code } = await asPerson('POST', '/api/auth/pair/init', {});
   const { cut } = await asPerson('GET', '/api/roadmap/reader');
 
+  let proposal;
+  if (withProposal) {
+    // Ask both planning reads about an actual saved draft. The route walk below
+    // must leave this record untouched, even when given the proposal's real ID.
+    const plan = await asPerson('GET', '/api/roadmap/reader/plan?cut=' + encodeURIComponent(cut));
+    const target = plan.records.find(row => row.id.work === CODE).id;
+    const saved = await asPerson('POST', '/api/research/proposals', {
+      request: '10000000-0000-4000-8000-000000000001', source: plan.revision,
+      content: { name: 'First proposal', brief: 'Check the selected work', target, workers: 1, machine: null, items: [], outputs: [] },
+    });
+    proposal = saved.id;
+  }
+
   const folders = [root, home, join(base, 'tmp')];
   const started = () => readFileSync(join(base, 'started'), 'utf8').split('\n').filter(line => line && !GIT_READS.test(line));
   const state = async () => (await Promise.all(['/api/vision/items', '/api/vision/gates', '/api/session/current', '/api/session/history', '/api/settings', '/api/project'].map(path => request(url, 'GET', path)))).map(({ text }) => text);
@@ -177,7 +190,7 @@ export async function everyRouteServer(t, { openAgain } = {}) {
   return {
     routes: JSON.parse(readFileSync(join(base, 'routes.json'), 'utf8')), changes, said, asPerson, root, home, url,
     environmentNames: () => readFileSync(join(base, 'started-env'), 'utf8').split(' '),
-    names: { item: known.id, gate: gate.id, work, code, cut },
+    names: { item: known.id, gate: gate.id, work, code, cut, proposal },
     ask: async (method, path, body, { wait, headers } = {}) => ({ ...await request(url, method, path, body, { ...named, ...headers }), changed: await changes(wait) }),
   };
 }

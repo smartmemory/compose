@@ -7,6 +7,10 @@ import { wsFetch } from '../../../lib/wsFetch.js';
 const keys = [
   'tab',
   'draft',
+  'proposal',
+  'proposalRevision',
+  'against',
+  'forecast',
   'branch',
   'topology',
   'maps',
@@ -40,6 +44,9 @@ const keys = [
   'picks',
   'cohort',
   'width',
+  'simulation',
+  'machineSlots',
+  'waveBase',
   'wave',
   'project',
   'watch',
@@ -205,9 +212,9 @@ export function useRead(workspace, path) {
   return useWorkspaceRead(workspace, path == null ? null : '/api/roadmap/reader' + path);
 }
 
-export function useWorkspaceRead(workspace, path) {
+export function useWorkspaceRead(workspace, path, attempt = 0) {
   const [result, set] = useState({});
-  const key = JSON.stringify([workspace, path]);
+  const key = JSON.stringify([workspace, path, attempt]);
   useEffect(() => {
     if (!workspace || path == null) { set({}); return; }
     const controller = new AbortController();
@@ -216,6 +223,11 @@ export function useWorkspaceRead(workspace, path) {
         headers: { 'X-Compose-Workspace-Id': workspace },
         signal: controller.signal,
       });
+      if (!res.ok && path.startsWith('/api/research/proposals')) {
+        if (res.status === 404) throw Error('This proposal or revision is unavailable in this workspace.');
+        if (res.status === 409) throw Error('This proposal could not be verified. Check the saved record before editing.');
+        throw Error('The proposal store could not be read. Check the connection or the project records and retry.');
+      }
       if (res.status === 503 && (await res.json().catch(() => null))?.code === 'PORTFOLIO_SOURCE_CONFIG')
         throw new Error('Check COMPOSE_ROADMAP_SOURCES and restart the local server. Your local roadmap is still available.');
       if (res.status === 404) {
@@ -234,7 +246,10 @@ export function useWorkspaceRead(workspace, path) {
       if (!controller.signal.aborted) set({ key, data });
     }
     load().catch((e) => {
-      if (!controller.signal.aborted) set({ key, error: e.message });
+      if (!controller.signal.aborted) {
+        const offline = path.startsWith('/api/research/proposals') && e instanceof TypeError;
+        set({ key, error: offline ? 'Could not reach the proposal store. Check the connection and try again.' : e.message });
+      }
     });
     return () => controller.abort();
   }, [workspace, path, key]);

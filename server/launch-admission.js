@@ -5,7 +5,9 @@
  * What the rule needs is read once per admission, however many units are asked about.
  */
 import { existsSync } from 'node:fs';
-import { ownership } from '../lib/roadmap-reader/membership.js';
+import { membershipRevision, ownership, sourceRevision } from '../lib/roadmap-reader/membership.js';
+import { planIdentity } from '../lib/roadmap-reader/plan-projection.js';
+import { waveLimit } from './launch-wave-limit.js';
 import { capture } from '../lib/roadmap-reader/snapshot.js';
 import { projectRoadmap } from '../lib/roadmap-reader/relationships.js';
 import { writableProjects } from '../lib/roadmap-service.js';
@@ -54,7 +56,8 @@ function readings(root, ctx, entries, settled) {
   });
   const receipts = once(() => launchReceipts(root));
   return {
-    data, links, receipts,
+    root, data, links, receipts,
+    waveLimit: once(() => waveLimit(ctx)),
     fleet: once(() => readStratum(resolveFleetReaders(ctx.env), ctx.env)),
     rules: once(() => ownership(root)),
     writable: once(() => writableProjects(root, data())),
@@ -102,7 +105,13 @@ function checkItem(read, entry, wanted, settled, briefFilesOf) {
       'Check that Compose can open the project folder, then try again.');
   const open = [entry.id, ...(links.byFeature.get(row.id) ?? [])].some((unit) => unverified.has(unit));
   if (open || invalid) throw Error('An unverified attempt needs review');
-  return { row, sharedFile, review: () => launchReview(data, row, occupancy.active, files) };
+  const review = () => ({
+    ...launchReview(data, row, occupancy.active, files),
+    subject: planIdentity(data.workspace, row.id, row.project),
+    sourceRevision: sourceRevision(data, read.root, membershipRevision(read.rules().member)),
+    requirements: row.build_requirements ?? [],
+  });
+  return { row, sharedFile, review };
 }
 
 /** Room on this computer: a free slot, and nothing at work on the lane. */
@@ -141,6 +150,12 @@ export function admission(root, ctx, entries, attempts) {
     if (body.standalone) binding = checkStandalone(root, entry);
     else {
       const limits = room ? await checkRoom(read, entry) : undefined;
+      if (entry.kind === 'wave') {
+        const wave = await read.waveLimit();
+        if (!Number.isSafeInteger(wave.running)) throw Error('Wave claim count unavailable. Check the running steps.');
+        if (wave.running >= wave.max) throw Error('Wave limit reached. Wait for a running step to finish.');
+        if (limits) limits.wave = wave;
+      }
       const data = read.data();
       if (data.workspace !== body.workspace || (body.revision !== undefined && data.revision !== body.revision))
         throw Error('Roadmap changed. Reload before starting.');
@@ -173,5 +188,5 @@ export function admission(root, ctx, entries, attempts) {
     for (const [entry, why] of refused) Object.assign(entry, { launchable: false, why });
     return own.sort((a, b) => Number(b.launchable) - Number(a.launchable) || a.id.localeCompare(b.id));
   }
-  return { admit, narrow };
+  return { admit, narrow, waveLimit: read.waveLimit };
 }

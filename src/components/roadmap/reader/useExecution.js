@@ -8,6 +8,15 @@ import { waveWidth } from './waves.js';
 import { model } from '../../../overview/model.js';
 import { slotFacts } from '../../../overview/initiativeAvailability.js';
 
+const CHECK_AGE = 120000;
+
+// Retain the time for explaining a stale reading, never its capacity or offers.
+export function launchEvidence(current, now = Date.now()) {
+  const age = now - Date.parse(current?.at);
+  const reading = !current?.stale && age >= 0 && age < CHECK_AGE ? current : null;
+  return { reading, checks: { at: current?.at, stale: Number.isFinite(age) && !reading } };
+}
+
 export function useExecution(workspace, requested = 1) {
   const [state, set] = useState({});
   const [attempt, reload] = useState(0);
@@ -41,11 +50,19 @@ export function useExecution(workspace, requested = 1) {
   const now = Date.now();
   const seats = efforts.error ? null : data.seats;
   const current = state.workspace === workspace ? state : null;
-  const age = now - Date.parse(current?.at);
-  const reading = age >= 0 && age < 120000 ? current : null;
+  const { reading, checks } = launchEvidence(current, now);
+  // Expire a reading even when the next refresh is still waiting for a response.
+  useEffect(() => {
+    if (!reading) return;
+    const expires = Date.parse(reading.at) + CHECK_AGE;
+    const timer = setTimeout(() => set(last => last === reading ? { ...last, stale: true } : last), expires - Date.now());
+    return () => clearTimeout(timer);
+  }, [reading]);
   const facts = slotFacts({ ...data, slots, seats }, now);
   return {
     reading,
+    times: data.times,
+    checks,
     loading: !current,
     free: facts.free,
     slots: facts,

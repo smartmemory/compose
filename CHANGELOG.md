@@ -20,6 +20,31 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 - Track all 128 [release journeys](docs/features/COMP-ROOM-ACCEPTANCE/readiness.md), including ten new checks for private builds, costs, activity and decisions. Each still requires its own evidence.
 
+- Check the order you confirmed before starting a chain of tasks. An ordinary refresh of a roadmap table can update the displayed words from the reviewed records without interrupting the remaining work.
+- Keep untouched proposal fields up to date through repeated edits from another tab. Resume unsaved edits after reopening a proposal. If an earlier revision is damaged, the other verified revisions keep their original numbers.
+
+- Keep Build all moving when a completed item updates the board. Recheck the selected work and its prerequisites before each start. Large confirmations get room for the full list of revisions.
+- Keep your draft when someone else saves first. Compare both versions, save a new revision, or set a proposal aside and reopen it later. Wave forecasts distinguish the longest chain from the longest time estimate.
+
+- Keep [saved proposal comparisons](docs/features/COMP-V21-PROPOSAL/plan.md#simulate-saved-waves) with their original project. After switching projects, Back offers to reopen both saved revisions or stay in the current project.
+
+- [Compare saved proposal waves](docs/features/COMP-V21-PROPOSAL/plan.md#simulate-saved-waves) with new features and required outputs. See how worker limits, machine slots, estimates and reviewed dependencies change the forecast. Each revision keeps its own assumptions.
+
+- [Review a suggested dependency](docs/features/COMP-V21-PROPOSAL/plan.md#review-a-suggested-link) from a planning brief. Mark it required or advisory, record a rejection and compare decisions by revision. A changed statement or source asks for another review.
+
+- [Save a named planning proposal](docs/features/COMP-V21-PROPOSAL/plan.md) from a brief, a research draft or a target simulation. Compare revisions, recover an interrupted save and restore earlier work as a new revision. These local drafts leave the roadmap and running work unchanged.
+
+- [Compare waves for a target](docs/features/COMP-V21-WAVES/plan.md) with different worker and machine limits. See tied paths, missing estimates and the work that took an earlier place. Keep a dated active plan while reloading the roadmap to compare revisions. Simulations leave approvals and jobs untouched.
+
+- [Planning reviews](docs/features/COMP-V21-GRAPH/plan.md) preserve the project, source, files and prerequisites in the start receipt. A changed request needs fresh review. Full or unreadable wave claims hold wave starts while independent units keep their own checks.
+
+- [Combined planning](docs/features/COMP-V21-GRAPH/plan.md) now keeps same-named work with its owner and asks for review when a checkout changes. Waves account for shared repositories and use numeric order to break ties. A release hold leaves independent prerequisites visible.
+
+- Show prerequisites before starting a [feature, fix or GSD run](docs/features/COMP-V21-GRAPH/plan.md). Ask for fresh review if the source changes. The roadmap labels disputed links checked at start. A suggestion found only in an old HTML graph no longer blocks a build.
+
+- [Build all](docs/features/COMP-V21-GRAPH/plan.md) checks configured sections against their records and recognizes a renamed project's configured identity. A changed source holds the affected work for review. Independent items can continue, and the receipt shows what was skipped.
+- Explain how a project prefix in a prerequisite was read. Keep a linked project's work in its own workspace even when two projects use the same short code.
+
 - Show both sources when a project question and a queue question share an ID but disagree on author and text. Match questions only to active steps. Flow and Plan next now flag unresolved matches across waves and keep them out of new drafts.
 
 - Open [Compose for macOS](scripts/macos/README.md) from the Dock. Reuse the running project or start it without a terminal, check its status and stop it separately. The launcher keeps its own service record. Project files retain normal permissions and login items stay unchanged.

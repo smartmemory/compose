@@ -48,6 +48,7 @@ beforeEach(() => {
       return json(body);
     }
     if (at.pathname === '/api/build/start') { const body = JSON.parse(opts.body); sent.push(body); return answerStart(body); }
+    if (at.pathname === '/api/build/feature-check') return json({ state: 'ready', title: null, plan: null });
     if (at.pathname === '/api/build/retry-preview') return json(preview);
     if (at.pathname === '/api/build/all-check') return json({ order: [{ code: 'BD-1', title: 'The desk', status: 'PLANNED' }], leftOut: [] });
     return json({ items: [] });
@@ -64,7 +65,7 @@ afterEach(async () => {
 
 const popover = () => render(<StartBuildPopover item={{ id: 'i-1', featureCode: 'FOO-1' }} onClose={() => {}} />);
 async function startFromPopover() {
-  fireEvent.click(screen.getByTestId('start-build-submit'));
+  await act(async () => { fireEvent.click(screen.getByTestId('start-build-submit')); });
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Confirm start' })); });
 }
 const again = () => act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Check again' })); });
@@ -264,7 +265,7 @@ describe('every place that starts', () => {
     render(<BuildsTab active={null} startBuild={startBuild} abortBuild={async () => {}} />);
     fireEvent.click(await screen.findByTestId('mobile-build-start'));
     fireEvent.change(screen.getByTestId('mobile-build-feature-input'), { target: { value: 'FOO-1' } });
-    fireEvent.click(screen.getByTestId('mobile-build-submit'));
+    await act(async () => { fireEvent.click(screen.getByTestId('mobile-build-submit')); });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Confirm start' })); });
     await screen.findByText(/The answer to this start was lost\. It is running/);
     expect(screen.getAllByText(/Nothing was sent again/)).toHaveLength(1);
@@ -273,7 +274,7 @@ describe('every place that starts', () => {
   it('the phone', async () => {
     render(<StartBuildSheet open onClose={() => {}} onSubmit={startBuild} />);
     fireEvent.change(screen.getByTestId('mobile-build-feature-input'), { target: { value: 'FOO-1' } });
-    fireEvent.click(screen.getByTestId('mobile-build-submit'));
+    await act(async () => { fireEvent.click(screen.getByTestId('mobile-build-submit')); });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Confirm start' })); });
     expect(await screen.findByText(/The answer to this start was lost\. It is running/)).toBeTruthy();
     expect(screen.getByTestId('mobile-build-submit').disabled).toBe(true);

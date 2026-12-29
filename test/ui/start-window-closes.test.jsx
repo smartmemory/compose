@@ -24,7 +24,7 @@ beforeEach(() => {
   useVisionStore.setState({ activeBuild: { featureCode: CODE, status: 'complete', startedAt: '2026-12-01T10:00:00Z' } });
   globalThis.fetch = vi.fn((url) => (String(url).includes('/api/build/start')
     ? new Promise((done) => { asked = true; answer = (body, status) => done(json(body, status)); })
-    : Promise.resolve(json({}))));
+    : Promise.resolve(json(String(url).includes('/feature-check') ? { state: 'ready', title: null, plan: null } : {}))));
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
@@ -41,7 +41,7 @@ describe.each(windows)('%s', (_name, id, open) => {
   const send = async (onClose) => {
     open(onClose);
     await act(async () => {});
-    fireEvent.click(screen.getByTestId(id + '-submit'));
+    await act(async () => { fireEvent.click(screen.getByTestId(id + '-submit')); });
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm start' }));
     await waitFor(() => expect(asked).toBe(true));
   };

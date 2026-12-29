@@ -4,7 +4,7 @@ import dagre from '@dagrejs/dagre';
 import { Compass, GitFork, List, ListOrdered, Network, Target as Bullseye, Layers, Merge } from 'lucide-react';
 import { Status } from './Feature.jsx';
 import { ownerSays, saidOf, shownOf } from './model.js';
-import { inspect } from './navigation.js';
+import { inspect, waveAddress } from './navigation.js';
 import { NAMES, sumWords, workSum } from './pathPair.js';
 
 export function Target({ target, graph, go, index, route }) {
@@ -33,6 +33,7 @@ export function Target({ target, graph, go, index, route }) {
           <button onClick={() => go({ tab: 'list', group: '', q: '', status: '', page: '', target: '', item: '' })}>
             Find another
           </button>
+          <button data-rm="target-waves" onClick={() => go(waveAddress(target.id))}>Preview target waves</button>
         </div>
         <h2>{target.title}</h2>
       </div>

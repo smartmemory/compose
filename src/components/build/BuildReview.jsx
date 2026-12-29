@@ -30,20 +30,22 @@ export function useBuildReview(onConfirm) {
   const [asked, setAsked] = useState(0);
   const retry = request?.retryOf;
   const [about, setAbout] = useState(null);
-  const fresh = Boolean(request?.featureCode) && ['feature', 'bug'].includes(request.mode) && !retry && !request.again && !request.resume;
+  const fresh = Boolean(request?.featureCode) && ['feature', 'bug'].includes(request.mode) && !retry && !request.again && !request.resume && !request.expectedFlowId;
   useEffect(() => {
     setAbout(null);
     if (!fresh) return undefined;
     let current = true;
     checkFeature(request).then(
-      answer => { if (current) setAbout(answer); },
+      answer => {
+        if (current) setAbout(['held', 'ready'].includes(answer?.state) ? answer : { state: 'unknown' });
+      },
       error => {
         console.warn('[build] what would be built could not be read:', error.message);
         if (current) setAbout({ state: 'unknown' });
       },
     );
     return () => { current = false; };
-  }, [request, fresh]);
+  }, [request, fresh, asked]);
   useEffect(() => {
     if (!retry || changed) return undefined;
     let current = true;
@@ -60,6 +62,7 @@ export function useBuildReview(onConfirm) {
     if (pending.current || held(args)) return;
     trigger.current = document.activeElement;
     setChanged(false);
+    setAbout(null);
     setPreview(null);
     setRan(past);
     setName(called);
@@ -70,7 +73,9 @@ export function useBuildReview(onConfirm) {
     pending.current = true;
     setRequest(null);
     try {
-      const refused = await onConfirm(retry ? { ...request, retryOf: { ...retry, preview: preview.digest } } : request);
+      const reviewed = retry ? { ...request, retryOf: { ...retry, preview: preview.digest } }
+        : fresh && about.sourceRevision !== undefined ? { ...request, sourceRevision: about.sourceRevision } : request;
+      const refused = await onConfirm(reviewed);
       if (refused?.preview) {
         setPreview(refused.preview);
         setChanged(true);
@@ -78,7 +83,7 @@ export function useBuildReview(onConfirm) {
       }
     } finally { pending.current = false; }
   }
-  const ready = (retry ? preview?.state === 'ready' : about?.state !== 'held') && !(copies && copy?.state === 'held');
+  const ready = (retry ? preview?.state === 'ready' : !fresh || about?.state === 'ready') && !(copies && copy?.state === 'held');
   const action = retry ? (preview?.state !== 'ready' ? 'Retry' : preview.goesOn ? 'Continue' : 'Restart') : request?.resume ? 'Resume' : 'Start';
   const kind = request?.mode === 'bug' ? 'Bug fix' : request?.mode === 'new' ? 'New feature' : 'Feature build';
   const mode = ran?.workflow ? `Workflow ${ran.workflow}` : kind;
@@ -111,15 +116,17 @@ export function useBuildReview(onConfirm) {
               {preview && preview.state !== 'ready' && <p role="status">{preview.why}</p>}
             </div>
           )}
+          {fresh && !about && <p role="status" className="mb-3 text-muted-foreground">Checking the plan and prerequisites…</p>}
           {fresh && about?.state === 'ready' && (
             <div className="mb-3">
               {about.title && about.title !== name && <p className="font-medium">{about.title}</p>}
+              {!!about.prerequisites?.length && <p>Depends on {about.prerequisites.join(', ')}</p>}
               {about.planWarning && <p role="status">{about.planWarning}</p>}
               {(about.plan || !about.planWarning) && <p className="text-muted-foreground">{about.plan ? `Plan: ${about.plan}` : 'No plan is written yet. The build writes one first.'}</p>}
             </div>
           )}
           {fresh && about?.state === 'held' && <p role="alert" className="mb-3 text-destructive">{about.why}</p>}
-          {fresh && about?.state === 'unknown' && <p role="status" className="mb-3 text-muted-foreground">Title and plan could not be read just now. The start checks the work itself once more.</p>}
+          {fresh && about?.state === 'unknown' && <p role="status" className="mb-3 text-muted-foreground">The plan and prerequisites could not be checked. Try again before starting.</p>}
           {ran && (
             <div className="mb-3">
               <p className="text-xs font-medium text-muted-foreground">Task it is given</p>
@@ -136,7 +143,7 @@ export function useBuildReview(onConfirm) {
           </div>
           <div className="mt-4 flex shrink-0 justify-end gap-2">
             <Dialog.Close type="button" className="rounded border border-border px-3 py-2">Cancel</Dialog.Close>
-            {retry && preview?.state === 'unavailable' && (
+            {((retry && preview?.state === 'unavailable') || (fresh && about?.state === 'unknown')) && (
               <button type="button" className="rounded border border-border px-3 py-2" onClick={() => { setChanged(false); setPreview(null); setAsked(n => n + 1); }}>Try again</button>
             )}
             <button type="button" className="rounded bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50" disabled={!ready || held(request)} onClick={confirm}>Confirm {action.toLowerCase()}</button>

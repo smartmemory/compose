@@ -6,6 +6,8 @@ import { DraftForm, labelOf } from '../../vision/research/PlanningDraft.jsx';
 import { Limits } from '../../vision/research/QuestionEvidence.jsx';
 import { DRAFTS, questionHref, useResearch } from '../../vision/research/useResearch.js';
 import { PlaceInPlan } from './PlaceInPlan.jsx';
+import { ProposalDesk } from './ProposalDesk.jsx';
+import { address } from './proposalApi.js';
 import { useRoute } from './useReader.js';
 
 /**
@@ -119,6 +121,8 @@ function Draft({ workspace, draft, question, read, refresh, index, go }) {
         {open && draft.current === false && <p role="status" className="rr-warn">The idea has changed since this draft was saved. Read the draft again, edit it if needed, and save it.</p>}
         {editing && open ? <Edit {...{ draft, read }} onClose={() => setEditing(false)} /> : <Snapshot {...{ workspace, draft, question }} />}
         {open && !editing && <div className="rr-line"><button type="button" className={button} onClick={() => setEditing(true)}>Edit the draft</button></div>}
+        {index && draft.state === 'draft' && !editing && <button type="button" data-rm="draft-proposal"
+          onClick={() => go(address('new', '', '', draft.id))}>Start a proposal from this draft</button>}
         {draft.state !== 'placed' && !editing && <Aside {...{ draft, read }} />}
       </div>
       <aside className="rr-panel rr-pad rr-side" aria-label="Place in plan">
@@ -143,7 +147,15 @@ function DraftList({ drafts, questions, go }) {
 }
 
 // ---- 6. Where it stands ------------------------------------------------------------------------------------------------------------
-export function ResearchDrafts({ workspace, route, go, index, refresh }) {
+export function ResearchDrafts(ctx) {
+  if (ctx.route.proposal) return <ProposalDesk {...ctx} />;
+  return <>
+    <button data-rm="proposals" onClick={() => ctx.go(address('list'))}>Planning proposals</button>
+    <DraftReader {...ctx} />
+  </>;
+}
+
+function DraftReader({ workspace, route, go, index, refresh }) {
   const { data, error, read } = useResearch(workspace);
   const questions = new Map(data?.questions.map((question) => [question.id, question]));
   const draft = data?.drafts.find((row) => row.id === route.draft);

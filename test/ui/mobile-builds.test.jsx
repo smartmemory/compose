@@ -53,7 +53,7 @@ function buildFetchMock() {
         { id: 'COMP-X', lifecycle: { featureCode: 'COMP-X' } },
       ] }), { status: 200 });
     }
-    return new Response('{}', { status: 200 });
+    return new Response(JSON.stringify(u.includes('/feature-check') ? { state: 'ready', title: null, plan: null } : {}));
   });
 }
 
@@ -151,7 +151,7 @@ describe('<BuildsTab>', () => {
       target: { value: 'fix the thing' },
     });
 
-    fireEvent.click(screen.getByTestId('mobile-build-submit'));
+    await act(async () => { fireEvent.click(screen.getByTestId('mobile-build-submit')); });
     expect(fetchCalls.some(c => c.url.includes('/api/build/start'))).toBe(false);
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Confirm start' }));
@@ -175,7 +175,7 @@ describe('<BuildsTab>', () => {
     const { rerender } = render(tab(null));
     fireEvent.click(await screen.findByTestId('mobile-build-start'));
     fireEvent.change(screen.getByTestId('mobile-build-feature-input'), { target: { value: 'TEST-1' } });
-    fireEvent.click(screen.getByTestId('mobile-build-submit'));
+    await act(async () => { fireEvent.click(screen.getByTestId('mobile-build-submit')); });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Confirm start' })); });
     expect(startBuild).toHaveBeenCalledTimes(1); // it answers when the build has ended
     expect(screen.getByTestId('mobile-start-build-sheet')).toBeTruthy();
@@ -193,7 +193,7 @@ describe('<BuildsTab>', () => {
     fireEvent.change(screen.getByTestId('mobile-build-feature-input'), { target: { value: 'TEST-2' } });
     await act(async () => ended({ status: 'complete' }));
     expect(screen.getByTestId('mobile-build-feature-input').value).toBe('TEST-2');
-    fireEvent.click(screen.getByTestId('mobile-build-submit'));
+    await act(async () => { fireEvent.click(screen.getByTestId('mobile-build-submit')); });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Confirm start' })); });
     expect(startBuild).toHaveBeenLastCalledWith(expect.objectContaining({ featureCode: 'TEST-2' }));
   });
@@ -303,7 +303,7 @@ describe('<BuildsTab>', () => {
       target: { value: 'COMP-MOBILE' },
     });
 
-    fireEvent.click(screen.getByTestId('mobile-build-submit'));
+    await act(async () => { fireEvent.click(screen.getByTestId('mobile-build-submit')); });
     expect(fetchCalls.some(c => c.url.includes('/api/build/start'))).toBe(false);
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Confirm start' }));

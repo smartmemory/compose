@@ -57,11 +57,12 @@ export default function BuildsTab({ active, others = NONE, loading, error, offli
     if (start && hasActive && active.featureCode === start.featureCode && active.startedAt !== start.before) closeSheet();
   }, [active, hasActive, closeSheet]);
 
-  const handleStart = useCallback(async ({ featureCode, mode, description }) => {
+  const handleStart = useCallback(async (request) => {
+    const { featureCode } = request;
     const start = { featureCode, before: hasActive && active.featureCode === featureCode ? active.startedAt : null };
     sent.current = start;
     try {
-      const result = await startBuild({ featureCode, mode, description });
+      const result = await startBuild(request);
       const outcome = buildOutcome(result, featureCode, 'Build started for ' + featureCode);
       setToast({ kind: outcome.failed ? 'error' : 'ok', message: outcome.message });
     } catch (err) {

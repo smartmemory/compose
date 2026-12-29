@@ -22,14 +22,14 @@ import { answerLost, forgetStart, noteFirst, noteStart, showGuidedResult } from 
  * `again` ({flowId, completedAt}) names a past build that runs once more, `expectedFlowId` the one that goes on: the service takes
  * workflow, task and agents from the record of that build, never from this page.
  *
- * @param {{ featureCode?: string, mode?: string, description?: string, resume?: boolean, features?: string[],
+ * @param {{ featureCode?: string, mode?: string, description?: string, resume?: boolean, features?: string[], revisions?: string[], sourceRevision?: string,
  *   again?: {flowId: string, completedAt: string}, expectedFlowId?: string }} args
  * Every start carries a request of its own. When its answer is lost, the start may be running: the error then has `lost`, and
  * startReceipts.js looks up what became of it. A refusal because of an earlier start puts that one in sight.
  *
  * @returns {Promise<object>} what the run says about its end
  */
-export async function startBuild({ featureCode, mode = 'feature', description = '', resume = false, retryOf, again, expectedFlowId, features }) {
+export async function startBuild({ featureCode, mode = 'feature', description = '', resume = false, retryOf, again, expectedFlowId, features, revisions, sourceRevision }) {
   const payload = { mode, description };
   if (featureCode) payload.featureCode = featureCode;
   if (expectedFlowId) payload.expectedFlowId = expectedFlowId;
@@ -37,6 +37,8 @@ export async function startBuild({ featureCode, mode = 'feature', description = 
   if (again) payload.again = again;
   if (resume) payload.resume = resume;
   if (features) payload.features = features;
+  if (sourceRevision !== undefined) payload.sourceRevision = sourceRevision;
+  if (revisions !== undefined) payload.revisions = revisions;
   payload.request = noteStart(payload);
   let res;
   let result;
@@ -51,7 +53,7 @@ export async function startBuild({ featureCode, mode = 'feature', description = 
     // Without an answer of Compose itself nobody knows whether it started. A refusal below 500 comes before any start.
     if (!res || res.ok || res.status >= 500) throw lostAnswer(payload.request);
   }
-  if (mode === 'gsd' && result?.request === payload.request && result.startResult) {
+  if (['gsd', 'all'].includes(mode) && result?.request === payload.request && result.startResult) {
     showGuidedResult(payload.request, result.startResult);
   } else forgetStart(payload.request);
   if (res.ok) return result ?? {};
@@ -75,16 +77,16 @@ export async function checkRetry({ featureCode, mode = 'feature', retryOf }) {
   return res.json();
 }
 
-/** What "Run GSD" would start: `{featureCode, title}`. Throws the service's own words for a code it does not know. */
+/** What "Run GSD" would start, including its prerequisites and source revision. Throws the service's own words for a code it does not know. */
 export async function checkGsd(featureCode) {
-  const res = await wsFetch('/api/build/gsd-check?featureCode=' + encodeURIComponent(featureCode));
+  const res = await wsFetch('/api/build/gsd-check?' + new URLSearchParams({ featureCode, evidence: '1' }));
   if (!res.ok) throw await refusal(res, 'The code could not be checked, nothing was started');
   return res.json();
 }
 
-/** What a start of one feature or bug fix would build: `{state: 'ready', title, plan}`, or `{state: 'held', why}` when it may not start now. */
+/** Preview a feature or fix with its prerequisites and source revision, or explain the hold. */
 export async function checkFeature({ featureCode, mode = 'feature' }) {
-  const res = await wsFetch('/api/build/feature-check?' + new URLSearchParams({ featureCode, mode }));
+  const res = await wsFetch('/api/build/feature-check?' + new URLSearchParams({ featureCode, mode, evidence: '1' }));
   if (!res.ok) throw await refusal(res, 'What would be built could not be read');
   return res.json();
 }

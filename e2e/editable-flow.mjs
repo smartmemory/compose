@@ -23,7 +23,12 @@ export async function editableFlow(sandbox) {
       if (res.status !== 201) throw new Error('Gate fixture failed with HTTP ' + res.status);
       return res.json();
     };
-    return { base: ui.base, stop, openGate };
+    // Only invalid requests are needed for the large confirmation parser check.
+    const checkInvalidList = features => fetch('http://127.0.0.1:' + server.port + '/api/build/start', {
+      method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json', 'x-compose-token': token },
+      body: JSON.stringify({ mode: 'all', features, revisions: [] }),
+    });
+    return { base: ui.base, stop, openGate, checkInvalidList };
   } catch (error) {
     stop();
     throw error;

@@ -177,8 +177,15 @@ export default function BuildAllGsdControl({ inline = false }) {
     }
     setSubmitting(false);
     const { title, body } = gsdConfirm(feature);
-    if (!await confirm({ title, body: <span className="block max-h-[60vh] space-y-2 overflow-y-auto" tabIndex={0}><span className="block">{body}</span><StartCopy start={start} code={feature.featureCode} /></span> })) return;
-    await dispatch(payload);
+    const details = (
+      <span className="block max-h-[60vh] space-y-2 overflow-y-auto" tabIndex={0}>
+        <span className="block">{body}</span>
+        {!!feature.prerequisites?.length && <span className="block">Depends on {feature.prerequisites.join(', ')}</span>}
+        <StartCopy start={start} code={feature.featureCode} />
+      </span>
+    );
+    if (!await confirm({ title, body: details })) return;
+    await dispatch(feature.sourceRevision === undefined ? payload : { ...payload, sourceRevision: feature.sourceRevision });
   }
 
   return (

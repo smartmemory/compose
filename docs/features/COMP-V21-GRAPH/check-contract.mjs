@@ -8,6 +8,8 @@ const load = file => JSON.parse(readFileSync(new URL(file, import.meta.url), 'ut
 const ajv = new Ajv({ strict: true, ownProperties: true });
 addFormats(ajv);
 ajv.addSchema(load('../COMP-WORK-CONTROL-1/assignment-contract.json'));
+ajv.addSchema(load('../COMP-WORK-CONTROL-1/execution-contract.json'));
+const scope = ajv.getSchema('urn:compose:execution:1#/definitions/scope');
 const check = ajv.compile(load('./plan-contract.json'));
 const one = { workspace: 'app', project: 'web', work: 'STEP-1' };
 const two = { workspace: 'service', project: 'api', work: 'STEP-1' };
@@ -24,4 +26,7 @@ for (const example of valid) assert.ok(check(example), ajv.errorsText(check.erro
 for (const example of [{ ...single, revision: '' }, { ...joint, authorized: true }, { ...joint, edges: [{ ...edge, disposition: 'accepted' }] },
   { ...joint, edges: [{ ...edge, disposition: 'rejected' }] }, { ...joint, edges: [{ ...edge, confidence: 2 }] },
   { ...joint, edges: [{ ...edge, prerequisite: { work: 'STEP-1' } }] }]) assert.equal(check(example), false);
-console.log('6 valid and 6 invalid examples checked.');
+for (const { id } of joint.records) assert.ok(scope({ work: id }), ajv.errorsText(scope.errors));
+assert.equal(scope({ work: 'STEP-1' }), false);
+assert.equal(scope({ work: one, decision: 'review-1' }), false);
+console.log('6 valid and 6 invalid planning examples, 2 valid and 2 invalid execution scopes checked.');

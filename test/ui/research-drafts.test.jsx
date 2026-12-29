@@ -147,3 +147,33 @@ it('asks for a new reading when the idea changed, and shows no drafts on a phone
   expect(screen.queryByRole('button', { name: 'Research drafts' })).toBeNull();
   expect(screen.queryByRole('article', { name: 'Research draft' })).toBeNull();
 });
+
+it('opens an independent named proposal with this draft’s saved version and no placement', async () => {
+  const id = await drafted({ outcome: 'Every planner can read the CSV', alternatives: ['Use a spreadsheet'] });
+  const before = await drafts();
+  const original = await features();
+  openPlan({ rm_tab: 'drafts', rm_draft: id });
+  await pressed('Start a proposal from this draft');
+  await screen.findByRole('button', { name: 'Save proposal' }, wait);
+  expect(screen.getByLabelText('Proposal name').value).toBe(words.title);
+  expect(screen.getByLabelText('Brief').value).toBe('Every planner can read the CSV');
+  expect(screen.getByLabelText('Alternative 1').value).toBe('Use a spreadsheet');
+  const choose = screen.getByLabelText('Proposal target');
+  const wanted = [...choose.options].find(row => row.value.endsWith('/RD-4'));
+  expect(wanted).toBeTruthy();
+  type('Proposal target', wanted.value);
+  press('Add output');
+  expect(screen.getByLabelText('Acceptance check 1').value).toBe(words.check);
+  press('Remove output 1');
+  press('Save proposal');
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Edit proposal' }).disabled).toBe(false), wait);
+  const proposal = new URLSearchParams(location.search).get('rm_proposal');
+  const { selected } = await page.get('/api/research/proposals/' + encodeURIComponent(proposal));
+  expect(selected.fromDraft).toEqual({ id, mark: before[0].mark });
+  expect(await drafts()).toEqual(before);
+  expect(await features()).toEqual(original);
+  press('Open original research draft');
+  await form();
+  expect(new URLSearchParams(location.search).get('rm_draft')).toBe(id);
+  expect(new URLSearchParams(location.search).has('rm_proposal')).toBe(false);
+});

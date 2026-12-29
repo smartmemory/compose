@@ -1,5 +1,5 @@
 import { heldInitiative } from './initiative-paths-routes.js';
-import { withOwnership } from '../lib/roadmap-reader/membership.js';
+import { sourceRevision, withOwnership } from '../lib/roadmap-reader/membership.js';
 // Local, workspace-bound reads only. The client must present its original cut for follow-up reads.
 import { writableProjects, completionReview } from '../lib/roadmap-service.js';
 import { exportRelationships } from '../lib/roadmap-reader/relationships.js';
@@ -9,6 +9,8 @@ import { readerCuts, run, captureCut } from './roadmap-cuts.js';
 import { refusedQuery } from './known-query.js';
 import { deriveId } from '../lib/discover-workspaces.js';
 import { realpathSync } from 'node:fs';
+import { checkedPlan } from '../lib/roadmap-reader/plan-contract.js';
+import { childLinks } from '../lib/roadmap-reader/child-links.js';
 import { bindRoadmaps, comparisonPeers, namedBy } from '../lib/roadmap-reader/composition.js';
 import { describeMember, filterNote, historyFilter, HISTORY_FILTERS, membersOf, recordedIds, sourceNamed } from './roadmap-member-history.js';
 import { itemStatusOf } from '../lib/item-statuses.js';
@@ -138,24 +140,38 @@ async function ownerStatuses(root, resolve, rows) {
     const { workspaces } = await run({ composition: nodes });
     if (workspaces[0].unavailable) throw Error(workspaces[0].unavailableReason);
     const why = new Map(workspaces.map((w) => [w.id, w.unavailableReason]));
-    return new Map(workspaces[0].links.filter((l) => l.drift || l.status === null)
-      .map((l) => [l.copy ?? l.code, l.drift ? { workspace: l.workspace, status: l.status } : {
-        workspace: l.workspace, status: UNCONFIRMED,
-        ...(why.get(l.workspace) ? { reason: why.get(l.workspace) }
-          : { opened: true, reason: 'That project is open, but its record of this item is missing or needs a check' }),
-      }]));
+    const links = childLinks(workspaces[0]);
+    const owners = new Map();
+    for (const row of rows) {
+      const link = links.get(row.id);
+      if (!link) continue;
+      if (link.ambiguous) {
+        owners.set(row.id, { workspace: 'multiple projects', status: UNCONFIRMED, opened: true,
+          reason: 'More than one project matches this item. Specify its project in the parent roadmap' });
+      } else if (link.status === null) {
+        owners.set(row.id, { workspace: link.workspace, status: UNCONFIRMED,
+          ...(why.get(link.workspace) ? { reason: why.get(link.workspace) }
+            : { opened: true, reason: 'That project is open, but its record of this item is missing or needs a check' }) });
+      } else if (link.status !== row.status) {
+        owners.set(row.id, { workspace: link.workspace, status: link.status });
+      }
+    }
+    return owners;
   } catch (error) {
     // The Portfolio tab says why. This roadmap alone stays readable, its copies count as not confirmed.
     console.warn('[roadmap reader] copies of other projects not compared:', error.message);
     const reason = 'The other project could not be read. Refresh to try again';
+    const copies = rows.filter(row => !member?.integrationItems?.includes(row.id));
     return new Map((member?.workspaces ?? []).flatMap((w) => (w.links ?? [])
-      .map((code) => [namedBy(rows, code)?.id ?? code, { workspace: w.id, status: UNCONFIRMED, reason }])));
+      .map((code) => [namedBy(copies, code)?.id ?? code, { workspace: w.id, status: UNCONFIRMED, reason }])));
   }
 }
 
 export function attachReader(app, {
   resolveKnownWorkspace = () => null, comparisonBindings = () => [], sourceConfigFailed = false,
 } = {}) {
+  // A proposal save must honor the reader's exact owner bindings and any configuration refusal.
+  if (app.locals) app.locals.proposalSources = { resolveKnownWorkspace, sourceConfigFailed };
   const cuts = readerCuts(app);
   const route = '/api/roadmap/reader';
   const builds = '/api/builds/activity';
@@ -169,6 +185,7 @@ export function attachReader(app, {
     [route + '/history/plans']: ['cut', 'old', 'recent', 'project'],
     [route + '/file']: ['cut', 'id', 'name'],
     [route + '/export']: ['cut'],
+    [route + '/plan']: ['cut'],
   };
   app.get(
     [
@@ -176,6 +193,7 @@ export function attachReader(app, {
       units,
       route,
       route + '/composition',
+      route + '/plan',
       route + '/comparison',
       route + '/activity',
       route + '/history',
@@ -193,7 +211,8 @@ export function attachReader(app, {
         res.status(409).json({ error: 'The source changed or this snapshot expired. Reload the roadmap.' });
       try {
         const comparing = req.path === route + '/comparison';
-        if (comparing || req.path === route + '/composition') {
+        const planning = req.path === route + '/plan';
+        if (planning || comparing || req.path === route + '/composition') {
           const invalid = () => res.status(400).json({ error: 'Select distinct independent roadmaps open on this server.' });
           const { reading } = req.query;
           if (reading !== undefined && (typeof reading !== 'string' || !/^[a-f0-9]{32}$/.test(reading))) return invalid();
@@ -217,7 +236,7 @@ export function attachReader(app, {
           };
           const bind = () => {
             const family = bindRoadmaps(root, resolveKnownWorkspace);
-            if (!comparing) return !family.length && held
+            if (!comparing) return !family.length && (held || planning)
               ? [{ id: deriveId({ root }).id, root: physical, openedAs: root }] : family;
             if (family.length || typeof req.query.peers !== 'string') return null;
             const ids = req.query.peers.split(',');
@@ -238,6 +257,7 @@ export function attachReader(app, {
             JSON.stringify(composition) !== JSON.stringify(bind())
           )
             return expired();
+          if (planning) return res.json(checkedPlan(result));
           return res.json(comparing ? { ...result, comparison: true } : result);
         }
         if (req.path === route) {
@@ -251,6 +271,7 @@ export function attachReader(app, {
           const { features, references = [] } = snapshot.data;
           const owners = await ownerStatuses(root, resolveKnownWorkspace, [...features, ...references]);
           const owned = { ...withOwnership(root, snapshot.data) };
+          owned.sourceRevision = sourceRevision(owned, snapshot.root ?? snapshot.physicalRoot, owned.membershipRevision);
           owned.features = withShown(owned.features, itemStatusOf(root, snapshot.data.project));
           const says = (row) => (owners.has(row.id) ? { ...row, ownerSays: owners.get(row.id) } : row);
           if (owners.size) Object.assign(owned, { features: owned.features.map(says), references: owned.references?.map(says) });

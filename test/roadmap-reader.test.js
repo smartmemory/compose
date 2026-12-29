@@ -175,3 +175,133 @@ test('118 · compare only contiguous pairs, excluding ambiguous records and net 
   revisions[0].base = 'unrelated';
   assert.equal(compare(revisions, 2, 0), null);
 });
+
+// A real graph projection and a local simulation share source records but no start authority.
+async function targetPlan(t) {
+  const { waveProject } = await import('./helpers/wave-project.js');
+  const { wavePlan } = await import('../src/components/roadmap/reader/waves.js');
+  const { capture } = await import('../lib/roadmap-reader/snapshot.js');
+  const { projectRoadmap } = await import('../lib/roadmap-reader/relationships.js');
+  const { composedRoadmaps } = await import('../lib/roadmap-reader/composition.js');
+  const { checkedPlan } = await import('../lib/roadmap-reader/plan-contract.js');
+  const project = waveProject();
+  t.after(project.close);
+  const read = () => {
+    const root = project.root;
+    const family = composedRoadmaps([{ id: 'test-waves', root }]);
+    const graph = checkedPlan(family);
+    const data = { ...projectRoadmap(capture(root, { readOnly: true }).data), sourceRevision: family.workspaces[0].sourceRevision };
+    const route = { selection: 'target', target: 'SHIP-1', width: 2 };
+    const ctx = { data, route, observations: { rows: [] }, index: catalog(data.features) };
+    return { ctx, graph, family, plan: changes => wavePlan({ ...ctx, route: { ...route, ...changes } }) };
+  };
+  return { ...project, read };
+}
+
+test('a wave target takes its shared producer once, keeps both paths and refuses a wider fallback', async t => {
+  const project = await targetPlan(t);
+  const { plan } = project.read();
+  const result = plan();
+  assert.equal(result.plan.total, 1);
+  assert.equal(result.path.outside, 3);
+  assert.equal(result.path.tied, true);
+  assert.equal(result.path.edges.filter(e => e.critical).length, 4);
+  assert.deepEqual(result.waves.map(w => w.items.map(i => i.row.id)), [['BASE-1'], ['APP-1', 'API-1'], ['SHIP-1']]);
+  for (const changes of [{ target: '' }, { target: 'absent' }, { project: 'another' }]) {
+    const held = plan(changes);
+    assert.equal(held.waves.length, 0);
+    assert.equal(held.plan.unavailable, 1);
+  }
+});
+
+test('two simulations show priority displacement and measured wave duration without changing records or claims', async t => {
+  const project = await targetPlan(t);
+  const { waveScenario, compareWaves, placement } = await import('../src/components/roadmap/reader/waveScenario.js');
+  const { claimStart } = await import('../lib/roadmap-launch-receipts.js');
+  claimStart(project.root, { request: 'held-test', unit: 'API-A', feature: 'API-1', workspace: 'test-waves', digest: 'test' });
+  const { ctx, graph } = project.read();
+  const before = project.state();
+  const preview = options => waveScenario(ctx, { graph, workers: 2, ...options });
+  const wide = preview();
+  const one = preview({ workers: 1 });
+  const restricted = preview({ machine: 1 });
+  assert.equal(wide.revision, graph.revision);
+  assert.deepEqual(wide.timing, { total: 60, longest: 40, elapsed: 40, missing: 0 });
+  assert.equal(one.timing.elapsed, 60);
+  assert.equal(restricted.timing.elapsed, 60);
+  assert.equal(placement(one, one.waves[2].items[0]).delays[0].limit, 'worker');
+  const delayed = placement(restricted, restricted.waves[2].items[0]);
+  assert.deepEqual(delayed.after, ['BASE-1']);
+  assert.deepEqual(delayed.delays, [{ wave: 2, limit: 'machine', winners: ['APP-1'], shared: [], preference: 'priority' }]);
+  const changes = compareWaves(wide, one);
+  assert.deepEqual(changes.moved.map(change => change.id), ['API-1', 'SHIP-1']);
+  assert.equal(changes.same, 2);
+  assert.equal(preview({ workers: 8 }).width, 8, 'Simulation has no default launcher cap');
+  assert.deepEqual(preview().timing, wide.timing);
+  assert.deepEqual(project.state(), before);
+  project.change('BASE-1', { remainingMinutes: 30 });
+  assert.throws(() => waveScenario(project.read().ctx, { graph, workers: 3 }), /source changed/i);
+});
+
+test('resource conflicts, missing effort and release holds change the forecast without inventing dependencies', async t => {
+  const project = await targetPlan(t);
+  const { waveScenario, placement } = await import('../src/components/roadmap/reader/waveScenario.js');
+  const shared = { people: ['Alex'], files: ['shared.js'] };
+  project.change('APP-1', shared);
+  project.change('API-1', shared);
+  const preview = () => {
+    const { ctx, graph } = project.read();
+    return waveScenario(ctx, { graph, workers: 4 });
+  };
+  const view = preview();
+  assert.equal(view.path.edges.length, 4);
+  assert.equal(view.timing.elapsed, 60);
+  const delay = placement(view, view.waves[2].items[0]).delays[0];
+  assert.deepEqual(delay.winners, ['APP-1']);
+  assert.equal(delay.limit, null);
+  assert.ok(delay.shared.includes('person alex'));
+  assert.ok(delay.shared.some(name => name.endsWith('/shared.js')));
+  project.change('API-1', { remainingMinutes: undefined });
+  assert.ok(preview().problems.some(p => p.kind === 'invalid'), 'A factors record with only a version needs review');
+  project.change('API-1', {}, { planningFactors: undefined });
+  assert.deepEqual(preview().timing, { total: null, longest: null, elapsed: null, missing: 1 });
+  project.change('API-1', { release: 'hold' });
+  const held = preview();
+  assert.deepEqual(held.holds.map(h => h.row.id), ['API-1', 'SHIP-1']);
+  assert.equal(held.timing.elapsed, null);
+  assert.deepEqual(held.waves.flatMap(w => w.items.map(i => i.row.id)), ['BASE-1', 'APP-1']);
+  project.change('API-1', {}, { depends_on: ['MISSING-1'] });
+  const unavailable = preview();
+  assert.equal(unavailable.plan.check[0].id, 'SHIP-1');
+  assert.equal(unavailable.timing.elapsed, null);
+  assert.ok(unavailable.problems.some(p => p.kind === 'missing'));
+});
+
+test('an inferred suggestion changes a wave only after an exact decision and keeps the prior revision intact', async t => {
+  const project = await targetPlan(t);
+  const { ctx, graph, family } = project.read();
+  const { waveScenario, compareWaves, waveReference } = await import('../src/components/roadmap/reader/waveScenario.js');
+  const { checkedPlan, reviewBinding } = await import('../lib/roadmap-reader/plan-contract.js');
+  const id = code => graph.records.find(record => record.id.work === code).id;
+  const edge = { consumer: id('API-1'), prerequisite: id('APP-1'), origin: 'inferred', confidence: 0.9,
+    strength: 'hard', disposition: 'proposed', evidence: 'contract.md#required', reason: 'Wait for the view.' };
+  const approved = { ...edge, disposition: 'accepted', decision: 'review-1' };
+  const before = project.state();
+  const preview = g => waveScenario(ctx, { graph: g, workers: 2 });
+  const saved = waveReference(preview(graph), ctx);
+  const draft = checkedPlan(family, { revision: graph.revision, suggestions: [edge] });
+  const decisions = new Map([[approved.decision, reviewBinding(graph, approved)]]);
+  const reviewed = checkedPlan(family, { revision: graph.revision, suggestions: [approved], decisions });
+  assert.notEqual(saved.revision, draft.revision);
+  assert.equal(compareWaves(saved, preview(draft)).same, 4);
+  const change = compareWaves(saved, preview(reviewed));
+  assert.equal(change.same, 2);
+  assert.equal(change.gained.length, 1);
+  assert.equal(change.gained[0].from, 'APP-1');
+  assert.equal(change.gained[0].to, 'API-1');
+  assert.equal(preview(reviewed).path.columns.length, 4);
+  assert.equal(saved.timing.elapsed, 40);
+  assert.equal(saved.revision, graph.revision);
+  assert.equal(JSON.stringify(saved).includes('entries'), false);
+  assert.deepEqual(project.state(), before);
+});

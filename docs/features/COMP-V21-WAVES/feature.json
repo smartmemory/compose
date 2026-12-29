@@ -1,11 +1,11 @@
 {
   "code": "COMP-V21-WAVES",
   "description": "[Explain target scope, parallel work and capacity](docs/features/COMP-V21-WAVES/plan.md)",
-  "status": "PLANNED",
+  "status": "IN_PROGRESS",
   "phase": "COMP-V21: Locked suite implementation",
   "position": 7,
   "created": "2026-12-28",
-  "updated": "2026-12-28",
+  "updated": "2026-12-29",
   "tags": [
     "planning",
     "v2.1"

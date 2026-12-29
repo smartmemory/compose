@@ -20,6 +20,7 @@ export function LinkReview({ row, open, index }) {
       {row.review.map(({ id, reason }) => (
         <div key={id}>
           {index.byId.has(id) ? <button onClick={() => open(id)}>{id}</button> : <b>{id}</b>} · {reasons[reason]}
+          {row.prerequisites?.includes(id) && ' · Checked at start'}
         </div>
       ))}
     </div>

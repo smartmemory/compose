@@ -7,7 +7,7 @@
  *   offline     — the connection is lost: `active` is what was read at `asOf`, and nothing can be started or stopped
  *   active      — the most recent active-build.json contents (or null)
  *   others      — the builds that still run beside it (another feature or fix)
- *   startBuild  — ({ featureCode, mode, description }) => Promise<result>
+ *   startBuild  — ({ featureCode, mode, description, sourceRevision }) => Promise<result>
  *   abortBuild  — ({ featureCode }) => Promise<result>
  *
  * Builds of different items may run at the same time: `active` is the one that started last.
@@ -121,10 +121,10 @@ export function useActiveBuild() {
     };
   }, [refetch, opened, lost, offlineRef]);
 
-  const startBuild = useCallback(async ({ featureCode, mode = 'feature', description = '' } = {}) => {
+  const startBuild = useCallback(async ({ featureCode, mode = 'feature', description = '', sourceRevision } = {}) => {
     if (!featureCode) throw new Error('featureCode required');
     if (offlineRef.current) throw new Error(OFFLINE_REFUSAL);
-    try { return await sendStart({ featureCode, mode, description }); } finally { refetch(); }
+    try { return await sendStart({ featureCode, mode, description, sourceRevision }); } finally { refetch(); }
   }, [refetch, offlineRef]);
 
   const abortBuild = useCallback(async ({ featureCode, attempt } = {}) => {

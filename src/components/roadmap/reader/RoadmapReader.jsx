@@ -34,6 +34,7 @@ import './reader.css';
 
 export default function RoadmapReader({ workspace, classic, entry, onRoadmapSwitch, selection, onPick }) {
   const [reload, setReload] = useState(0);
+  const [reference, keepReference] = useState(null);
   const { data, error, none } = useRead(workspace, '?load=' + reload);
   const refresh = () => setReload((n) => n + 1);
   if (!data)
@@ -46,7 +47,7 @@ export default function RoadmapReader({ workspace, classic, entry, onRoadmapSwit
         </div>
       </section>
     );
-  return <Reader key={data.cut} {...{ workspace, data, refresh, classic, entry, onRoadmapSwitch, selection, onPick }} />;
+  return <Reader key={data.cut} {...{ workspace, data, refresh, reference, keepReference, classic, entry, onRoadmapSwitch, selection, onPick }} />;
 }
 
 const tabs = [
@@ -73,7 +74,7 @@ function followItems(answer, items) {
   return features === answer.features ? answer : { ...answer, features };
 }
 
-function Reader({ workspace, data: answer, refresh, classic, entry, onRoadmapSwitch, selection, onPick }) {
+function Reader({ workspace, data: answer, refresh, reference, keepReference, classic, entry, onRoadmapSwitch, selection, onPick }) {
   const root = useRef(null);
   const [tools, setTools] = useState(false);
   const [address, writeRoute] = useRoute(workspace, root, entry);
@@ -113,6 +114,8 @@ function Reader({ workspace, data: answer, refresh, classic, entry, onRoadmapSwi
     return row ? [[row.id, itemStatusWord(item.status)]] : [];
   })), [items, index]);
   const ctx = {
+    reference: reference?.workspace === workspace ? reference : null,
+    keepReference,
     onRoadmapSwitch,
     refresh,
     observations,
@@ -134,6 +137,7 @@ function Reader({ workspace, data: answer, refresh, classic, entry, onRoadmapSwi
     if (id === tab && id !== 'network') return;
     if (id === 'lanes') {
       if (tab === 'grooming' && route.picks) return go(parallelAddress('', '', route.project, 'picked'));
+      if (tab === 'work' && route.selection === 'target') return go(parallelAddress(route.target, '', route.project));
       if (tab === 'work' && route.selection === 'shortlist')
         return go(parallelAddress('', '', route.project, 'shortlist'));
       if (tab === 'work' && route.mode === 'plan' && ['active', 'backlog', 'picked'].includes(route.selection))

@@ -15,6 +15,7 @@ import { CHANGED } from '../lib/research-record.js';
 import { ObservationError, readObservations } from '../lib/product-observation.js';
 import { parseQuestion, questionEvidence, readQuestions, saveQuestion } from '../lib/research-question.js';
 import { loadConfig } from './ideabox-routes.js';
+import { attachProposals } from './planning-proposals.js';
 import { personName } from './person-name.js';
 import { checkedSource, documentsOf, openSource, sourceChanged } from './product-observation.js';
 import { captureCut } from './roadmap-cuts.js';
@@ -109,6 +110,7 @@ async function changeDraft(app, req, root, sent, broadcast) {
 // ---- 4. The routes --------------------------------------------------------------------------------------------------------
 export function attachResearch(app, { remote = false, broadcastMessage } = {}) {
   if (remote) return;
+  attachProposals(app, forProject, NOT_KNOWN);
 
   app.get(ROUTE, forProject('The questions cannot be read right now.', async (root) => {
     const observations = await readObservations(root);

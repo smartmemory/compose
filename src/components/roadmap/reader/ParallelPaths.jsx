@@ -4,7 +4,7 @@ import { done, reviewReason } from './model.js';
 import { PathBrowser, PathSelection } from './PathBrowser.jsx';
 import { parallelPlan, traceLanes } from './parallel.js';
 import { LaneDiagram } from './LaneDiagram.jsx';
-import { parallelAddress, pickedIds } from './navigation.js';
+import { parallelAddress, pickedIds, waveAddress } from './navigation.js';
 import { PathPair } from './PathPair.jsx';
 import { DecisionScenario } from './DecisionScenario.jsx';
 import './parallel.css';
@@ -44,6 +44,7 @@ export function ParallelPaths({ workspace, index, data, route, go }) {
         <DecisionScenario {...{ workspace, data, index, route, go, open }} />
       ) : (
         <div className="rr-line">
+          {target && <button data-rm="path-waves" onClick={() => go(waveAddress(target.id))}>Preview target waves</button>}
           <button data-rm="pp-open" onClick={() => go({ panel: 'pair', left: route.left || route.target || route.item })}>
             <GitCompare />
             Compare two targets

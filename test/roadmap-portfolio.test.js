@@ -293,3 +293,17 @@ test('Build all keeps repeated codes qualified and only a verified prerequisite 
   assert.deepEqual(preview.order.map(row => row.code), ['SHIP-1']);
   assert.match(preview.held.get('api:BASE-1').why, /owning project/);
 });
+
+test('Build all pins a completed portfolio prerequisite to its own project and record', t => {
+  const { root: cwd, write } = workspace(t);
+  const close = description => write('engine/docs/features/BASE-1/feature.json', item('BASE-1', { status: 'COMPLETE', description }));
+  close('Approved engine');
+  const [{ code, sourceRevision }] = planBuildAll({ cwd }).order;
+  assert.equal(code, 'SHIP-1');
+  const check = () => openPrerequisites({ cwd, code, requireOpen: true, sourceRevision });
+  assert.equal(check(), null);
+  write('app/docs/features/api/BASE-1/feature.json', item('BASE-1', { status: 'PARKED' }));
+  assert.equal(check(), null, 'a same-code item in a different project cannot change the hard prerequisite');
+  close('Different engine');
+  assert.match(check(), /changed.*review/i);
+});

@@ -21,7 +21,11 @@ export default function RoadmapRoom({ entry = 'roadmap-map', graphTools, listToo
   const { workspace, error } = useWorkspace();
   const params = new URLSearchParams(useSuiteSearch());
   const requested = params.get('rm');
-  const record = ['item', 'watch', 'feature', 'target', 'record', 'event'].map(k => params.get('rm_' + k)).find(Boolean);
+  // A saved proposal can come directly from Research, without an item or target.
+  // Ignore the list and new-proposal views unless they name a saved draft.
+  const discussion = params.get('rm_tab') === 'drafts' &&
+    [params.get('rm_proposal'), params.get('rm_draft')].find(id => id?.startsWith('discussion:'));
+  const record = discussion || ['item', 'watch', 'feature', 'target', 'record', 'event'].map(k => params.get('rm_' + k)).find(Boolean);
   const elsewhere = requested && workspace?.id && workspace.id !== requested && record && !error;
   const [records, setRecords] = useState(() => toolsAt(entry).records);
   const loadedOf = useVisionStore((s) => s.snapshotWorkspace); // whose tracker items are loaded: before that "empty" means nothing

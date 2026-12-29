@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import {
-  proseEdges, listItemEdges, phaseGroups, phaseOrderEdges, mergeDepsYaml, planProject, applyWrites,
+  briefEdges, proseEdges, listItemEdges, phaseGroups, phaseOrderEdges, mergeDepsYaml, planProject, applyWrites,
 } from '../lib/roadmap-graph/deps-gen.js';
 import { buildRoadmapGraph } from '../server/roadmap-graph-vision.js';
 
@@ -186,4 +186,16 @@ describe('canonical projection (CLI / MCP roadmap_graph) keeps prose informs edg
       }
     });
   }
+});
+
+test('brief evidence uses explicit words only and cannot add automatic deps.yaml links', () => {
+  const brief = ['COMP-B needs COMP-A for the export.', 'COMP-C requires COMP-A.', 'COMP-B waits on COMP-C.',
+    'COMP-B no longer needs COMP-C.', 'COMP-A after COMP-B.', 'COMP-A needs COMP-C?',
+    'COMP-A needs COMP-C.2.', 'COMP-A needs COMP-C/more.', '~~~', 'COMP-A needs COMP-C.', '~~~'].join('\n');
+  assert.deepEqual(briefEdges(brief), [
+    { from: 'COMP-A', to: 'COMP-B', evidence: 'COMP-B needs COMP-A for the export' },
+    { from: 'COMP-A', to: 'COMP-C', evidence: 'COMP-C requires COMP-A' },
+    { from: 'COMP-C', to: 'COMP-B', evidence: 'COMP-B waits on COMP-C' },
+  ]);
+  assert.deepEqual(proseEdges('COMP-B needs COMP-A', KNOWN, null), []);
 });

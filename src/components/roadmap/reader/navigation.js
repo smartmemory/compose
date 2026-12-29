@@ -35,6 +35,8 @@ export function readSelection(route, index) {
   const id = watched ? route.watch || route.item : route.item || (route.tab === 'history' && own(route.feature));
   for (const key of ['target', 'feature', 'center'])
     if (route[key]) next[key] = index.resolve(route[key])?.id ?? route[key];
+  // A saved wave goal must never retarget a new namesake through an alias.
+  if ((route.tab === 'work' && route.selection === 'target') || (route.tab === 'drafts' && route.proposal === 'new')) next.target = route.target;
   next.item = id ? (index.resolve(id)?.id ?? id) : '';
   if (watched) next.watch = next.item;
   return next;
@@ -43,6 +45,9 @@ export function readSelection(route, index) {
 export function changeSelection(route, changes, index, project) {
   const result = { ...changes };
   const tab = changes.tab ?? route.tab;
+  if (route.proposal && !('proposal' in changes) && (tab !== 'drafts' || 'draft' in changes))
+    Object.assign(result, { proposal: '', proposalRevision: '', against: '' });
+  if (route.forecast && 'proposal' in result && !('forecast' in result)) result.forecast = '';
   // Keep rm_group compatible with old History links without losing the Records scope.
   if (tab === 'history' && route.tab !== 'history') {
     result.recordGroup = route.group || '';
@@ -93,6 +98,10 @@ export function pickedIds(value, data) {
   return new Set();
 }
 
+export const waveAddress = id => ({
+  tab: 'work', mode: 'waves', selection: 'target', target: id, item: '', watch: '', wave: '', simulation: '', machineSlots: '', waveBase: '',
+});
+
 export const parallelAddress = (id = '', cluster = '', project = '', cohort = '') => ({
   cohort,
   tab: 'lanes',
@@ -119,4 +128,11 @@ export function ancestors(index, row) {
     result.unshift(node);
   }
   return result;
+}
+
+export function waveScope(route, data) {
+  if (route.selection === 'target') return new Set([route.target]);
+  if (route.selection === 'shortlist') return route.ownerIds ?? new Set();
+  if (route.selection === 'picked') return pickedIds(route.picks, data);
+  return route.selection || 'active';
 }

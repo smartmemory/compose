@@ -84,10 +84,11 @@ export function gsdConfirm({ featureCode, title }) {
  * Payload for the roadmap-wide batch build. No featureCode. `features` is the list the person was shown, so a feature
  * added to the roadmap in the meantime is not built along.
  *
- * @returns {{ mode: 'all', features: string[] }}
+ * @returns {{ mode: 'all', features: string[], revisions?: string[] }}
  */
 export function buildAllPayload({ order }) {
-  return { mode: 'all', features: order.map((row) => row.code) };
+  const revisions = order.map(row => row.sourceRevision);
+  return { mode: 'all', features: order.map(row => row.code), ...(revisions.some(value => value !== undefined) && { revisions }) };
 }
 
 /**

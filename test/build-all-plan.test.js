@@ -525,3 +525,58 @@ test('ineligible rows between ordinary rows never reorder a positional list', t 
   assert.deepEqual(planBuildAll({ cwd }).order.map(row => row.code), ['BD-1', 'BD-2', 'BD-4', 'BD-7']);
   assert.deepEqual(planBuildAll({ cwd, features: ['BD-2','BD-7'] }).dag, [{ code: 'BD-2', deps: [] }, { code: 'BD-7', deps: ['BD-2'] }]);
 });
+
+test('a configured section reconciles its record before preview, individual start and sweep', t => {
+  const cwd = folder(t);
+  writeFileSync(join(cwd, 'docs/ROADMAP.md'), SECTIONS +
+    '\n### SC-4 — Consumer\n**Status:** PLANNED\n**Depends On:** SC-1\n');
+  const sweep = code => openPrerequisites({ cwd, code, requireOpen: true });
+  for (const [status, why] of [['COMPLETE', 'already done'], ['PARKED', 'parked'], ['KILLED', 'dropped']]) {
+    record(cwd, 'SC-1', { status });
+    const plan = planBuildAll({ cwd });
+    assert.equal(plan.leftOut.find(row => row.code === 'SC-1')?.why, why);
+    assert.equal(sweep('SC-1'), why);
+    assert.equal(checkBuildStart({ cwd, code: 'SC-1' }).status, 409);
+    assert.deepEqual(plan.order.map(row => row.code), status === 'COMPLETE' ? ['SC-4'] : []);
+    assert.equal(checkBuildStart({ cwd, code: 'SC-4' }).ok, status === 'COMPLETE');
+    assert.equal(sweep('SC-4') === null, status === 'COMPLETE');
+  }
+  record(cwd, 'SC-3', { status: 'PLANNED' });
+  assert.equal(sweep('SC-3'), 'parked', 'an open record cannot lift an explicit hold');
+});
+
+test('settings identify a renamed project in headings, records and qualified links', t => {
+  const cwd = folder(t), code = 'SC-1';
+  writeFileSync(join(cwd, '.compose/compose.json'), JSON.stringify({ workspaceId: 'myproj', paths: { roadmap: 'docs/ROADMAP.md' } }));
+  writeFileSync(join(cwd, 'docs/ROADMAP.md'), SECTIONS.replace('First thing\n', 'First thing\n**Depends On:** myproj:SC-2\n'));
+  record(cwd, code, { depends_on: ['myproj:SC-2'], links: [{ kind: 'depends_on', to_project: 'myproj', to_code: 'SC-2' }] });
+  const preview = planBuildAll({ cwd });
+  assert.deepEqual(preview.dag.find(row => row.code === code).deps, ['SC-2']);
+  assert.ok(checkBuildStart({ cwd, code }).ok);
+  assert.equal(openPrerequisites({ cwd, code, requireOpen: true }), null);
+  record(cwd, code, { depends_on: ['sample:SC-2'] });
+  assert.deepEqual(planBuildAll({ cwd }).held.get(code).waitsFor, ['sample:SC-2'], 'a folder cannot claim the configured identity');
+  assert.match(checkBuildStart({ cwd, code }).error, /configured workspace ID myproj:SC-2/);
+});
+
+test('a possible prose label explains how to distinguish it from a project, without dropping unknown links', t => {
+  const cwd = plain(t), code = 'SC-1';
+  const write = needs => writeFileSync(join(cwd, 'ROADMAP.md'), SECTIONS.replace('First thing\n', 'First thing\n**Depends On:** ' + needs + '\n'));
+  write('note:SC-2');
+  const hold = planBuildAll({ cwd }).held.get(code);
+  assert.deepEqual(hold.waitsFor, ['note:SC-2']);
+  for (const message of [hold.why, checkBuildStart({ cwd, code }).error, openPrerequisites({ cwd, code })]) {
+    assert.match(message, /read .*note:.* as a project/i);
+    assert.match(message, /note: SC-2/);
+  }
+  write('note: SC-2');
+  assert.ok(checkBuildStart({ cwd, code }).ok);
+});
+
+test('structured project links never suggest rewriting a prose label', t => {
+  const cwd = plain(t), code = 'SC-1';
+  record(cwd, code, { links: [{ kind: 'depends_on', to_project: 'desk', to_code: 'SC-2' }] });
+  const hold = planBuildAll({ cwd }).held.get(code);
+  assert.match(hold.why, /not confirmed by project desk/);
+  assert.doesNotMatch(hold.why, /text label|desk: SC-2/);
+});

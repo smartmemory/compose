@@ -103,6 +103,7 @@ function StageRows({ items, i, selected, inspect, path, plan }) {
         <button key={r.id} aria-pressed={r.id === selected} data-rm={'lane-' + r.id} onClick={() => inspect(r.id)}>
           <b>{r.code ?? r.id}</b> {path.critical.has(r.id) && <span>Critical</span>}
           <Status value={shownOf(r)} id={r.id} says={ownerSays(r)} />
+          {plan.releaseHolds?.has(r.id) && <small className="rr-warn">{plan.releaseHolds.get(r.id).reason}</small>}
           {!plan.inside(r) && <small>Outside scope</small>}
           <small>{r.title}</small>
           <small>{r.depends_on.length ? 'Depends on ' + r.depends_on.join(', ') : 'No recorded prerequisites'}</small>
@@ -118,9 +119,11 @@ function LaneCard({ row, path, plan, selected, highlight, near, setHover, inspec
   const critical = path.critical.has(row.id);
   const outside = !plan.inside(row);
   const join = row.depends_on.filter((id) => plan.level.has(id)).length > 1;
+  const release = plan.releaseHolds?.get(row.id);
   const caption = [
     row.id,
     row.title,
+    release?.reason,
     critical ? 'Critical path' : '',
     join ? 'Join' : '',
     outside ? 'Outside scope' : '',
@@ -148,7 +151,7 @@ function LaneCard({ row, path, plan, selected, highlight, near, setHover, inspec
       <span>{row.title}</span>
       <small>
         {join && <GitMerge />}
-        {plan.held.has(row.id) ? 'Blocked' : outside ? row.project || 'Outside' : critical ? 'Critical' : 'Parallel'}
+        {release ? 'Release hold' : plan.held.has(row.id) ? 'Blocked' : outside ? row.project || 'Outside' : critical ? 'Critical' : 'Parallel'}
       </small>
     </button>
   );

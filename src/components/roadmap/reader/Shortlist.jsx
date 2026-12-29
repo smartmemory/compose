@@ -42,6 +42,7 @@ function Preview({ selection, family, open, selected, graph: index, ...navigatio
   const { draft, stale, update, toggle, view, changeView } = selection;
   const { picks, width } = draft;
   const { path, plan, waves, holds } = useMemo(() => shortlistPlan(index, picks, width), [index, picks, width]);
+  const { releaseHolds } = plan;
   const inspect = id => {
     const row = index.byId.get(id);
     if (row) open(row.workspace, row.localId);
@@ -65,6 +66,7 @@ function Preview({ selection, family, open, selected, graph: index, ...navigatio
         <div className="rr-line lp-facts">
           <strong>{picks.length - holds.size} selected for planning</strong>
           <span>{holds.size} excluded</span>
+          {releaseHolds.size > 0 && <span>{releaseHolds.size} on or behind a release hold</span>}
           <span>{path.outside} additional prerequisite{path.outside === 1 ? '' : 's'}</span>
           <span>{path.columns.length} stage{path.columns.length === 1 ? '' : 's'}</span>
           <span>{waves.length} wave{waves.length === 1 ? '' : 's'}</span>
@@ -72,7 +74,7 @@ function Preview({ selection, family, open, selected, graph: index, ...navigatio
         {path.columns.length > 0 && <>
           <Controls {...{ view, changeView, width, critical, filter }} resize={n => update({ ...draft, width: n })} />
           <Schedule {...{ view, waves, plan, path, selected, inspect, critical }} />
-          <small>Independent snapshots. Waves separate recorded people and product files. Missing constraints can hide conflicts. Execution and approvals stay with each owner.</small>
+          <small>Independent snapshots. Waves separate recorded people, repositories and product files. Missing constraints can hide conflicts. Execution and approvals stay with each owner.</small>
           <div className="rr-line">
             <button aria-expanded={fleet} onClick={() => compare(!fleet)}>{fleet ? 'Hide fleet' : 'Compare with shared fleet'}</button>
             {fleet && <button onClick={() => refresh(n => n + 1)}>Check seats again</button>}

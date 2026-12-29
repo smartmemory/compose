@@ -20,6 +20,7 @@ import { buildApprovals } from '../lib/build-approvals.js';
 import { runBuild as defaultRunBuild, abortBuild as defaultAbortBuild, interruptedBuilds, previewRetry as defaultPreviewRetry } from '../lib/build.js';
 import { runNew as defaultRunNew } from '../lib/new.js';
 import { runBuildAll as defaultRunBuildAll } from '../lib/build-all.js';
+import { validRevision, validRevisions } from '../lib/build-all-source.js';
 import { checkBuildStart, planBuildAll } from '../lib/build-all-plan.js';
 import { noRoadmapYet, NO_ROADMAP_YET } from '../lib/roadmap-start.js';
 import { runGsd as defaultRunGsd } from '../lib/gsd.js';
@@ -54,13 +55,18 @@ const MODES = ['feature', 'bug', 'new', 'all', 'gsd'];
 const isCodeList = (list) => Array.isArray(list) && list.length > 0 && list.every((code) => typeof code === 'string' && code.trim());
 
 /** What is wrong with the start that was sent, in words, or null. Such a start is not one: it is not recorded. */
-function malformed({ request, featureCode, mode, description, resume, features, again, retryOf, expectedFlowId }) {
+function malformed({ request, featureCode, mode, description, resume, features, revisions, sourceRevision, again, retryOf, expectedFlowId }) {
   if (request !== undefined && !(typeof request === 'string' && REQUEST_ID.test(request))) return 'The request of the start is not valid.';
   // 'new' takes a text (there is no code yet) and 'all' the open features of the roadmap.
   if (!featureCode && mode !== 'all' && mode !== 'new') return 'featureCode required';
   if (!MODES.includes(mode)) return "mode must be 'feature', 'bug', 'new', 'all', or 'gsd'";
   if (mode === 'new' && !(typeof description === 'string' && description.trim())) return 'intent (description) required for mode=new';
   if (mode === 'all' && features !== undefined && !isCodeList(features)) return 'features must be a list of feature codes';
+  if (revisions !== undefined && (mode !== 'all' || !validRevisions(features, revisions))) return 'Invalid build confirmation. Review Build all again.';
+  if (sourceRevision !== undefined && (!validRevision(sourceRevision) || !['feature', 'bug', 'gsd'].includes(mode) ||
+      resume || again !== undefined || retryOf !== undefined || expectedFlowId !== undefined || features !== undefined)) {
+    return 'Invalid build confirmation. Review this start again.';
+  }
   if (resume === true && mode !== 'bug') return 'resume is only supported for mode=bug';
   if (expectedFlowId !== undefined && (!['feature', 'bug'].includes(mode) || typeof expectedFlowId !== 'string' ||
       !expectedFlowId.trim() || again !== undefined || retryOf !== undefined)) return 'A continuation must name only the current run.';
@@ -221,22 +227,23 @@ export function attachBuildRoutes(app, deps = {}) {
     if (typeof featureCode !== 'string' || !featureCode.trim()) return res.status(400).json({ error: 'featureCode required' });
     const known = checkGsdStart(getTargetRoot(), featureCode);
     if (!known.ok) return res.status(known.status).json({ error: known.error });
-    const may = mayStart({ featureCode, mode: 'gsd' }, getTargetRoot());
+    const may = mayStart({ featureCode, mode: 'gsd', evidence: req.query.evidence === '1' }, getTargetRoot());
     if (!may.ok) return res.status(may.status).json({ error: may.error });
-    res.json({ featureCode: known.code, title: known.title });
+    res.json({ featureCode: known.code, title: known.title, sourceRevision: may.sourceRevision, prerequisites: may.prerequisites });
   });
 
   /** The holds of one start, the same for every page that asks and for the start itself. */
-  const mayStart = ({ featureCode, mode, again }, root) => checkBuildStart({
-    cwd: root, code: featureCode, mode, again: again || mode === 'gsd', resolveWorkspace: app.locals?.resolveWorkspace });
+  const mayStart = ({ featureCode, mode, again, evidence, sourceRevision }, root) => checkBuildStart({
+    cwd: root, code: featureCode, mode, evidence, sourceRevision, again: again || mode === 'gsd', resolveWorkspace: app.locals?.resolveWorkspace });
 
   // What a start of one feature or bug fix would build, asked by the page before its question. Read-only. The start asks again.
   app.get('/api/build/feature-check', (req, res) => {
     const { featureCode, mode = 'feature' } = req.query;
     if (typeof featureCode !== 'string' || !featureCode.trim()) return res.status(400).json({ error: 'featureCode required' });
     if (!['feature', 'bug'].includes(mode)) return res.status(400).json({ error: "mode must be 'feature' or 'bug'" });
-    const may = mayStart({ featureCode, mode }, getTargetRoot());
-    res.json(may.ok ? { state: 'ready', title: may.title, plan: may.plan, planWarning: may.planWarning } : { state: 'held', why: may.error });
+    const may = mayStart({ featureCode, mode, evidence: req.query.evidence === '1' }, getTargetRoot());
+    res.json(may.ok ? { state: 'ready', title: may.title, plan: may.plan, planWarning: may.planWarning,
+      sourceRevision: may.sourceRevision, prerequisites: may.prerequisites } : { state: 'held', why: may.error });
   });
 
   // What "Build all" would build, in order, and what it leaves out. Read-only. The start is sent exactly the list shown.
@@ -313,7 +320,8 @@ export function attachBuildRoutes(app, deps = {}) {
       : await start({ ...asked, request }, root);
     const startResult = shown(end);
     receipt.end(startResult);
-    res.status(status).json({ ...shown(body), request, ...(asked.mode === 'gsd' && { startResult }) });
+    const showResult = asked.mode === 'gsd' || (asked.mode === 'all' && startResult.skipped?.length);
+    res.status(status).json({ ...shown(body), request, ...(showResult && { startResult }) });
   });
 
   /** Make one recorded start. Answers when the run has ended: what the caller gets, and how the receipt ends. */
@@ -335,7 +343,7 @@ export function attachBuildRoutes(app, deps = {}) {
     }
     // A run that goes on was let in when it began. Everything else is asked now.
     if (['feature', 'bug', 'gsd'].includes(mode) && resume !== true && asked.expectedFlowId === undefined) {
-      const may = mayStart({ featureCode, mode, again: Boolean(retryOf) || asked.again !== undefined }, root);
+      const may = mayStart({ featureCode, mode, sourceRevision: asked.sourceRevision, again: Boolean(retryOf) || asked.again !== undefined }, root);
       if (!may.ok) return refused(may.status, may.error);
     }
     let resumeFlowId = null;
@@ -363,7 +371,7 @@ export function attachBuildRoutes(app, deps = {}) {
     const opts = { cwd: root, startRequest: request };
     const run = {
       new: () => runNew(description.trim(), opts),
-      all: () => runBuildAll({ ...opts, resolveWorkspace: app.locals?.resolveWorkspace, ...(features ? { features } : {}) }),
+      all: () => runBuildAll({ ...opts, resolveWorkspace: app.locals?.resolveWorkspace, ...(features ? { features, revisions: asked.revisions } : {}) }),
       gsd: () => runGsd(featureCode, opts),
     }[mode] ?? (() => runBuild(featureCode, { description, ...startOptions(mode, root, same), startRequest: request,
       ...(resumeFlowId ? { resumeFlowId } : {}), ...(retryOf ? { retryOf } : {}) }));

@@ -390,6 +390,14 @@ In the roadmap reader, **Parallel paths** shows the longest unblocked chains by 
 
 Select a card to inspect its neighbors without changing the target. Use **Set as target** to trace that card, **Critical only** to hide shorter branches, or **Rows** for a text view. **Focus network** opens the local graph. Follow the hierarchy above the diagram to explore a parent, its children or the wider group. On a narrow screen, use the view selector to switch views and **Tools** to access snapshot controls.
 
+On the local desktop, choose **Research drafts → Planning proposals → New proposal** to describe proposed features, their prerequisites and the outputs each consumer would need. You can also start from an open research draft or choose **Draft a proposal** in a target simulation. **Save proposal** keeps a local draft. Use **Saved revision** and **Compare against** to inspect earlier versions. **Restore as new revision** keeps the original history. See [proposal recovery](docs/features/COMP-V21-PROPOSAL/plan.md#local-revision-history) for interrupted saves and changed sources.
+
+If someone else saves while you edit, choose **Compare with latest**. Compose keeps fields you changed and updates untouched fields. Review the comparison before saving a new revision. **Resume unsaved edits** brings back a draft in this tab after you reopen a proposal. Save before closing the tab.
+
+A direct sentence such as “API-1 needs WEB-1” in a brief suggests a dependency between existing items. Open **Suggested dependencies** on the saved proposal and give a reason to use or reject each link. Only a required link you use can extend the proposal's scope. [Review history](docs/features/COMP-V21-PROPOSAL/plan.md#review-a-suggested-link) preserves earlier decisions.
+
+Enter **Remaining minutes** for a proposed feature or leave it blank if unknown. Choose **Simulate saved waves** to see when a consumer could receive each required output. Change the worker or machine limit in a new revision to [compare placements and estimates](docs/features/COMP-V21-PROPOSAL/plan.md#simulate-saved-waves). The forecast uses saved assumptions and leaves live capacity and approvals untouched. If the link belongs to another project, **Open original project** restores both saved revisions. **Stay in this project** clears the link.
+
 ### Wiki tab (`@smartmemory/wiki-components`)
 
 In **Library → Wiki**, choose **Open in Wiki** to continue in the mapped workspace. A document opened from a result offers a return to its pane. When available, the selected indexed entry stays visible above the source during that visit. A reload can restore the document ID or graph focus for the same Compose and Wiki workspaces. Excerpts and search text stay out of the reload bookmark.

@@ -5,6 +5,8 @@ import { label, reviewReason, stamp } from './model.js';
 import { parallelAddress } from './navigation.js';
 import { QuotaDetail } from './QuotaDetail.jsx';
 import { wavePlan, proposedWidth, learnFrom, waveOffer, waveStarts } from './waves.js';
+import { WaveSimulation } from './WaveSimulation.jsx';
+import { Evidence, LongestPaths, Places, Timings, WaveScope, WhyWave } from './WaveDetails.jsx';
 import { useExecution } from './useExecution.js';
 import { Attempts } from './Activity.jsx';
 import { QueueConflicts } from './QueueConflicts.jsx';
@@ -15,21 +17,15 @@ import './execution.css';
 import useKeptFilter from '../../../lib/useKeptFilter.js';
 
 const minutes = (ms) => Math.max(1, Math.round(ms / 60000)) + ' min';
-const scopes = { all: 'All open', active: 'Active plan', backlog: 'Backlog', picked: 'Grooming selection', shortlist: 'Portfolio shortlist' };
-
 export function Execution(ctx) {
   const { data, route, go, observations, handoffs } = ctx;
   const live = useExecution(data.workspace, proposedWidth(route));
   const [seatCheck, recheckSeats] = useState(0);
-  const result = wavePlan(ctx, live.reading);
-  const { waves, plan, width, path } = result;
-  const starts = waveStarts(waves[0], live, handoffs);
   const [page, setPage] = useState(0);
-  const start = page * 8 < waves.length ? page * 8 : 0;
   const selection = route.selection || 'active';
-  const update = (changes) => {
+  const update = (changes, replace = false) => {
     setPage(0);
-    go({ ...changes, wave: '', watch: '' });
+    go({ ...changes, wave: '', watch: '' }, replace);
   };
   const refresh = () => {
     recheckSeats(n => n + 1);
@@ -37,6 +33,11 @@ export function Execution(ctx) {
     observations.refresh();
     handoffs.refresh();
   };
+  if (route.simulation) return <WaveSimulation {...{ ctx, live, update, refresh }} />;
+  const result = wavePlan(ctx, live.reading);
+  const { waves, plan, width, path } = result;
+  const starts = waveStarts(waves[0], live, handoffs);
+  const start = page * 8 < waves.length ? page * 8 : 0;
   const held = [
     ...result.holds,
     ...plan.blocked.map((row) => ({ row, reason: 'Blocked' })),
@@ -51,35 +52,18 @@ export function Execution(ctx) {
             <button onClick={refresh}>
               <RefreshCw /> Check again
             </button>
-            <button onClick={() => go(parallelAddress('', '', route.project, selection === 'all' ? '' : selection))}>
+            <button className="rr-primary" data-rm="compare-waves" onClick={() => update({ simulation: String(width === 1 ? 2 : width - 1) })}>
+              Compare capacity
+            </button>
+            <button onClick={() => go(parallelAddress(selection === 'target' ? route.target : '', '', route.project,
+              ['all', 'target'].includes(selection) ? '' : selection))}>
               <GitBranch /> Parallel paths
             </button>
           </div>
         </div>
-        <div className="rr-line">
-          <label>
-            Scope{' '}
-            <select value={selection} onChange={(e) => update({ selection: e.target.value })}>
-              {Object.entries(scopes)
-                .filter(([id]) => id !== 'shortlist' || route.ownerIds)
-                .filter(([id]) => id !== 'picked' || route.picks || selection === 'picked')
-                .map(([id, name]) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-            </select>
-          </label>
-          <label>
-            Parallel limit{' '}
-            <select value={proposedWidth(route)} onChange={(e) => update({ width: e.target.value })}>
-              {Array.from({ length: 32 }, (_, i) => (
-                <option key={i} value={i + 1}>
-                  {i + 1}
-                </option>
-              ))}
-            </select>
-          </label>
+        <div className="rr-line ex-controls">
+          <WaveScope {...{ data, route, update }} />
+          <Places title="Parallel limit" value={proposedWidth(route)} set={width => update({ width })} />
           <span>
             {plan.total.toLocaleString()} in scope · {path.outside} outside prerequisites · {held.length} held
           </span>
@@ -110,6 +94,14 @@ export function Execution(ctx) {
         <small>
           What-if limit {live.planned} · {live.reading?.waveLimit ? 'Wave cap ' + live.reading.waveLimit.max + ' (' + live.reading.waveLimit.source + ')' : 'Wave cap unavailable, using a planning limit of 3'}.
         </small>
+        <Evidence live={live} />
+        {path.columns.length > 0 && <>
+          <LongestPaths result={result} />
+          <details><summary>Effort and time in waves</summary>
+            <Timings result={result} />
+            <small>Each wave waits for its slowest item. Calendar delays and idle time are excluded.</small>
+          </details>
+        </>}
         <WaveSeats key={JSON.stringify([data.workspace, seatCheck])} workspace={data.workspace} waves={waves} live={live} starts={starts} />
         <QuotaDetail bars={live.seats} />
         <QueueConflicts reading={live.reading} />
@@ -155,7 +147,7 @@ export function Execution(ctx) {
           </div>
           <div className="ex-waves" tabIndex={0} aria-label="Proposed execution waves" key={start + selection + width}>
             {waves.slice(start, start + 8).map((wave) => (
-              <Wave key={wave.number} {...{ wave, go, live }} />
+              <Wave key={wave.number} {...{ wave, go, live, result }} />
             ))}
           </div>
         </>
@@ -169,7 +161,7 @@ export function Execution(ctx) {
           {held.map(({ row: r, reason }) => (
             <button
               key={r.id}
-              onClick={() => go(parallelAddress(r.id, '', route.project, selection === 'all' ? '' : selection))}
+              onClick={() => go(parallelAddress(r.id, '', route.project, ['all', 'target'].includes(selection) ? '' : selection))}
             >
               {r.id} · {r.title} <small className="rr-warn">{reason}</small>
             </button>
@@ -180,7 +172,7 @@ export function Execution(ctx) {
   );
 }
 
-function Wave({ wave, go, live }) {
+function Wave({ wave, go, live, result }) {
   const ids = wave.items.map((i) => i.row.id);
   return (
     <article>
@@ -198,44 +190,46 @@ function Wave({ wave, go, live }) {
         const { offer, hold } = waveOffer(item, live);
         const why = reasons[0] || hold;
         return (
-          <button
-            key={row.id}
-            className="ex-card"
-            data-critical={critical}
-            data-outside={outside}
-            onClick={() => go({ mode: 'control', watch: row.id, project: '', wave: '' })}
-          >
-            <small>
-              {row.id}
-              {critical ? ' · Critical' : ''}
-              {outside ? ' · Outside selection' : ''}
-            </small>
-            <b>{row.title}</b>
-            <span className={why ? 'rr-warn' : 'ex-ok'}>{why || 'Review launch'}</span>
-            {attempt && (
+          <React.Fragment key={row.id}>
+            <button
+              className="ex-card"
+              data-critical={critical}
+              data-outside={outside}
+              onClick={() => go({ mode: 'control', watch: row.id, project: '', wave: '' })}
+            >
               <small>
-                {attempt.fresh ? '' : 'Last known · '}
-                {label(attempt.state)} · {attempt.responsible}
+                {row.id}
+                {critical ? ' · Critical' : ''}
+                {outside ? ' · Outside selection' : ''}
               </small>
-            )}
-            <small>
-              {offer
-                ? [offer.lane, offer.engine, offer.model].filter(Boolean).join(' · ')
-                : [...constraints].join(' · ') || 'Unassigned'}
-            </small>
-            {deferred && <small>{conflicts.length ? 'Shared · ' + conflicts.join(' · ') : 'Moved later for capacity or shared work'}</small>}
-            {row.planningFactors && (
+              <b>{row.title}</b>
+              <span className={why ? 'rr-warn' : 'ex-ok'}>{why || 'Review launch'}</span>
+              {attempt && (
+                <small>
+                  {attempt.fresh ? '' : 'Last known · '}
+                  {label(attempt.state)} · {attempt.responsible}
+                </small>
+              )}
               <small>
-                {row.planningFactors.remainingMinutes == null ? 'Remaining effort unknown' : row.planningFactors.remainingMinutes + ' min left'}
-                {row.planningFactors.risk && ' · ' + label(row.planningFactors.risk) + ' risk'}
+                {offer
+                  ? [offer.lane, offer.engine, offer.model].filter(Boolean).join(' · ')
+                  : [...constraints].join(' · ') || 'Unassigned'}
               </small>
-            )}
-            {estimate?.median && (
-              <small>
-                {minutes(estimate.median)} median · {estimate.samples.length} {estimate.type || 'project'} jobs
-              </small>
-            )}
-          </button>
+              {deferred && <small>{conflicts.length ? 'Shared · ' + conflicts.join(' · ') : 'Moved later for capacity or shared work'}</small>}
+              {row.planningFactors && (
+                <small>
+                  {row.planningFactors.remainingMinutes == null ? 'Remaining effort unknown' : row.planningFactors.remainingMinutes + ' min left'}
+                  {row.planningFactors.risk && ' · ' + label(row.planningFactors.risk) + ' risk'}
+                </small>
+              )}
+              {estimate?.median && (
+                <small>
+                  {minutes(estimate.median)} median · {estimate.samples.length} {estimate.type || 'project'} jobs
+                </small>
+              )}
+            </button>
+            <WhyWave {...{ result, item }} />
+          </React.Fragment>
         );
       })}
     </article>

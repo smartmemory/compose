@@ -1,0 +1,364 @@
+// Real roadmap and proposal routes. Discard a real reply after persistence to exercise recovery.
+import React from 'react';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { createInterface } from 'node:readline';
+import { expect, it } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { getSensitiveToken, setSensitiveToken } from '../../src/lib/compose-api.js';
+import { getWorkspaceId, setWorkspaceId } from '../../src/lib/wsFetch.js';
+import { waveProject } from '../helpers/wave-project.js';
+import RoadmapReader from '../../src/components/roadmap/reader/RoadmapReader.jsx';
+
+const workspace = 'test-waves';
+const by = name => screen.getByLabelText(name);
+const button = name => screen.getByRole('button', { name });
+const click = name => fireEvent.click(button(name));
+const type = (name, value) => fireEvent.change(by(name), { target: { value } });
+const wait = name => waitFor(() => {
+  const found = button(name);
+  expect(found.disabled).toBe(false);
+  return found;
+}, { timeout: 5000 });
+
+async function open(t, lose = false) {
+  const sent = [];
+  const files = waveProject({ enrolled: true });
+  const prior = getWorkspaceId(), token = getSensitiveToken(), original = globalThis.fetch, url = location.href;
+  const server = spawn(process.execPath, ['test/helpers/proposal-server.js', files.root], {
+    env: { ...process.env, COMPOSE_API_TOKEN: 'test-only' }, stdio: ['pipe', 'pipe', 'inherit'],
+  });
+  const stopped = once(server, 'exit');
+  t.onTestFinished(async () => {
+    cleanup();
+    server.stdin.end();
+    globalThis.fetch = original;
+    history.replaceState(null, '', url);
+    setWorkspaceId(prior);
+    setSensitiveToken(token);
+    try { await stopped; } finally { files.close(); }
+  });
+  let origin;
+  for await (const line of createInterface({ input: server.stdout }))
+    if (line.startsWith('{')) { origin = JSON.parse(line).origin; break; }
+  if (!origin) throw Error('Local server failed');
+  globalThis.fetch = async (url, options) => {
+    const address = new URL(url, origin);
+    if (address.origin !== origin) throw Error('Only the local reader is available');
+    const reply = await original(address.href, options);
+    if (options?.method === 'POST') {
+      sent.push([address.pathname, JSON.parse(options.body)]);
+      if (lose) {
+        lose = false;
+        await reply.text();
+        throw Error('Reply lost');
+      }
+    }
+    return reply;
+  };
+  setSensitiveToken('test-only');
+  setWorkspaceId(workspace);
+  history.replaceState(null, '', '/?rm=test-waves&rm_tab=work&rm_mode=waves&rm_selection=target&rm_target=app%3ASHIP-1&rm_simulation=4&rm_machineSlots=2');
+  const reader = () => render(<RoadmapReader workspace={workspace} />);
+  reader();
+  fireEvent.click(await wait('Draft a proposal'));
+  await wait('Save proposal');
+  type('Proposal name', 'Weekly reports');
+  type('Brief', 'Ship on Friday');
+  return { sent, files, reader };
+}
+
+it('moves a simulation into an inert proposal, edits, compares, reloads and restores the original as a third revision', async t => {
+  const { sent, reader } = await open(t);
+  expect(by('Proposal target').value).toBe('test-waves/app/SHIP-1');
+  expect(by('Workers').value).toBe('4');
+  expect(by('Machine slots').value).toBe('2');
+  for (const n of [1, 2]) {
+    click('Add feature');
+    type('Code ' + n, 'NEW-' + n);
+    type('Title ' + n, 'Make ' + n);
+  }
+  type('Add prerequisite for NEW-2', 'test-waves/app/NEW-1');
+  click('Add output');
+  type('Output 1', 'Full report');
+  type('Producer 1', 'test-waves/app/NEW-1');
+  type('Consumer 1', 'test-waves/app/NEW-2');
+  type('Acceptance check 1', 'Read 10 rows');
+  expect(sent).toHaveLength(0);
+  click('Save proposal');
+  await wait('Edit proposal');
+  const first = new URLSearchParams(location.search).get('rm_proposalRevision');
+  expect(first).toMatch(/^[a-f0-9]{64}$/);
+  expect(by('Proposed work').textContent).toContain('Needs test-waves/app/NEW-1');
+  expect(by('Required outputs').textContent).toContain('Read 10 rows');
+  click('Edit proposal');
+  type('Proposal name', 'Monthly reports');
+  type('Acceptance check 1', 'Read 30 rows');
+  click('Save revision');
+  await wait('Edit proposal');
+  const diff = within(by('Revision comparison'));
+  expect(diff.getByText('Read 30 rows')).toBeTruthy();
+  expect(diff.getByText('Read 10 rows')).toBeTruthy();
+  expect(new URLSearchParams(location.search).get('rm_against')).toBe(first);
+  cleanup();
+  reader();
+  await wait('Edit proposal');
+  type('Saved revision', first);
+  await wait('Restore as new revision');
+  expect(screen.queryByText('Edit proposal')).toBeNull();
+  click('Restore as new revision');
+  await wait('Edit proposal');
+  expect(by('Saved revision').options).toHaveLength(3);
+  expect(by('Saved revision').value).not.toBe(first);
+  expect(sent[2][1].restoredFrom).toBe(first);
+  expect(sent[2][1].content).toEqual(sent[0][1].content);
+  expect(sent.map(([url]) => url)).toEqual(Array(3).fill('/api/research/proposals'));
+  expect(screen.queryByText(/Review launch|Approve plan|Place in plan/)).toBeNull();
+}, 16000);
+
+it('recovers an interrupted reply with a read and preserves edits across a stale source refusal', async t => {
+  const { sent, files } = await open(t, true);
+  click('Save proposal');
+  fireEvent.click(await wait('Check saved revision'));
+  await wait('Edit proposal');
+  expect(sent).toHaveLength(1);
+  click('Edit proposal');
+  type('Brief', 'Edited in place');
+  files.change('BASE-1', { remainingMinutes: 92 });
+  click('Save revision');
+  await wait('Refresh source');
+  expect(by('Brief').value).toBe('Edited in place');
+  click('Refresh source');
+  await screen.findByText(/Review the refreshed source/, {}, { timeout: 4000 });
+  expect(by('Brief').value).toBe('Edited in place');
+  click('Save revision');
+  await wait('Edit proposal');
+  expect(by('Saved revision').options).toHaveLength(2);
+  expect(sent[1][1].source).not.toEqual(sent[2][1].source);
+  expect(sent[2][1].content.brief).toEqual('Edited in place');
+}, 16000);
+
+it('reviews the exact brief evidence, keeps rejected wording and offers a changed statement again', async t => {
+  const { sent, files } = await open(t);
+  const before = files.state();
+  type('Brief', 'API-1 needs FREE-1 for a second export. BASE-1 waits on API-1.');
+  click('Save proposal');
+  await wait('Review API-1 → FREE-1');
+  expect(by('Suggested dependencies').textContent).toContain('for a second export');
+  expect(by('Suggested dependencies').textContent).toContain('Inferred');
+  expect(by('Suggested dependencies').textContent).toContain('Confidence');
+  click('Review API-1 → FREE-1');
+  type('Review reason', 'Already available');
+  click('Reject suggestion');
+  await wait('Edit proposal');
+  expect(by('Suggested dependencies').textContent).toMatch(/Rejected.*Already available/);
+  expect(by('Revision comparison').textContent).toContain('Rejected');
+  click('Review BASE-1 → API-1');
+  type('Review reason', 'Try a back edge');
+  click('Use in proposal');
+  await screen.findByText(/cycle/i, {}, { timeout: 4000 });
+  expect(by('Saved revision').options).toHaveLength(2);
+  type('Dependency type', 'soft');
+  type('Review reason', 'Allow a later review');
+  click('Use in proposal');
+  await wait('Edit proposal');
+  expect(by('Suggested dependencies').textContent).toMatch(/Advisory.*Allow a later review/);
+  expect(by('Suggested dependencies').textContent).toContain('Rejected');
+  click('Edit proposal');
+  type('Brief', 'API-1 needs FREE-1 for a different report. BASE-1 waits on API-1.');
+  click('Save revision');
+  await wait('Review API-1 → FREE-1');
+  expect(by('Suggested dependencies').textContent).toContain('Needs review');
+  expect(by('Suggested dependencies').textContent).not.toContain('Already available');
+  expect(by('Suggested dependencies').textContent).toContain('Allow a later review');
+  expect(sent).toHaveLength(5);
+  expect(sent.every(([url]) => url === '/api/research/proposals')).toBe(true);
+  expect(files.state().filter(([path]) => !path.endsWith('/records.json'))).toEqual(before);
+}, 18000);
+
+it('forecasts two dated drafts with a required handoff and keeps a saved comparison through reload without further writes', async t => {
+  const { sent, files, reader } = await open(t);
+  click('Add feature');
+  type('Code 1', 'EXPORT-1');
+  type('Title 1', 'Prepare export');
+  type('Remaining minutes 1', '15');
+  click('Add output');
+  type('Output 1', 'Reports CSV');
+  type('Producer 1', 'test-waves/app/SHIP-1');
+  type('Consumer 1', 'test-waves/app/EXPORT-1');
+  type('Acceptance check 1', 'Check the total');
+  type('Proposal target', 'test-waves/app/EXPORT-1');
+  click('Save proposal');
+  await wait('Edit proposal');
+  click('Edit proposal');
+  type('Machine slots', '1');
+  click('Save revision');
+  await wait('Simulate saved waves');
+  const before = files.state();
+  click('Simulate saved waves');
+  await screen.findByLabelText('Reference revision');
+  expect(by('Reference revision').textContent).toContain('55 min');
+  expect(by('Selected revision').textContent).toContain('75 min');
+  expect(by('Saved proposal forecast').textContent).toContain('20 min longer');
+  expect(by('Proposed placements').textContent).toContain('EXPORT-1');
+  expect(by('Proposed placements').textContent).toContain('Reports CSV');
+  expect(new URLSearchParams(location.search).get('rm_forecast')).toBe('waves');
+  expect(files.state()).toEqual(before);
+  cleanup();
+  files.change('BASE-1', { remainingMinutes: 210 });
+  reader();
+  await screen.findByLabelText('Reference revision');
+  expect(by('Selected revision').textContent).toContain('75 min');
+  expect(screen.queryByText(/Review launch|Start build|Save revision|Approve plan/)).toBeNull();
+  click('Return to proposal');
+  await wait('Edit proposal');
+  expect(by('Revision comparison')).toBeTruthy();
+  expect(sent).toHaveLength(2);
+}, 18000);
+
+it('explains pending links and separates the longest work by time from the most steps', async t => {
+  const { sent } = await open(t);
+  type('Brief', 'API-1 needs FREE-1.');
+  click('Save proposal');
+  await wait('Simulate saved waves');
+  click('Simulate saved waves');
+  const forecast = await screen.findByLabelText('Saved proposal forecast');
+  expect(forecast.textContent).toMatch(/1 unreviewed suggestion excluded/);
+  expect(forecast.textContent).toContain('Longest path by time');
+  expect(forecast.querySelector('.ex-row article').textContent).toContain('Longest by time');
+  expect(forecast.querySelector('.ex-row article').textContent).toContain('Most steps');
+  expect(sent).toHaveLength(1);
+}, 16000);
+
+it('rejects a different workspace in list and save replies and a different proposal in the forecast', async t => {
+  const { ProposalDesk } = await import('../../src/components/roadmap/reader/ProposalDesk.jsx');
+  const { ProposalForecast } = await import('../../src/components/roadmap/reader/ProposalForecast.jsx');
+  const { save } = await import('../../src/components/roadmap/reader/proposalApi.js');
+  const { sent, files } = await open(t);
+  click('Save proposal');
+  await wait('Edit proposal');
+  const command = sent[0][1];
+  const id = 'discussion:' + command.request;
+  const headers = { 'X-Compose-Workspace-Id': workspace };
+  const record = await (await fetch('/api/research/proposals/' + encodeURIComponent(id), { headers })).json();
+  expect(record.id).toBe(id);
+  const before = files.state();
+  // Model a response in flight when the active workspace changes. Use the
+  // actual response of the original project, without changing any of its data.
+  cleanup();
+  setWorkspaceId('other');
+  const deliver = globalThis.fetch;
+  globalThis.fetch = (url, options) => deliver(url, {
+    ...options, headers: { ...options.headers, ...headers },
+  });
+  await expect(save('other', command)).rejects.toThrow(/save was not confirmed/);
+  render(<ProposalDesk workspace="other" route={{ proposal: 'list' }} />);
+  await screen.findByRole('alert');
+  expect(screen.queryByText(/Weekly reports/)).toBeNull();
+  cleanup();
+  render(<ProposalForecast workspace={workspace} route={{ proposal: 'discussion:' + crypto.randomUUID() }} record={record} />);
+  expect(screen.getByRole('alert').textContent).toContain('could not be verified');
+  expect(screen.queryByLabelText('Selected revision')).toBeNull();
+  expect(files.state()).toEqual(before);
+}, 18000);
+
+it('keeps an unreadable list distinct from an empty list and retries the same workspace', async t => {
+  const { files, sent } = await open(t);
+  const { readFileSync, writeFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  click('Save proposal');
+  await wait('Edit proposal');
+  const store = join(files.root, '.compose/data/records.json');
+  const original = readFileSync(store);
+  try {
+    writeFileSync(store, '{');
+    click('All proposals');
+    await screen.findByRole('alert');
+    expect(screen.queryByText(/No proposals yet/)).toBeNull();
+  } finally { writeFileSync(store, original); }
+  click('Read it again');
+  await screen.findByText(/Weekly reports · test-waves/);
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(sent).toHaveLength(1);
+}, 16000);
+
+for (const entry of ['pinned', 'latest']) {
+  it('keeps only my edits across two conflict reviews and a reload on a ' + entry + ' link', async t => {
+    const { save } = await import('../../src/components/roadmap/reader/proposalApi.js');
+    const { sent, reader } = await open(t);
+    click('Save proposal');
+    await wait('Edit proposal');
+    const command = sent[0][1];
+    const id = 'discussion:' + command.request;
+    let of = new URLSearchParams(location.search).get('rm_proposalRevision');
+    const other = async (name, workers) => {
+      const reply = await save(workspace, { request: crypto.randomUUID(), id, of, source: command.source,
+        content: { ...command.content, name, workers } });
+      of = reply.proposalRevision;
+    };
+    const reload = () => { cleanup(); reader(); };
+    if (entry === 'latest') {
+      const url = new URL(location.href);
+      url.searchParams.delete('rm_proposalRevision');
+      history.replaceState(null, '', url);
+      reload();
+    }
+    fireEvent.click(await wait('Edit proposal'));
+    type('Brief', 'My report deadline');
+    await act(async () => { await other('Two', 5); });
+    if (entry === 'latest') reload();
+    else click('Save revision');
+    fireEvent.click(await wait('Compare with latest'));
+    await screen.findByLabelText('Concurrent changes');
+    expect(by('Proposal name').value).toBe('Two');
+    expect(by('Workers').value).toBe('5');
+    expect(by('Brief').value).toBe('My report deadline');
+    reload();
+    await wait('Compare with latest');
+    await screen.findByLabelText('Brief', {}, { timeout: 5000 });
+    expect(button('Save revision').disabled).toBe(true);
+    await act(async () => { await other('Three', 7); });
+    click('Compare with latest');
+    await screen.findByLabelText('Concurrent changes');
+    expect(by('Proposal name').value).toBe('Three');
+    expect(by('Workers').value).toBe('7');
+    expect(by('Brief').value).toBe('My report deadline');
+    expect(button('Save revision').disabled).toBe(true);
+    fireEvent.click(by('I reviewed the latest revision'));
+    click('Save revision');
+    await wait('Edit proposal');
+    expect(by('Saved revision').options).toHaveLength(4);
+    expect(sent.at(-1)[1]).toMatchObject({ id, of, content: { name: 'Three', workers: 7, brief: 'My report deadline' } });
+  }, 20000);
+}
+
+it('makes an earlier draft reachable after another editor sets the proposal aside and it is reopened', async t => {
+  const { save } = await import('../../src/components/roadmap/reader/proposalApi.js');
+  const { sent } = await open(t);
+  click('Save proposal');
+  await wait('Edit proposal');
+  const id = 'discussion:' + sent[0][1].request;
+  const of = new URLSearchParams(location.search).get('rm_proposalRevision');
+  click('Edit proposal');
+  type('Brief', 'Keep me when the proposal returns');
+  await act(async () => { await save(workspace, { id, request: crypto.randomUUID(), of, action: 'set-aside' }); });
+  click('Save revision');
+  await wait('Compare with latest');
+  click('All proposals');
+  fireEvent.click(await screen.findByText('Set aside (1)'));
+  fireEvent.click(await wait(/Weekly reports ·/));
+  fireEvent.click(await wait('Reopen proposal'));
+  fireEvent.click(await wait('Resume unsaved edits'));
+  await wait('Compare with latest');
+  await screen.findByLabelText('Brief', {}, { timeout: 5000 });
+  expect(by('Brief').value).toBe('Keep me when the proposal returns');
+  expect(button('Save revision').disabled).toBe(true);
+  click('Compare with latest');
+  await screen.findByLabelText('Concurrent changes');
+  fireEvent.click(by('I reviewed the latest revision'));
+  click('Save revision');
+  await wait('Edit proposal');
+  expect(by('Saved revision').options).toHaveLength(4);
+  expect(sent.at(-1)[1].content.brief).toBe('Keep me when the proposal returns');
+  expect(screen.queryByText('Resume unsaved edits')).toBeNull();
+}, 25000);

@@ -1,0 +1,23 @@
+.rr .rp-desk, .rr .rp-fields, .rr .rp-grid, .rr .rp-pair { display:grid; min-width:0; gap:14px; }
+.rr .rp-desk, .rr .rp-fields { grid-template-columns:minmax(0,1fr); }
+.rr .rp-pair, .rr .rp-grid { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; }
+.rr .rp-desk label { display:grid; min-width:0; gap:5px; color:var(--sub); }
+.rr .rp-desk .rr-line > label { flex:1 1 220px; }
+.rr .rp-desk textarea { width:100%; min-width:0; padding:9px; border:1px solid var(--line); border-radius:7px; background:var(--panel); color:var(--ink); resize:vertical; }
+.rr .rp-fields > button { justify-self:start; }
+.rr .rp-fields > button.rr-line { width:100%; justify-content:space-between; border-color:var(--line); }
+.rr .rp-fields p { white-space:pre-wrap; }
+.rr .rp-desk details[open] > * + * { margin-top:10px; }
+.rr .rp-submit {
+  grid-column:1/-1; position:sticky; bottom:0; padding:8px 12px; z-index:1;
+  border:1px solid var(--line); border-radius:12px; background:var(--panel);
+}
+.rr .rp-fields :is(input,select,button,textarea) { scroll-margin-bottom:86px; }
+@container (max-width:780px) {
+  .rr .rp-pair, .rr .rp-grid { grid-template-columns:minmax(0,1fr); }
+  .rr .rp-desk textarea { font-size:16px; }
+}
+.rr .rp-desk label.rp-review { display:flex; align-items:center; gap:8px; color:var(--ink); }
+.rr .rp-desk .rp-review input { width:auto; }
+.rr .rp-desk :is(select,input,textarea) { max-width:100%; }
+.rr .rp-fields :is(p,button,small) { overflow-wrap:anywhere; }

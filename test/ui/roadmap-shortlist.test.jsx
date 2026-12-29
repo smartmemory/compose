@@ -105,3 +105,28 @@ it('allows planning without offering an owner switch for a read-only source', ()
   expect(screen.getByText(/right · 1 for planning only/)).toBeTruthy();
   expect(screen.queryByRole('button',{name:/Switch to right/})).toBeNull();
 });
+
+it('keeps independent prerequisites visible when a release hold prevents the selected goal', () => {
+  const parent = workspace(root, [record('GO', 'Release', ['WAIT', 'FREE'])], ['left'], [
+    { workspace: 'left', code: 'WAIT', status: 'PLANNED' },
+    { workspace: 'left', code: 'FREE', status: 'PLANNED' },
+  ]);
+  const left = workspace('left', [
+    { ...record('WAIT', 'Held input'), planningFactors: { version: 1, release: 'hold' } },
+    record('FREE', 'Independent input'),
+  ]);
+  render(<View data={{ ...family, workspaces: [parent, left] }} />);
+  click('Add to shortlist · test-portfolio / GO');
+  click('Review shortlist · 1');
+  expect(panel().getByText(/Waits for left \/ WAIT, which is on release hold/)).toBeTruthy();
+  expect(panel().getByText('2 on or behind a release hold')).toBeTruthy();
+  expect(panel().getByText('2 additional prerequisites')).toBeTruthy();
+  expect(document.querySelectorAll('.lp-card')).toHaveLength(3);
+  expect(panel().getByRole('button', { name: /left \/ WAIT · Held input.*On release hold/ })).toBeTruthy();
+  click('Rows');
+  expect(panel().getByText('On release hold')).toBeTruthy();
+  click('Waves');
+  expect([...document.querySelectorAll('.rc-waves button')].map(button => button.dataset.rm)).toEqual(['wave-left / FREE']);
+  expect(screen.queryByRole('region', { name: 'Owner readiness' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /Launch|Approve/ })).toBeNull();
+});

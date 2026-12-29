@@ -1,15 +1,14 @@
 // Workspace-bound planning client for the existing local ops launcher.
-import { realpathSync, existsSync, readFileSync, readdirSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { realpathSync } from 'node:fs';
 import { hostname } from 'node:os';
-import { join } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { hash } from '../lib/roadmap-journal.js';
 import { liveReceipts } from '../lib/roadmap-dispatch.js';
-import { launchReceipts, claimStart, finishStart, keepRefusal, noteUnclearAnswer } from '../lib/roadmap-launch-receipts.js';
+import { launchReceipts, machineId, claimStart, finishStart, keepRefusal, noteUnclearAnswer } from '../lib/roadmap-launch-receipts.js';
 import { requestStatus } from '../lib/build-start-receipts.js';
 import { buildArgv, planWords, parseLauncherResult, matchesTarget } from '../lib/launch-scope.js';
 import { admission } from './launch-admission.js';
+export { waveLimit } from './launch-wave-limit.js';
 
 function workspace(req, cfg) {
   const { root, id } = req.workspace ?? {};
@@ -44,11 +43,11 @@ async function proposal(root, body, ctx, target) {
   Object.assign(words, review ? { review, revision: binding.revision } : { prerequisites: own });
   // Where it runs and what is taken there now, to read before the approval. The launcher checks its own limits at the start.
   words.machine = hostname();
-  if (binding.limits) words.limits = { ...binding.limits, ...(entry.kind === 'wave' && { wave: await waveLimit(ctx) }) };
+  if (binding.limits) words.limits = binding.limits;
   if (entry.retry) words.retry = entry.retry;
   const summary = {
     ...(entry.retry && { retryOf: entry.retry.of }),
-    ...(binding.review && { review: binding.review }),
+    ...(review && { review }),
     workspace: binding.workspace,
     revision: binding.revision,
     feature: binding.feature,
@@ -64,6 +63,7 @@ async function proposal(root, body, ctx, target) {
   };
   const digest = hash([
     summary,
+    machineId(),
     argv,
     content,
     entry.roadmapId,
@@ -103,6 +103,7 @@ async function start(root, input, ctx) {
     if (
       previous.digest !== input.digest ||
       previous.workspace !== input.workspace ||
+      (previous.revision ?? null) !== (input.revision ?? null) ||
       previous.feature !== input.feature ||
       previous.unit !== input.unit
     )
@@ -207,44 +208,6 @@ export function filedPlans(ctx) {
   };
 }
 
-// The steps that take a place now, counted as wave_plan.running_claims does: the run still holds the claimed token.
-// null = not known: a record that cannot be read may hold a step. A run whose file is gone holds none, as in the launcher.
-function runningSteps({claimsDir, stratumRoot}) {
-  if (!claimsDir || !stratumRoot) return null;
-  const read = (file) => {
-    try { return JSON.parse(readFileSync(file, 'utf8')); } catch (error) { if (error.code === 'ENOENT') return null; throw error; }
-  };
-  try {
-    const names = existsSync(claimsDir) ? readdirSync(claimsDir).filter((name) => name.endsWith('.json')) : [];
-    let count = 0;
-    for (const name of names) {
-      const wave = read(join(claimsDir, name));
-      const claims = Object.entries(wave?.claims ?? {});
-      if (!claims.length || !/^[A-Za-z0-9-]{8,80}$/.test(wave.run_id ?? '')) continue;
-      const run = read(join(stratumRoot, wave.run_id + '.json'));
-      if (run?.status !== 'running') continue;
-      count += claims.filter(([id, claim]) => ['ready', 'running'].includes(run.steps?.[id]?.status) && run.steps[id].dispatchToken === claim.token).length;
-    }
-    return count;
-  } catch (error) {
-    console.warn('[roadmap] running wave steps unknown:', error.message);
-    return null;
-  }
-}
-
-// wave_plan.settings uses a positive integer and falls back to three.
-// Report the origin separately. A cap is not a count of unclaimed places: `running` says how many of them are taken.
-export async function waveLimit({cfg, env}) {
-  const running = runningSteps(cfg);
-  const taken = running == null ? {} : {running};
-  try {
-    const file = env.CADENCE_LIST_CONFIG || join(cfg.scriptsDir,'cadence_list.json');
-    const {wave_concurrency: max} = JSON.parse(await readFile(file, 'utf8'));
-    if (Number.isSafeInteger(max) && max > 0) return {max, source:'configured', ...taken};
-  } catch { /* The launcher handles an unreadable file as a default. */ }
-  return {max:3,source:'default', ...taken};
-}
-
 export function attachRoadmapDispatch(app, ctx) {
   const route = '/api/roadmap/execution';
   // Independent of the queue, fleet, preview cache and launcher process.
@@ -269,15 +232,17 @@ export function attachRoadmapDispatch(app, ctx) {
         const attempts = ctx.attempts(root);
         const list = await ctx.load(attempts);
         // The page reads the slots and lanes itself and tells them apart from what holds the item.
-        list.entries = await admission(root, ctx, list.entries, attempts).narrow({ workspace: req.workspace.id }, { room: false });
+        const checks = admission(root, ctx, list.entries, attempts);
+        list.entries = await checks.narrow({ workspace: req.workspace.id }, { room: false });
+        list.waveLimit = await checks.waveLimit();
         return { ...list, settled: [...attempts.settled], outcomes: attempts.outcomes };
       })().finally(() => {
         reading = null;
       });
-      const { entries, sources, disputes, settled, outcomes } = await reading;
+      const { entries, sources, disputes, settled, outcomes, waveLimit } = await reading;
       res.json({
         workspace: req.workspace.id,
-        waveLimit: await waveLimit(ctx),
+        waveLimit,
         at: new Date().toISOString(),
         entries,
         complete: sources.readable === true,

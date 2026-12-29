@@ -289,8 +289,12 @@ test('the launcher limit knows how many wave steps run, and does not guess when 
   const waveLimitNow = await limit();
   assert.deepEqual(waveLimitNow, { max: 4, source: 'configured', running: 1 });
   assert.equal(startBound({ free: 9, max: 9 }, { total: 9, clear: 9, waveSteps: 9 }, waveLimitNow).most, 3);
+  put('claims/W-3.json', { claims: { bad: {} } });
+  assert.equal((await limit()).running, undefined, 'a malformed claim cannot be counted');
   put('claims/W-3.json', '{ not finished');
-  assert.equal((await limit()).running, undefined);
+  assert.equal((await limit()).running, undefined, 'invalid JSON cannot mean zero running');
+  writeFileSync(claimsDir + '/W-3.json', '');
+  assert.deepEqual(await limit(), { max: 4, source: 'configured' }, 'an interrupted write also leaves usage unknown');
 });
 
 test('critical work and what it waits for come before other items, whatever their column', () => {

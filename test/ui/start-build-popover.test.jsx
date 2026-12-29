@@ -6,7 +6,7 @@ import { setSensitiveToken } from '../../src/lib/compose-api.js';
 
 let fetchCalls = [];
 let startResponse = { status: 200, body: { started: true } };
-let checkResponse = {};
+let checkResponse = { state: 'ready', title: null, plan: null };
 
 function mockFetch() {
   fetchCalls = [];
@@ -23,7 +23,7 @@ describe('<StartBuildPopover>', () => {
   beforeEach(() => {
     setSensitiveToken('test-token');
     startResponse = { status: 200, body: { started: true } };
-    checkResponse = {};
+    checkResponse = { state: 'ready', title: null, plan: null };
     mockFetch();
   });
   afterEach(() => { vi.restoreAllMocks(); });
@@ -35,7 +35,7 @@ describe('<StartBuildPopover>', () => {
     const input = screen.getByTestId('start-build-feature-input');
     expect(input.value).toBe('FOO-1');
 
-    fireEvent.click(screen.getByTestId('start-build-submit'));
+    await act(async () => { fireEvent.click(screen.getByTestId('start-build-submit')); });
     expect(fetchCalls.some(c => c.url.includes('/api/build/start'))).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Confirm start' }));
 
@@ -58,7 +58,7 @@ describe('<StartBuildPopover>', () => {
     expect(document.body.textContent).not.toContain('ui-uuid-2');
     fireEvent.click(screen.getByTestId('start-build-mode-bug'));
     fireEvent.change(screen.getByTestId('start-build-description'), { target: { value: 'crashes on save' } });
-    fireEvent.click(screen.getByTestId('start-build-submit'));
+    await act(async () => { fireEvent.click(screen.getByTestId('start-build-submit')); });
     expect(fetchCalls.some(c => c.url.includes('/api/build/start'))).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Confirm start' }));
 
@@ -72,7 +72,7 @@ describe('<StartBuildPopover>', () => {
   const ask = async (answer) => {
     checkResponse = answer;
     render(<StartBuildPopover item={{ id: 'ui-1', title: 'A UI item', featureCode: 'FOO-1' }} onClose={vi.fn()} />);
-    fireEvent.click(screen.getByTestId('start-build-submit'));
+    await act(async () => { fireEvent.click(screen.getByTestId('start-build-submit')); });
   };
 
   it('the question shows the title and the plan of what is built (F-11)', async () => {
@@ -95,6 +95,18 @@ describe('<StartBuildPopover>', () => {
     await act(async () => {});
   });
 
+  it('blocks an incomplete review and checks again without dispatching on its own', async () => {
+    await ask({});
+    const yes = screen.getByRole('button', { name: 'Confirm start' });
+    expect(yes.disabled).toBe(true);
+    fireEvent.click(yes);
+    checkResponse = { state: 'ready', title: 'After recovery', plan: 'Ready now' };
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await screen.findByText('Plan: Ready now');
+    expect(yes.disabled).toBe(false);
+    expect(fetchCalls.some(c => c.url.includes('/api/build/start'))).toBe(false);
+  });
+
   it('a held feature cannot be confirmed, and the reason is on the screen', async () => {
     await ask({ state: 'held', why: 'FOO-1 is parked. To build it, first set its status back to planned.' });
     await screen.findByText(/FOO-1 is parked/);
@@ -106,7 +118,7 @@ describe('<StartBuildPopover>', () => {
   it('defaults mode to bug for a type:bug item', async () => {
     render(<StartBuildPopover item={{ id: 'b-1', title: 'A bug', type: 'bug', featureCode: 'BUG-7' }} onClose={vi.fn()} />);
     expect(screen.getByTestId('start-build-mode-bug').getAttribute('aria-checked')).toBe('true');
-    fireEvent.click(screen.getByTestId('start-build-submit'));
+    await act(async () => { fireEvent.click(screen.getByTestId('start-build-submit')); });
     expect(fetchCalls.some(c => c.url.includes('/api/build/start'))).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Confirm start' }));
     await waitFor(() => expect(fetchCalls.some(c => c.url.includes('/api/build/start'))).toBe(true));
@@ -118,7 +130,7 @@ describe('<StartBuildPopover>', () => {
     const onClose = vi.fn();
     render(<StartBuildPopover item={{ id: 'ui-uuid-1', featureCode: 'FOO-1' }} onClose={onClose} />);
 
-    fireEvent.click(screen.getByTestId('start-build-submit'));
+    await act(async () => { fireEvent.click(screen.getByTestId('start-build-submit')); });
     expect(fetchCalls.some(c => c.url.includes('/api/build/start'))).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Confirm start' }));
 

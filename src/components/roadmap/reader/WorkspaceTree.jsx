@@ -114,6 +114,7 @@ export function WorkspaceTree({ root, index, current, open, independent }) {
 
 export function Requirement({ id, current, visible, open }) {
   const link = childLink(current, id);
+  if (link?.ambiguous) return <span>{id} · More than one project matches</span>;
   if (link)
     return (
       <button data-rm={'requirement-' + link.workspace + '-' + id} onClick={() => open(link.workspace, link.id ?? link.code)}>

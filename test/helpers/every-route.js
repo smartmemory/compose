@@ -69,6 +69,8 @@ export const READ_PATHS = {
   'GET /api/roadmap/reader/export': '/api/roadmap/reader/export' + cut,
   'GET /api/roadmap/reader/file': `/api/roadmap/reader/file${cut}&id=${CODE}&name=design.md`,
   'GET /api/roadmap/reader/history': '/api/roadmap/reader/history' + cut,
+  'GET /api/research/proposals/:id': '/api/research/proposals/{proposal}',
+  'GET /api/roadmap/reader/plan': '/api/roadmap/reader/plan' + cut,
   'GET /api/roadmap/reader/history/plans': '/api/roadmap/reader/history/plans' + cut,
   'GET /api/vision/gates/:id': '/api/vision/gates/{gate}',
   'GET /api/vision/gates/:id/change': '/api/vision/gates/{gate}/change',
@@ -106,6 +108,8 @@ export const MOUNTS = {
   'USE /api/wiki': ['GET /api/wiki/anything', 'POST /api/wiki/anything'],
   'USE /api/stratum/': ['GET /api/stratum/anything', 'POST /api/stratum/anything'],
   'USE /assets': ['GET /assets/none.js'],
+  // The larger confirmation parser reads JSON only. POST still has to pass the write check.
+  'USE /api/build/start': ['POST /api/build/start'],
   'USE /api/export': [], 'USE /api/projects': [], 'USE /api/pipeline/save': [],
 };
 /** Stands in front of every route: the body, the desktop check, this door, the project of a request. One more needs a look too. */
