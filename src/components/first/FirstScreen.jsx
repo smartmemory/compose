@@ -18,6 +18,7 @@
  *   stays), so Back or Esc returns to the same page, filter, drawer, scroll and focus. `hidden` draws no rail or header.
  */
 import { decisionSearch, readDecision, readReview, taskAt, taskDecision } from '../../../lib/decision-place.js';
+import { clearFlow } from '../../../lib/flow-location.js';
 import { isRemoteMode } from '../../lib/wsUrl.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -66,6 +67,7 @@ function takePendingPage() {
 /** `search` with the Overview page named (home drops the param); every other param is kept. */
 export function searchWithPage(search, page) {
   const params = new URLSearchParams(typeof search === 'string' ? search : '');
+  if (page !== 'work') clearFlow(params);
   if (page === 'home' || !OVERVIEW_PAGES.includes(page)) params.delete(OVERVIEW_PAGE_PARAM);
   else params.set(OVERVIEW_PAGE_PARAM, page);
   const q = params.toString().replace(/%3A/gi, ':');

@@ -6,6 +6,7 @@ import { exportRelationships } from '../lib/roadmap-reader/relationships.js';
 import { documentAt } from '../lib/roadmap-reader/snapshot.js';
 
 import { readerCuts, run, captureCut } from './roadmap-cuts.js';
+import { activityScope, attachActivityReplay } from './activity-replay.js';
 import { refusedQuery } from './known-query.js';
 import { deriveId } from '../lib/discover-workspaces.js';
 import { realpathSync } from 'node:fs';
@@ -173,6 +174,7 @@ export function attachReader(app, {
   // A proposal save must honor the reader's exact owner bindings and any configuration refusal.
   if (app.locals) app.locals.proposalSources = { resolveKnownWorkspace, sourceConfigFailed };
   const cuts = readerCuts(app);
+  attachActivityReplay(app);
   const route = '/api/roadmap/reader';
   const builds = '/api/builds/activity';
   const units = '/api/units/:id/activity';
@@ -282,23 +284,8 @@ export function attachReader(app, {
         if (!entry || entry.root !== root || entry.id !== id) return expired();
         const { snapshot } = entry;
         if (req.path === route + '/activity' || req.path === builds || req.params.id !== undefined) {
-          const { workspace, project, portfolio, cut, revision, features, execution } = snapshot.data;
-          const activity = {
-            workspace,
-            project,
-            portfolio: !!portfolio,
-            cut,
-            revision,
-            execution,
-            enrollment: snapshot.data.enrollment,
-            features: features.map(({ id, project, aliases, ambiguous, invalidRecord }) => ({
-              aliases,
-              id,
-              project,
-              ambiguous,
-              invalidRecord,
-            })),
-          };
+          const activity = activityScope(snapshot.data);
+          const { cut } = activity;
           if (!entry.reading) entry.reading = run({ root, activity }).finally(() => delete entry.reading);
           const report = await entry.reading;
           if (cuts.get(cut) !== entry) return expired();

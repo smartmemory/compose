@@ -9,7 +9,8 @@ import { portfolioIndex } from '../lib/roadmap-model.js';
 import { previewImport, checkPreview } from '../lib/roadmap-import.js';
 import { exportRelationships } from '../lib/roadmap-reader/relationships.js';
 import { checkBuildStart, planBuildAll, openPrerequisites } from '../lib/build-all-plan.js';
-import { capture } from '../lib/roadmap-reader/snapshot.js';
+import { activityCatalog, capture } from '../lib/roadmap-reader/snapshot.js';
+import { activityScope } from '../server/activity-replay.js';
 import { attachReader } from '../server/roadmap-reader.js';
 import { depsOf } from '../lib/initiative-paths.js';
 import { catalog, dependencyPlan } from '../src/components/roadmap/reader/model.js';
@@ -306,4 +307,24 @@ test('Build all pins a completed portfolio prerequisite to its own project and r
   assert.equal(check(), null, 'a same-code item in a different project cannot change the hard prerequisite');
   close('Different engine');
   assert.match(check(), /changed.*review/i);
+});
+
+test('Replay keeps exact declared ownership without reading the document set as activity', t => {
+  const { root, write } = workspace(t);
+  write('app/docs/features/ui/SHIP-1/plan.md', 'Original plan');
+  const full = capture(root).data;
+  const narrow = activityCatalog(root);
+  const identity = data => {
+    const { cut, revision, ...scope } = activityScope(data);
+    return scope;
+  };
+  assert.deepEqual(identity(narrow), identity(full));
+  assert.ok(full.features.find(f => f.code === 'SHIP-1').files['plan.md']);
+  assert.deepEqual(Object.keys(narrow.features.find(f => f.code === 'SHIP-1').files), ['feature.json']);
+  const saved = narrow.revision;
+  write('app/docs/features/ui/SHIP-1/plan.md', 'Revised plan');
+  assert.equal(activityCatalog(root).revision, saved);
+  assert.notEqual(capture(root).data.revision, full.revision);
+  write('app/docs/features/ui/SHIP-1/feature.json', item('OTHER-1'));
+  assert.throws(() => activityCatalog(root), /Record folder mismatch/);
 });

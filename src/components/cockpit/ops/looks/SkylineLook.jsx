@@ -2,6 +2,8 @@
  * SkylineLook.jsx — the rhythm look (COMP-PLAN-LOOK-1): one block per unit-day at its hour, landed and moving stacked up
  * from the line, waits hanging below; a stuck strip (bar = time stuck); a box for blocks with no time on the axis.
  */
+import { ReplayInterval } from '../../../../overview/activity/ReplayInterval.jsx';
+import { hourRange } from '../../../../../lib/flow-location.js';
 import React, { useRef } from 'react';
 import { LOOK_STATES, fmtAge } from '../lookData.js';
 import { WorkNames, hourLabel } from './WorkNames.jsx';
@@ -109,7 +111,15 @@ export default function SkylineLook({ data, day, items, ui }) {
   const box = useBox(ref);
   const week = day === 'week';
   const startDate = week ? data.days[0].date : day;
-  const [picked, setPicked] = React.useState('');
+  const [picked, chooseHour] = React.useState(() => new URLSearchParams(window.location.search).get('liveHour') || '');
+  const setPicked = value => {
+    chooseHour(value);
+    const here = new URL(window.location.href);
+    if (!['day', 'ops'].includes(here.searchParams.get('view'))) return;
+    if (value) here.searchParams.set('liveHour', value);
+    else here.searchParams.delete('liveHour');
+    window.history.replaceState(window.history.state, '', here);
+  };
   const picker = useRef(null);
   const bins = skyBins(items, { startDate, hours: 24 * (week ? data.days.length : 1), offsetMin: data.offsetMin });
   const intervals = skyHours(bins, startDate, data);
@@ -120,12 +130,15 @@ export default function SkylineLook({ data, day, items, ui }) {
   };
   return (
     <div className="h-full min-h-0 flex flex-col" data-testid="look-sky">
-      <div className="flex items-center gap-2 mb-1 text-xs">
+      <div className="flex flex-wrap items-center gap-2 mb-1 text-xs">
         <select ref={picker} aria-label="Inspect an hour" value={hour ? picked : ''} onChange={e => setPicked(e.target.value)}
           className="max-w-full min-w-0 rounded border border-border px-1 py-1 bg-background">
           <option value="">Inspect an hour · local time</option>
           {intervals.map(h => <option key={h.date + h.start} value={h.date + h.start}>{hourLabel(h)}</option>)}
         </select>
+        {hour && hour.status !== 'unobserved' && <ReplayInterval origin="Skyline" {...hourRange(hour, data.offsetMin)}>
+          Replay hour
+        </ReplayInterval>}
         {hour && <button type="button" className="text-sky-500 shrink-0" onClick={() => { setPicked(''); picker.current?.focus(); }}>All hours</button>}
       </div>
       {hour && <div className="flex-1 min-h-0 flex flex-col">

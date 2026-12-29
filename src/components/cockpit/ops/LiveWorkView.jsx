@@ -23,6 +23,7 @@ import { motionReduced } from '../../../lib/motion.js';
 import { useProjectModel } from '../../../lib/fleetProjects.js';
 import { LookState, FOCUS, Block } from './looks/lookUi.jsx';
 import { LookPanel, LookTip } from './looks/LookDetail.jsx';
+import { ReplayDays } from '../../../overview/activity/ReplayInterval.jsx';
 import FlowLook from './looks/FlowLook.jsx';
 import SkylineLook from './looks/SkylineLook.jsx';
 import BoardLook from './looks/BoardLook.jsx';
@@ -463,7 +464,7 @@ export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = N
   const { ui, close, dismiss } = useAddressedBlockUi(blockUi, onUnitAddress);
   const [names, setNames] = useState(!!fromUrl.names);
   const { unhover } = blockUi.ui;
-  const setLook = useCallback((k) => { unhover(); setNames(false); setLookRaw(k); rememberLive({ liveLook:k, liveList:null }); }, [unhover, setLookRaw]);
+  const setLook = useCallback((k) => { unhover(); setNames(false); setLookRaw(k); rememberLive({ liveLook:k, liveList:null, liveHour:null }); }, [unhover, setLookRaw]);
   useEffect(() => {
     // A look change keeps the open unit. Keep the exact lane, unit and date in sight.
     const frame = window.requestAnimationFrame?.(() => {
@@ -472,7 +473,7 @@ export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = N
     });
     return () => window.cancelAnimationFrame?.(frame);
   }, [look, names]);
-  const setDay = useCallback((k) => { dismiss(); setDayRaw(k); rememberLive({ liveDay:k }); }, [dismiss]);
+  const setDay = useCallback((k) => { dismiss(); setDayRaw(k); rememberLive({ liveDay:k, liveHour:null }); }, [dismiss]);
   const setLane = useCallback((k) => { dismiss(); setLaneRaw(k); rememberLive({ liveLane:k }); }, [dismiss]);
   const setProject = useCallback((k) => { dismiss(); setProjectRaw(k); writeProjectParam(k); }, [dismiss]);
   const clearBlock = useCallback(() => { dismiss(); setBlockRaw(null); clearBlockParam(); }, [dismiss]);
@@ -539,6 +540,7 @@ export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = N
         {data && <button type="button" aria-pressed={names} data-testid="look-names"
           onClick={() => { unhover(); setNames(!names); rememberLive({ liveList:names ? null : 1 }); }}
           className={`text-xs px-2 py-1 border border-border rounded aria-pressed:bg-sky-500/20 ${FOCUS}`}>{names ? 'Chart' : 'List'}</button>}
+        {data && current && <ReplayDays data={data} day={current} />}
         {data && <Toggle value={current} options={dayOptions} onChange={setDay} label="Day" testPrefix="look-day" />}
       </div>
       {data && block != null && <BlockLine block={block} name={blockName} count={blocks.length} dayName={dayName} roadmapStatus={all?.roadmapStatus} onClear={clearBlock} />}

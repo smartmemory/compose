@@ -1975,7 +1975,7 @@ Source: ops `units/COMP-UI-WIRING-AUDIT-1/report-wiring.md` (row numbers `W<n>`)
 | 1 | COMP-V21-1 | [Shared visual components and navigation](docs/features/COMP-V21-1/plan.md) | IN_PROGRESS |
 | 2 | COMP-V21-GRAPH | [One dependency graph for planning and Build all](docs/features/COMP-V21-GRAPH/plan.md) | IN_PROGRESS |
 | 3 | COMP-V21-2 | [Monitoring, planning and execution](docs/features/COMP-V21-2/plan.md) | IN_PROGRESS |
-| 4 | COMP-V21-REPLAY | [Activity Replay in Monitor and Flow](docs/features/COMP-V21-REPLAY/plan.md) | PLANNED |
+| 4 | COMP-V21-REPLAY | [Activity Replay in Monitor and Flow](docs/features/COMP-V21-REPLAY/plan.md) | IN_PROGRESS |
 | 5 | COMP-V21-DECISIONS | [Decisions with inline actions and history](docs/features/COMP-V21-DECISIONS/plan.md) | IN_PROGRESS |
 | 6 | COMP-V21-PROPOSAL | [Review a multi-feature proposal and its deliverables](docs/features/COMP-V21-PROPOSAL/plan.md) | IN_PROGRESS |
 | 7 | COMP-V21-WAVES | [Explain target scope, parallel work and capacity](docs/features/COMP-V21-WAVES/plan.md) | IN_PROGRESS |

@@ -242,3 +242,32 @@ test('verified wave joins by run, step, unit and label with separate Cadence cov
   write(file, { wave: 'A', run_id: 'run1', claims: { review: { ...claim, label: 'other' } } });
   assert.equal(read().status, 'unverified');
 });
+
+test('the replay reader publishes verified launch IDs and exact attempts only after all corroborating checks', async t => {
+  const { root, event, receipts, flow, events } = setup(t);
+  const { launchActivity } = await import('../lib/activity-sources.js');
+  const e = event(1);
+  const earlier = new Date(now - 13000).toISOString();
+  const active = { ...e, tool: 'launch.running', at: earlier, ts: earlier, pid: 123, receipt: {}, evidence_id: 'ev:checked' };
+  receipts([e]);
+  writeFileSync(events, JSON.stringify(active) + '\n');
+  const project = () => {
+    const timeline = [];
+    readActivity(root, data, now, undefined, null, (group, proof) => timeline.push(...launchActivity(group, proof)));
+    return timeline;
+  };
+  const rows = project();
+  assert.deepEqual(rows.map(r => [r.kind, r.at]), [['started', earlier], ['ended', at]]);
+  assert.equal(rows[0].id, e.idempotency_key);
+  assert.equal(rows[0].evidence, 'ev:checked');
+  assert.equal(rows[0].work.project, e.scope.project);
+  assert.equal(rows[0].step, e.scope.step);
+  assert.equal(rows[0].job, e.mark);
+  assert.equal(rows[0].attempt.revision, 1);
+  assert.equal(rows[0].session, e.session);
+  assert.ok(!JSON.stringify(rows).includes('private-data'));
+  appendFileSync(events, JSON.stringify(active) + '\n');
+  assert.deepEqual(project(), rows);
+  unlinkSync(flow);
+  assert.deepEqual(project(), []);
+});

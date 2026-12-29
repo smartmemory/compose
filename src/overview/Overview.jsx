@@ -11,6 +11,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
+import { FlowViews } from './FlowViews.jsx';
 import ProjectWork from './ProjectWork.jsx';
 import { requestKey, taskAt, taskDecision } from '../../lib/decision-place.js';
 import { BlockedTasks } from './TaskDecision.jsx';
@@ -264,16 +265,21 @@ export function OverviewView({ data, handoffs, roadmap = null, refresh, busy, er
             </p>
           )}
           {!(data.projectWork && ['home', 'work'].includes(page)) && !!data.missing.length && <p className="caution">Incomplete sources · {data.missing.join(', ')}</p>}
-          {(page === 'home' || page === 'work') && <Handoffs {...props} />}
-          {page === 'work' && handoffs?.editor && <Relationships key={handoffs.workspace} handoffs={handoffs} />}
-          {page === 'home' && <LatestChange roadmap={roadmap} workspaceId={workspaceId} onNavigate={onNavigate} />}
           {decision && page !== 'review' && !taskAt(data, decision, workspaceId) && (
             <p className="caution" role="alert">The original task or attempt is unavailable. No other task was opened.
               <button onClick={() => goPage?.(page, null, true)}>Dismiss</button>
             </p>
           )}
-          {page === 'home' && <BlockedTasks {...props} />}
-          <Content {...props} />
+          {page === 'work' ? <FlowViews {...props} hidden={hidden}>
+            <Handoffs {...props} />
+            {handoffs?.editor && <Relationships key={handoffs.workspace} handoffs={handoffs} />}
+            <Content {...props} />
+          </FlowViews> : <>
+            {page === 'home' && <Handoffs {...props} />}
+            {page === 'home' && <LatestChange roadmap={roadmap} workspaceId={workspaceId} onNavigate={onNavigate} />}
+            {page === 'home' && <BlockedTasks {...props} />}
+            <Content {...props} />
+          </>}
         </main>}
       </div>
       {!!stack.length && <Drawer {...props} stack={stack} setStack={setStack} />}

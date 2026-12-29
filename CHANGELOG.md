@@ -54,6 +54,10 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 - In Decisions, compare what applied at a particular time with the earlier reason. Search project history, follow replacement records and reopen the version that was approved. Entries without verified scope stay in History. Keep unaffected decisions visible when a known topic needs review. Back returns to the open question and draft.
 
+- Inspect live and recorded handoffs in **Flow → Activity**. Select a time or an event, open a waiting attempt and return to the same place. Read available activity without opening unrelated roadmap attachments.
+
+- Read a fixed interval of activity from recorded attempts and handoffs. Replay keeps the same evidence while paging, separates delivery from acceptance and carries a waiting request across midnight.
+
 - Show both sources when a project question and a queue question share an ID but disagree on author and text. Match questions only to active steps. Flow and Plan next now flag unresolved matches across waves and keep them out of new drafts.
 
 - Open [Compose for macOS](scripts/macos/README.md) from the Dock. Reuse the running project or start it without a terminal, check its status and stop it separately. The launcher keeps its own service record. Project files retain normal permissions and login items stay unchanged.

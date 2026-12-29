@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ReplayInterval } from '../../overview/activity/ReplayInterval.jsx';
 import WhatLine, { withoutPaused } from '../cockpit/what/WhatLine.jsx';
 import { useNotifySources } from '../cockpit/notify/useNotifySources.js';
 import { ribbonAlerts } from '../cockpit/notify/notifyState.js';
@@ -170,7 +171,7 @@ export default function DayView({ onOpenFleet, onNavigate, active = true }) {
   // RIBBON-NOW-1: the WHAT counts open "now" lists here; the phone layout drops the ribbon.
   const phone = usePhoneLayout();
   // An address that names a unit (a reload, a copied link) opens the side that shows it.
-  const [charts, showCharts] = useState(() => new URLSearchParams(window.location.search).has('unit'));
+  const [charts, showCharts] = useState(() => ['unit', 'liveLook', 'liveHour'].some(key => new URLSearchParams(window.location.search).has(key)));
   // COMP-ROOM-ROADMAP G9: a unit chosen in the Overview opens in the Live work look; the viewer's saved side stays as it was.
   const [asked, setAsked] = useState(null);
   const onAsked = useCallback(() => setAsked(null), []);
@@ -298,6 +299,9 @@ export default function DayView({ onOpenFleet, onNavigate, active = true }) {
             </button>
           ))}
         </div>
+        {upper === 'lanes' && <ReplayInterval origin="Lanes" from={Date.parse(win.window.from)} until={Date.parse(win.window.to)}>
+          Replay interval
+        </ReplayInterval>}
         {upper === 'look' && alertChip && (
           <button type="button" data-testid="ribbon-alert-chip" title={alertChip.tip} aria-label={alertChip.tip.replace(/\n/g, '. ')} onClick={openAlertTray}
             className={`rounded-md border border-border px-2 py-0.5 text-xs hover:bg-muted ${alertChip.open ? 'text-[hsl(var(--warning-ink))]' : 'text-muted-foreground'}`}>

@@ -1,0 +1,4 @@
+.ov .flow-views { display:flex; align-items:center; flex-wrap:wrap; gap:4px; margin:0 0 10px; border-bottom:1px solid var(--rule) }
+.ov .flow-views button { display:inline-flex; align-items:center; gap:7px; font-size:13px; min-height:38px; padding:0 13px; border-bottom:2px solid transparent; border-radius:6px 6px 0 0; color:var(--muted) }
+.ov .flow-views button[aria-pressed="true"] { background:var(--accentBg); color:var(--accent); border-color:var(--accent); font-weight:600 }
+.ov .flow-views svg { width:16px; height:16px }

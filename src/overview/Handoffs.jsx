@@ -173,6 +173,6 @@ function due(item) {
   return item.checkAt ? Date.parse(item.checkAt) : Number.MAX_SAFE_INTEGER;
 }
 
-function keyOf({ subject, attempt }) {
+export function keyOf({ subject, attempt }) {
   return JSON.stringify([subject.workspace, subject.project, subject.work, attempt.assignment, attempt.revision, attempt.attempt]);
 }

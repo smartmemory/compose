@@ -1,0 +1,91 @@
+// Contract checks on the event window and its read-only projection.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import Ajv from 'ajv';
+import addFormats from 'ajv-formats';
+import { projectWindow, pageWindow } from '../lib/activity-replay.js';
+
+const load = name => JSON.parse(readFileSync(new URL('../docs/features/' + name, import.meta.url)));
+const ajv = new Ajv({ strict: true, ownProperties: true });
+addFormats(ajv);
+ajv.addSchema(load('COMP-WORK-CONTROL-1/assignment-contract.json'));
+const valid = ajv.compile(load('COMP-V21-REPLAY/replay-contract.json'));
+const at = min => new Date(Date.UTC(2026, 11, 18, 0, min)).toISOString();
+const subject = { workspace: 'shop', project: 'app', work: 'TEST-1' };
+const attempt = { assignment: 'review', revision: 1, attempt: 'a1' };
+const sent = { id: 'offer', kind: 'sent', at: at(-1), work: subject, attempt, actor: 'author',
+  sender: 'author', recipient: 'reader', handoff: 'first', evidence: 'offer-id' };
+const delivered = { ...sent, id: 'delivered', kind: 'delivered', actor: 'relay', at: at(0), evidence: 'delivery-id' };
+const accepted = { ...sent, id: 'accepted', kind: 'accepted', actor: 'reader', at: at(1), evidence: 'accept-id' };
+const source = events => ({ workspace: 'shop', readAt: at(20), coverage: 'complete', events, unverified: 0 });
+const window = (rows, from = 0, until = 10) => projectWindow(source(rows), at(from), at(until));
+const page = (result, offset, limit) => {
+  const body = pageWindow(result, offset, limit);
+  assert.ok(valid(body), ajv.errorsText(valid.errors));
+  return body;
+};
+
+test('midnight keeps the earlier wait separate from events that occurred within the selected interval', () => {
+  const sample = [accepted, sent, delivered, delivered];
+  const before = page(window(sample, 0, 1));
+  assert.deepEqual(before.events.map(e => [e.id, !!e.carried]), [['offer', true], ['delivered', false]]);
+  assert.equal(before.unverified, 0);
+  const during = page(window(sample, 1, 2));
+  assert.deepEqual(during.events.map(e => e.kind), ['sent', 'delivered', 'accepted']);
+  assert.equal(page(window(sample, 2)).status, 'empty');
+  assert.equal(sent.carried, undefined);
+});
+
+test('a different project or attempt cannot clear a wait, and a contested receipt counts once', () => {
+  const other = { ...accepted, work: { ...subject, project: 'web' }, id: 'other' };
+  const retry = { ...accepted, attempt: { ...attempt, revision: 2 }, id: 'next' };
+  const data = page(window([sent, other, retry, accepted, { ...accepted, actor: 'another' }], 2));
+  assert.equal(data.coverage, 'partial');
+  assert.equal(data.unverified, 1);
+  assert.deepEqual(data.events.map(e => e.id), ['offer']);
+});
+
+test('stable pages never admit an observation from another workspace or a future instant', () => {
+  const hidden = { ...sent, work: { ...subject, workspace: 'elsewhere' }, id: 'not-here' };
+  const late = { ...sent, at: at(30), id: 'future' };
+  const result = window([accepted, delivered, hidden, late, sent], -1, 40);
+  const first = page(result, 0, 2);
+  const rest = page(result, Number(first.next), 2);
+  assert.deepEqual(first.events.concat(rest.events).map(e => e.id), ['offer', 'delivered', 'accepted']);
+  assert.equal(first.revision, rest.revision);
+  assert.equal(rest.next, null);
+  assert.equal(first.unverified, 2);
+  assert.equal(page(window([delivered, accepted, sent, sent])).revision, page(window([sent, delivered, accepted])).revision);
+});
+
+test('a hold survives a day boundary without inventing a new launch, then ends on its own progress', () => {
+  const held = { id: 'wait', kind: 'held', at: at(-4), work: subject, attempt, actor: 'reader', evidence: 'hold' };
+  const working = { ...held, id: 'check', at: at(3), kind: 'progress' };
+  assert.deepEqual(page(window([working, held])).events.map(e => e.id), ['wait', 'check']);
+  assert.deepEqual(page(window([working, held], 4)).events, []);
+});
+
+test('a launch mark leaves the queue on a verified retry start or dequeue, independent of other marks', async () => {
+  const { activityAt, indexActivity } = await import('../src/overview/activityModel.js');
+  const { launchActivity } = await import('../lib/activity-sources.js');
+  const scope = { workspace: 'shop', project: 'app', run: 'build', attempt: 3, step: 'check', responsible: 'lead', code: 'TEST-1' };
+  const launch = (tool, mark, retry, time) => {
+    const job = { label: 'test-job', session: 'test-station', mark };
+    const id = tool + '-' + mark + '-' + retry;
+    return launchActivity([{ ...job, tool: 'launch.' + tool, scope, unit: 'TEST-1', attempt: retry, at: at(time),
+      idempotency_key: id, evidence_id: id }], { job });
+  };
+  const prior = [...launch('refused', 'one', 0, -4), ...launch('queued', 'one', 0, -4), ...launch('queued', 'two', 0, -2)];
+  const open = page(window(prior, -5)).events;
+  assert.deepEqual(open.map(e => e.kind), ['held', 'queued', 'queued']);
+  for (const kind of ['dequeued', 'running']) {
+    const rows = [...prior, ...launch(kind, 'one', 1, 1)];
+    const visible = page(window(rows)).events;
+    assert.equal(visible.at(-1).kind, kind === 'running' ? 'started' : 'dequeued');
+    const index = indexActivity(visible, Date.parse(at(0)), Date.parse(at(10)));
+    assert.equal(activityAt(index, visible.length - 2).waits, 2);
+    assert.equal(activityAt(index, visible.length - 1).waits, 1);
+    assert.deepEqual(page(window(rows, 2)).events.map(r => r.job), ['two']);
+  }
+});

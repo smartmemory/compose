@@ -386,6 +386,8 @@ A revised question shows the latest wording and choices. If the same unit appear
 
 In **Decisions → In effect**, select a project and repository. Choose a date or the time of the selected attempt to see what applied then. Compare earlier decisions and open the approved document. **History** keeps project records, unverified instructions and the operations ledger accessible. From a task question, Back returns from the evidence to your draft. A reply to a question does not set a standing rule. The full Decisions workspace is available on the local server. See [how Compose verifies a decision](docs/features/COMP-V21-DECISIONS/plan.md#what-counts-as-evidence).
 
+In a local workspace, open **Flow → Activity** to follow recorded work. **Live** follows incoming events. **Replay** holds the current reading until you refresh it. Select a bar to jump by time or step by event to distinguish receipts with the same timestamp. A delivery receipt confirms delivery only. **Waiting at this point** lists work still waiting in the available records. Inspect an attempt, then go Back to keep your place. You can also replay an hour from Skyline or the interval shown in Live work. Copied links open paused.
+
 In **Monitor → Flow**, open an effort and focus or tap an underlined statement to read its source. Press Escape once to close the citation and again to return to the effort list. Switching projects clears the previous project's source readings when the next project reads its own evidence.
 
 Run `compose roadmap durability status` from an enrolled workspace root to check Git tracking and journal health. See [roadmap history and recovery](docs/features/COMP-ROOM-ROADMAP/durability.md) for local commits, portable history, private backups and fresh-clone recovery.

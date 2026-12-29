@@ -14,6 +14,15 @@ The [reader](../../../lib/roadmap-activity.js) checks the existing feature log, 
 2. The unit's `<label>.job.json` must agree on unit, mark, session, label and scope. The flow ID and step must exist. Bind workspace, project, code, step, optional wave, unit and jobMark in the run's input.roadmap or that attempt's result.roadmap. Active steps require a running flow, ready step and the next Stratum attempt number. Running observations also require an accepted process receipt.
 3. Missing, disputed or shared links, conflicting marks and missing corroboration stay outside confirmed totals. Read the highest attempt and retry numerically, including when its evidence is incomplete. A prior attempt cannot become current by arriving late. Unit IDs repeated across queues are excluded from launch selection.
 
+## Replay an interval
+
+The [local Replay reader](../../../server/activity-replay.js) serves `GET /api/builds/activity/replay`. Send the selected workspace header, a zoned `from` instant and an exclusive `until` instant. Each page has at most 500 events. To continue, keep those dates and pass both `revision` and `next` from the previous page. A server restart, a changed binding or an expired revision requires an explicit refresh. The reader retains up to six snapshots in memory for five minutes. It never wakes the controller.
+
+- [Work receipts](../../../lib/activity-handovers.js) identify an offer, delivery, acceptance, returned work and independent verification separately. A retry must identify the earlier retired attempt. A new submission cannot verify itself.
+- [Launch observations](../../../lib/activity-sources.js) require the same corroboration as Current activity. A process exit is evidence of an end. Only an explicit landing receipt could establish a merge.
+- The [window](../../../lib/activity-replay.js) orders events by time and source sequence, removes duplicates, withholds conflicting identities and marks earlier waits as carried. Carried receipts preserve their actual time and do not count as new events. Partial coverage limits what can be inferred from empty intervals.
+- See the [contract](../COMP-V21-REPLAY/replay-contract.json), [event checks](../../../test/activity-replay.test.js) and [local service checks](../../../test/activity-replay-routes.test.js).
+
 ## Evidence and limits
 
 The December 19 read-only browser check found 14,010 legacy launch events lacking the necessary identity. No confirmed live attempts were inferred. Legacy emitters need to supply scoped receipts before live activity can be attributed. No producer was switched on or historical event rewritten. The isolated Chrome check exercised six projects, feature detail, project switches, filtered empty, disconnect and restoration without another event at widths from 320 to 1,280 pixels. Run `node --test test/roadmap-activity.test.js` for duplicate, out-of-order, conflicting, stale, denied, missing and delayed reads.
