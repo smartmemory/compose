@@ -390,6 +390,8 @@ In **Decisions → In effect**, select a project and repository. Choose a date o
 
 In a local workspace, open **Flow → Activity** to follow recorded work. **Live** follows incoming events. **Replay** holds the current reading until you refresh it. Select a bar to jump by time or step by event to distinguish receipts with the same timestamp. A delivery receipt confirms delivery only. **Waiting at this point** lists work still waiting in the available records. Inspect an attempt, then go Back to keep your place. You can also replay an hour from Skyline or the interval shown in Live work. Copied links open paused.
 
+Use **Find activity** to search by work, participant, wave or lane. Enter `wave winter` or `lane billing` to narrow the search. The map groups a job by its work item until a lane is confirmed. Select a receipt to see what was known at that point. **Inspect attempt** keeps the wave, lane and job identity separate.
+
 In **Monitor → Flow**, open an effort and focus or tap an underlined statement to read its source. Press Escape once to close the citation and again to return to the effort list. Switching projects clears the previous project's source readings when the next project reads its own evidence.
 
 Run `compose roadmap durability status` from an enrolled workspace root to check Git tracking and journal health. See [roadmap history and recovery](docs/features/COMP-ROOM-ROADMAP/durability.md) for local commits, portable history, private backups and fresh-clone recovery.

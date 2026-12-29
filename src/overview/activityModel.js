@@ -6,7 +6,9 @@ const workKey = ({ workspace, project, work }) => JSON.stringify([workspace, pro
 export const attemptKey = ({ source, work, attempt, step, retry }) =>
   JSON.stringify([source, workKey(work), attempt.assignment, attempt.revision, attempt.attempt, step, retry]);
 const transferKey = row => JSON.stringify([attemptKey(row), row.handoff, row.sender, row.recipient]);
-const groupKey = ({ work, lane }) => JSON.stringify([work.workspace, work.project, lane || work.work]);
+const groupKey = ({ work, lane }) => lane
+  ? JSON.stringify([work.workspace, work.project, 'lane', lane])
+  : workKey(work);
 const names = e => [...new Set([e.sender, e.recipient, e.actor].filter(Boolean))];
 
 export const action = {
@@ -24,7 +26,8 @@ export function indexActivity(events, from, until) {
       if (!density[bin]) binStarts.set(bin, position);
       density[bin]++;
     }
-    const text = [e.work.project, e.work.work, e.session, e.feature, e.lane, e.attempt.assignment, e.attempt.attempt,
+    const text = [e.work.project, e.work.work, e.session, e.feature,
+      e.wave && 'wave ' + e.wave, e.lane && 'lane ' + e.lane, e.attempt.assignment, e.attempt.attempt,
       e.step, ...names(e), action[e.kind]].filter(Boolean).join(' ').toLowerCase();
     const row = { ...e, bin, time, position, people: names(e), text, group: groupKey(e), key: attemptKey(e), wait: waitKey(e) };
     byId.set(e.id, position);
@@ -51,10 +54,10 @@ function recordTransfer(transfers, event) {
   transfers.set(key, next);
 }
 
-function connect(people, groups, row) {
+function connect(people, groups, row, placement) {
   let group = groups.get(row.group);
   if (!group) {
-    group = { key: row.group, project: row.work.project, label: row.lane || row.work.work,
+    group = { key: row.group, project: row.work.project, label: placement.lane ? 'Lane ' + placement.lane : row.work.work,
       people: new Set(), work: new Map(), sessions: new Set(), count: 0 };
     groups.set(row.group, group);
   }
@@ -77,11 +80,16 @@ export function activityAt(index, position, filter = '') {
   const groups = new Map(), people = new Map(), transfers = new Map(), waits = new Map();
   const term = filter.trim().toLowerCase();
   const matches = term ? new Set(events.filter(r => r.text.includes(term)).map(r => r.wait)) : null;
-  const visible = [];
-  for (const row of events) {
-    if (matches && !matches.has(row.wait)) continue;
+  // The map locates each attempt once using its latest evidence through
+  // this position. Keep the individual receipt and the index unchanged.
+  const visible = [], placement = new Map();
+  for (const row of events) if (row.source === 'launch') placement.set(row.key, row);
+  for (const receipt of events) {
+    if (matches && !matches.has(receipt.wait)) continue;
+    const place = placement.get(receipt.key) || receipt;
+    const row = place.group === receipt.group ? receipt : { ...receipt, group: place.group };
     visible.push(row);
-    connect(people, groups, row);
+    connect(people, groups, row, place);
     if (row.handoff) recordTransfer(transfers, row);
     updateWaits(waits, row, row.wait);
   }

@@ -76,3 +76,33 @@ test('the attempt inspector separates assignment and launch evidence even if the
   assert.deepEqual(index.attempts.get(index.events[0].key).map(e => e.id), ['send']);
   assert.deepEqual(activityAt(index, 1).waiting.map(e => e.id), ['send']);
 });
+
+test('a lane and work item sharing a name stay distinct and wave search respects the playhead', () => {
+  const launch = event('r1', 'requested', 'Kai', 1000, { source: 'launch', wave: 'batch-1' });
+  const build = event('r2', 'started', 'Kai', 2000, { source: 'launch', work: { ...work, work: 'OTHER' },
+    lane: work.work, wave: 'batch-2' });
+  const index = indexActivity([launch, build], from, until);
+  assert.equal(activityAt(index, 0, 'batch-2').events.length, 0);
+  const both = activityAt(index, 1);
+  assert.equal(both.groups.length, 2);
+  assert.equal(both.people.length, 1);
+  assert.equal(both.people[0].groups.size, 2);
+  assert.deepEqual(activityAt(index, 1, 'baTch-2').events.map(e => e.id), ['r2']);
+  assert.deepEqual(activityAt(index, 1, 'lane ' + work.work).events.map(e => e.id), ['r2']);
+  assert.deepEqual(activityAt(index, 1, 'wave batch-1').events.map(e => e.id), ['r1']);
+});
+
+test('a newly proven lane moves the attempt once while its earlier receipt retains its own evidence', () => {
+  const request = event('req', 'requested', 'Ana', 1000, { source: 'launch', wave: 'w1' });
+  const start = event('run', 'started', 'Ana', 2000, { source: 'launch', wave: 'w1', lane: 'backend' });
+  const index = indexActivity([request, start], from, until);
+  const now = activityAt(index, 1);
+  assert.equal(now.groups.length, 1);
+  assert.equal(now.groups[0].count, 2);
+  assert.equal(now.groups[0].label, 'Lane backend');
+  assert.equal(now.events[0].lane, undefined);
+  assert.equal(now.events[0].group, now.events[1].group);
+  assert.equal(activityAt(index, 0).groups[0].label, work.work);
+  assert.equal(activityAt(index, 0, 'backend').events.length, 0);
+  assert.equal(index.events[0].lane, undefined);
+});

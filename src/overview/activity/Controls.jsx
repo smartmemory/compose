@@ -27,7 +27,7 @@ export function Controls({ range, workspace, live, follow, freeze, search, filte
             onClick={() => visitFlow(workspace, recent(h * 3_600_000), { live })}>{name}</button>)}
         <button aria-expanded={!!dates} onClick={() => change(dates ? null : { from: local(range.from), until: local(range.until) })}>Dates</button>
       </div>
-      <label className="activity-search"><Search /><input type="search" placeholder="Find work or a person"
+      <label className="activity-search"><Search /><input type="search" placeholder="Work, person, wave or lane"
         aria-label="Find activity" value={search} onChange={e => filter(e.target.value)} /></label>
       <button disabled={busy} aria-label="Refresh activity" title="Refresh activity" onClick={() => refresh()}><RefreshCw className={busy ? 'spin' : ''} /></button>
     </div>

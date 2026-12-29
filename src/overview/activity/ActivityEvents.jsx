@@ -12,8 +12,13 @@ export function Evidence({ row, inspect, transfer }) {
     <strong>{row.work.work}</strong>
     <div className="activity-line">
       <span>{row.sender ? row.sender + ' → ' + row.recipient : row.actor}</span>
-      <span>{row.work.project}{row.lane && ' · ' + row.lane}</span>
+      <span>{row.work.project}</span>
     </div>
+    {row.source === 'launch' && <div className="activity-line">
+      {row.wave && <span>Wave {row.wave}</span>}
+      <span>{row.lane ? 'Lane ' + row.lane : 'Lane unconfirmed'}</span>
+    </div>}
+    {row.source !== 'launch' && row.lane && <small>Lane {row.lane}</small>}
     {row.carried && <small>Already waiting at the start of this interval.</small>}
     {transfer && <div className="activity-steps">
       {['sent', 'delivered', 'accepted'].map(kind => <span key={kind} data-observed={!!transfer[kind]}>
@@ -30,7 +35,8 @@ export function Evidence({ row, inspect, transfer }) {
 function Coordinates({ row }) {
   const details = [
     ['Receipt', row.evidence], ['Event', row.id], ['Recorded', row.at], ['Workspace', row.work.workspace],
-    ['Project', row.work.project], ['Feature', row.feature], ['Work', row.work.work], ['Session', row.session],
+    ['Project', row.work.project], ['Wave', row.wave], ['Lane', row.lane ?? (row.source === 'launch' ? 'Unconfirmed' : null)],
+    ['Feature', row.feature], ['Work', row.work.work], ['Session', row.session],
     [row.source === 'launch' ? 'Run' : 'Assignment', row.attempt.assignment], ['Step', row.step],
     ['Revision', row.attempt.revision], ['Attempt ID', row.attempt.attempt],
     ['Retry', row.retry], ['Transfer', row.handoff], ['Previous attempt', row.previousAttempt?.attempt],

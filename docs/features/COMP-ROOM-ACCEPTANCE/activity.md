@@ -20,6 +20,7 @@ The [local Replay reader](../../../server/activity-replay.js) serves `GET /api/b
 
 - [Work receipts](../../../lib/activity-handovers.js) identify an offer, delivery, acceptance, returned work and independent verification separately. A retry must identify the earlier retired attempt. A new submission cannot verify itself.
 - [Launch observations](../../../lib/activity-sources.js) require the same corroboration as Current activity. A process exit is evidence of an end. Only an explicit landing receipt could establish a merge.
+- A wave comes from the verified launch scope. A lane comes from a matched, dated receipt or a job with a recorded start. The projection uses the same event order as Replay, even for receipts in the same second. Conflicting lane records leave the lane unconfirmed. The map places an attempt once according to the latest evidence through the playhead. Selecting an earlier receipt shows its own original evidence.
 - The [window](../../../lib/activity-replay.js) orders events by time and source sequence, removes duplicates, withholds conflicting identities and marks earlier waits as carried. Carried receipts preserve their actual time and do not count as new events. Partial coverage limits what can be inferred from empty intervals.
 - See the [contract](../COMP-V21-REPLAY/replay-contract.json), [event checks](../../../test/activity-replay.test.js) and [local service checks](../../../test/activity-replay-routes.test.js).
 

@@ -89,3 +89,29 @@ test('a launch mark leaves the queue on a verified retry start or dequeue, indep
     assert.deepEqual(page(window(rows, 2)).events.map(r => r.job), ['two']);
   }
 });
+
+test('a verified wave does not become a lane, and later evidence cannot name an earlier lane', async () => {
+  const { launchActivity } = await import('../lib/activity-sources.js');
+  const scope = { workspace: 'shop', project: 'app', run: 'run-1', attempt: 1, step: 'build',
+    responsible: 'owner', code: 'TEST-1', wave: 'winter' };
+  const job = { mark: 'test-mark', label: 'test-job', session: 'test-seat' };
+  const observation = { ...job, scope, unit: 'TEST-1', attempt: 0 };
+  const request = { ...observation, tool: 'launch.requested', launched_at: at(1), idempotency_key: 'request' };
+  const run = { ...observation, tool: 'launch.running', evidence_id: 'ev:1', at: at(2),
+    idempotency_key: 'running', lane: 'billing' };
+  const proof = { job, ended: true, at: at(3) };
+  const rows = (obs, receipt = proof) => page(window(launchActivity(obs, receipt))).events;
+  assert.deepEqual(rows([run, request]).map(r => [r.kind, r.wave, r.lane]), [
+    ['requested', 'winter', undefined], ['started', 'winter', 'billing'], ['ended', 'winter', 'billing'],
+  ]);
+  assert.deepEqual(rows([{ ...run, at: at(1) }, request]).map(r => r.lane), [undefined, 'billing', 'billing']);
+  const jobLane = { ...job, started_ts: Date.parse(at(2)) / 1000, lane: 'docs' };
+  assert.deepEqual(rows([request], { ...proof, job: jobLane }).map(r => r.lane), [undefined, 'docs']);
+  assert.deepEqual(rows([request], { ...proof, job: { ...job, lane: 'docs' } }).map(r => r.lane), [undefined, undefined]);
+  assert.deepEqual(rows([run, request], { ...proof, job: jobLane }).map(r => r.lane), [undefined, undefined, undefined]);
+  assert.deepEqual(rows([request, { ...run, mark: 'other' }]).map(r => r.kind), ['requested', 'ended']);
+  assert.deepEqual(rows([request, { ...run, lane: 'not/an/identifier' }]).map(r => r.lane), [undefined, undefined, undefined]);
+  assert.deepEqual(rows([request, { ...run, evidence_refused: ['no receipt'] }]).map(r => r.lane), [undefined, undefined]);
+  assert.deepEqual(rows([request, { ...run, lane: 'billing' }], { ...proof, at: at(1) }).map(r => r.lane),
+    [undefined, undefined, 'billing']);
+});

@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { makeSandbox, startServer, startCockpit, stopAll } from '../scripts/flows/flow-env.mjs';
 import { createWorkController } from '../lib/work-control.js';
 import { digest } from '../lib/work-contracts.js';
+import { addLaunch } from './activity-launch.mjs';
 import { writeFlow } from '../lib/flow-location.js';
 
 function prepare(root) {
@@ -39,11 +40,12 @@ function prepare(root) {
     journal: join(dir, 'events.jsonl') };
 }
 
-async function run(page, body) {
+async function run(page, body, seed) {
   const sb = makeSandbox('test-replay'), taken = new Set();
   let server, dev;
   try {
     const fixture = prepare(sb.ws);
+    seed?.(sb.ws, fixture);
     const queues = join(sb.ws, 'queues');
     mkdirSync(queues, { recursive: true });
     writeFileSync(join(queues, 'sample-units.json'), JSON.stringify({ units: {
@@ -298,4 +300,49 @@ test('open waits lead straight to their receipt and clear individually on accept
     await expect(waiting).toHaveCount(0);
     await expect(area).toContainText('0 waiting');
   });
+});
+
+test('a launch wave stays visible without revealing a future lane or merging it with a task of the same name', async ({ page }, info) => {
+  await run(page, async ({ area, open, visit, base }) => {
+    const range = new URLSearchParams({ from: new Date(visit.from).toISOString(), until: new Date(visit.until).toISOString() });
+    const response = await fetch(base + '/api/builds/activity/replay?' + range, {
+      headers: { 'X-Compose-Workspace-Id': visit.workspace },
+    });
+    expect(response.ok).toBe(true);
+    const result = await response.json();
+    expect(result.events.filter(e => e.source === 'launch').map(e => [e.kind, e.wave, e.lane]))
+      .toEqual([['requested', 'winter', undefined], ['ended', 'winter', 'TEST-EXPORT']]);
+    expect(JSON.stringify(result)).not.toContain('test-host');
+    await open({ ...visit, event: 'test-request' });
+    const evidence = area.locator('.activity-evidence');
+    await expect(evidence).toContainText('Wave winter', { timeout: 25000 });
+    await expect(evidence).toContainText('Lane unconfirmed');
+    await expect(area.getByText('Lane TEST-EXPORT', { exact: true })).toHaveCount(0);
+    const search = area.getByRole('searchbox', { name: 'Find activity' });
+    await search.fill('lane TEST-EXPORT');
+    await expect(area.locator('.activity-group')).toHaveCount(0);
+    await search.clear();
+    await area.getByRole('button', { name: 'Next event' }).click();
+    await expect(evidence).toContainText('Lane TEST-EXPORT');
+    await expect(area.locator('.activity-group')).toHaveCount(2);
+    await area.locator('.activity-network').screenshot({ path: info.outputPath('map.png') });
+    await expect(area.locator('.activity-group').getByText('TEST-EXPORT', { exact: true })).toHaveCount(1);
+    await expect(area.locator('.activity-group').getByText('Lane TEST-EXPORT', { exact: true })).toHaveCount(1);
+    await search.fill('wave winter');
+    await expect(area.locator('.activity-state')).toHaveText('Ended');
+    await expect(area.locator('.activity-rows')).not.toContainText('Delivered');
+    await area.getByRole('button', { name: 'Inspect attempt 1' }).click();
+    const attempt = area.getByRole('region', { name: 'Recorded attempt' });
+    await expect(attempt).toContainText('winter');
+    await expect(attempt).toContainText('TEST-EXPORT');
+    await expect(attempt.locator('ol li')).toHaveCount(2);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await attempt.screenshot({ path: info.outputPath('attempt-390.png') });
+    await page.goBack();
+    await expect(search).toHaveValue('wave winter');
+    await area.getByRole('button', { name: 'Previous event' }).click();
+    await expect(evidence).toContainText('Lane unconfirmed');
+    await expect(area.getByText('Lane TEST-EXPORT', { exact: true })).toHaveCount(0);
+    await expect(area.locator('.activity-rows')).not.toContainText('Ended');
+  }, addLaunch);
 });

@@ -50,6 +50,7 @@
         "feature": { "$ref": "#/definitions/id" },
         "retry": { "type": "integer", "minimum": 0 },
         "session": { "$ref": "#/definitions/id" },
+        "wave": { "$ref": "#/definitions/id" },
         "lane": { "$ref": "#/definitions/id" },
         "sender": { "$ref": "#/definitions/id" },
         "recipient": { "$ref": "#/definitions/id" },
