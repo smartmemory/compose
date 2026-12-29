@@ -9,6 +9,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
 import { Overview } from '../../src/overview/Overview.jsx';
 import { model } from '../../src/overview/model.js';
+import { BlockedTasks } from '../../src/overview/TaskDecision.jsx';
 
 const piece = (id, name, state, waits = []) => ({ id, name, state, waits, line: { text: name, cites: [] }, today: { unit: id } });
 const effort = (id, name, area, pieces, state = 'moving') => ({ id, kind: 'wave', name, state, area, line: null, beats: [], next: null, updatedAt: null, pieces });
@@ -114,4 +115,69 @@ describe('COMP-OVERVIEW-1 Plan next', () => {
     fireEvent.click(screen.getAllByTestId('plan-not-offered-row').find((r) => r.textContent.includes('Needs export')).querySelector('.textButton'));
     expect(within(screen.getByTestId('overview-drawer')).getByTestId('draft-not-offered').textContent).toBe('Not offered for the draft: waits on Export step (moving).');
   });
+});
+
+describe('A question about a unit in more than one wave', () => {
+  const current = (bound = false) => {
+    const raw = payload();
+    const find = id => raw.efforts.flatMap(e => e.pieces).find(p => p.id === id);
+    for (const pid of ['P1', 'P2', 'P9']) find(pid).today.unit = 'SHARED-1';
+    if (bound) find('P9').state = 'done';
+    raw.waiting = [{ id: 'which', version: '1', unit: 'SHARED-1', title: 'Which file?',
+      src: 'owner-queue', ...(bound ? { effort: 'E1', step: 'P2' } : { effort: 'ask:which', matchCount: 2 }) }];
+    return model('W', raw, null);
+  };
+  it('keeps each live candidate out of the ready list and retains a qualified draft through a refresh', () => {
+    const { rerender } = show();
+    scopeTo('E1');
+    add('Ready after schema');
+    rerender(<Overview data={current()} page="plan" go={() => {}} />);
+    expect(offered()).not.toContain('Ready after schema');
+    expect(notOffered()['Ready after schema']).toMatch(/question.*2 active tasks/i);
+    expect(drafted()[0]).toMatch(/no longer offered: .*question/i);
+    scopeTo('E2');
+    expect(offered()).not.toContain('Export docs');
+    expect(notOffered()['Export docs']).toMatch(/question.*2 active tasks/i);
+    rerender(<Overview data={view()} page="plan" go={() => {}} />);
+    expect(offered()).toContain('Export docs');
+  });
+  it('labels Flow, opens the unbound question without tying it to a candidate, and leaves completed work alone', () => {
+    const go = vi.fn();
+    const data = current();
+    render(<Overview data={data} page="plan" go={go} />);
+    scopeTo('E1');
+    expect(data.efforts[0].pieces[0].state).toBe('done');
+    expect(data.efforts[0].pieces[0].decisionNote).toBeUndefined();
+    const step = document.querySelector('[data-step="P2"]');
+    expect(step.getAttribute('aria-label')).toMatch(/check decision/i);
+    fireEvent.click(step);
+    fireEvent.click(screen.getByRole('button', { name: /Which file.*Open in Decisions/i }));
+    expect(go).toHaveBeenCalledWith('review');
+    expect(screen.queryByText('Add to draft plan')).toBeNull();
+  });
+  it('keeps a step with one confirmed open question out of the draft until the next reading', () => {
+    show(current(true));
+    scopeTo('E1');
+    expect(offered()).not.toContain('Ready after schema');
+    expect(notOffered()['Ready after schema']).toMatch(/waiting on a decision/i);
+  });
+});
+
+it('keeps an unbound question in each affected work area and hides it in unrelated areas', () => {
+  const data = {
+    asks: [{ id: 'q', title: 'Which file?', src: 'owner-queue', unit: 'SHARED', matchCount: 2 }],
+    efforts: ['print', 'copy', 'past'].map(area => ({ id: area, area,
+      pieces: [{ unit: 'SHARED', state: area === 'past' ? 'done' : 'next' }] })),
+  };
+  const openQuestion = vi.fn();
+  const pane = area => <BlockedTasks {...{ data, area, openQuestion }} />;
+  const { rerender } = render(pane('print'));
+  fireEvent.click(screen.getByRole('button', { name: /Which file/ }));
+  expect(openQuestion).toHaveBeenCalledWith(data.asks[0]);
+  rerender(pane('copy'));
+  expect(screen.getByRole('button').textContent).toContain('2 matching tasks');
+  rerender(pane('past'));
+  expect(screen.queryByRole('button')).toBeNull();
+  rerender(pane('other'));
+  expect(screen.queryByRole('button')).toBeNull();
 });

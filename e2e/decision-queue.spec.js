@@ -93,3 +93,30 @@ test('a shared unit shows one question without attaching it to either attempt', 
     add(format);
   } });
 });
+
+test('a completed wave with the same unit cannot steal a current question or invalidate the reply', async ({ page }) => {
+  await project(page, async ({ drawer, read, base }) => {
+    const doc = await (await page.request.get(base + '/api/efforts')).json();
+    expect(doc.efforts.find(e => e.id === 'TEST-PRIOR')?.pieces[0].state).toBe('done');
+    expect(doc.waiting).toMatchObject([{ step: 'TEST-WAVE#export', unit }]);
+    await drawer.getByRole('button', { name: /Which format/ }).click();
+    const row = page.getByTestId('ask-test-format');
+    await row.getByRole('button', { name: 'PDF' }).click();
+    await row.getByRole('button', { name: 'Send' }).click();
+    await expect(row).toHaveCount(0);
+    await page.getByRole('button', { name: 'Return to task' }).click();
+    const receipt = drawer.getByRole('region', { name: 'Decision outcome' });
+    await expect(receipt).toContainText('Task status · Ready');
+    await expect(receipt).not.toContainText('unverified');
+    expect(read().filter(r => r.status === 'closed')).toHaveLength(1);
+  }, { ready: true, prepare({ add, ops, claims, flows }) {
+    const other = join(ops, 'units', 'TEST-PRIOR');
+    mkdirSync(other);
+    writeFileSync(join(claims, 'TEST-PRIOR.json'), JSON.stringify({ wave: 'TEST-PRIOR', run_id: 'test-prior', claims: {} }));
+    writeFileSync(join(flows, 'test-prior.json'), JSON.stringify({ id: 'test-prior', steps: { old: { status: 'succeeded', attempts: [] } } }));
+    writeFileSync(join(other, 'wave.stratum.yaml'), JSON.stringify({
+      flows: { wave: { steps: [{ id: 'old', do: 'BUILD unit=' + unit }] } },
+    }));
+    add(format);
+  } });
+});

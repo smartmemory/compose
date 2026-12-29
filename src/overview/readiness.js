@@ -53,6 +53,7 @@ function cyclic(id, data, at) {
 const list = (rs) => rs.map((r) => r.name + (r.state ? ' (' + r.state + ')' : '')).join(', ');
 
 function why(p, pre, data, at) {
+  if (p.reportedReady) return p.decisionNote;
   if (p.state === 'held') return 'held' + (p.waits?.length ? ': waits on ' + p.waits.join(', ') : '');
   if (cyclic(p.id, data, at)) return 'its recorded prerequisites loop back to it';
   const lost = pre.filter((r) => r.unresolved);
@@ -71,7 +72,7 @@ export function readiness(scope, data) {
   for (const e of scope.efforts) {
     const around = into(data, e.id).map((x) => ({ ...prerequisite(x, at, inScope), effort: true })).filter((r) => r.outside);
     for (const p of e.pieces) {
-      if (p.state !== 'next' && p.state !== 'held') continue;
+      if (!p.reportedReady && p.state !== 'next' && p.state !== 'held') continue;
       const pre = into(data, p.id).map((x) => prerequisite(x, at, inScope));
       const outside = [...pre.filter((r) => r.outside), ...around];
       const reason = why(p, pre, data, at);

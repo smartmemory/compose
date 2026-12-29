@@ -267,7 +267,7 @@ export function EffortDetail({ e, open, choose, data, onNavigate }) {
           <State state={p.state} />
           <span>
             {p.name}
-            <small>{p.text}</small>
+            <small>{p.decisionNote ?? p.text}</small>
           </span>
         </button>
       ))}
@@ -285,6 +285,7 @@ export function Detail({ p, e, open, data, plan, toggle, scope, ...options }) {
       <State state={p.state} />
       <h2>{p.name}</h2>
       <TaskQuestions {...options} {...{ p, e, data }} />
+      {p.reportedReady && <p className="caution">The workflow reports ready. Check the open decision before starting.</p>}
       {/* COMP-OVERVIEW-1: the step's line shows its source on hover, focus or click (the Briefing's own citation reader). */}
       <p className="ov-plain">
         <SourceCite text={p.text} cites={p.cites} />

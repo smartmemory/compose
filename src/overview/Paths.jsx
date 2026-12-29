@@ -8,6 +8,7 @@ import {
   CircleHelp,
   CirclePause,
   Clock3,
+  MessageCircleQuestion,
   GitFork,
   List,
   Maximize2,
@@ -87,11 +88,12 @@ export function PathView({ data, compact = false, focus, choose, open, go, plan,
       : 'No prerequisites recorded inside this effort';
     return (
       <button className="itemLine" key={step.id} data-step={step.id}
-        aria-label={[statuses[step.state], step.name, after].join(' ')}
+        aria-label={[step.decisionNote ? 'Check decision' : statuses[step.state], step.name, after].join(' ')}
         aria-pressed={selected === step.id} onClick={() => inspect(step)}>
         <State state={step.state} />
         <span>
           {step.name}
+          {step.decisionNote && <small className="caution">{step.decisionNote}</small>}
           <small>{after}</small>
         </span>
       </button>
@@ -185,7 +187,7 @@ export function Diagram({ graph, open, marks = null, place = null, selected = nu
   const near = (n) => hot === n.id || n.parents.includes(hot) || n.children.includes(hot);
   const related = (n) => (hot && near(n)) || (marks ? marks.nodes.has(n.id) : !hot);
   const lit = (from, to) => Boolean((hot && (hot === from || hot === to)) || marks?.links.has(from + ' > ' + to));
-  const words = (n) => n.words ?? statuses[n.state];
+  const words = (n) => n.words ?? (n.decisionNote ? 'Check decision · ' + n.decisionNote : statuses[n.state]);
   const links = levels.flat().flatMap((n) => n.parents.map((id) => ({ id, n, on: lit(id, n.id) })));
   if (place) links.sort((a, b) => a.on - b.on); // a lit link is drawn over the others
   return (
@@ -243,7 +245,7 @@ export function Diagram({ graph, open, marks = null, place = null, selected = nu
           >
             {n.body ?? (
               <>
-                <State state={n.state} iconOnly />
+                {n.decisionNote ? <MessageCircleQuestion className="caution" aria-hidden="true" /> : <State state={n.state} iconOnly />}
                 <span>{n.name}</span>
               </>
             )}

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, CircleCheck, Clock3, MessageCircleQuestion } from 'lucide-react';
-import { requestKey, taskAt } from '../../lib/decision-place.js';
+import { activeForUnit, requestKey, taskAt } from '../../lib/decision-place.js';
 import { stripTag } from '../../lib/owner-queue-class.js';
 import { displayAnswer, readReceipt } from './decisionReceipt.js';
 import { stamp, statuses } from './model.js';
@@ -12,7 +12,8 @@ const answered = r => r?.status === 'closed' && r.outcome === 'answered' && r.an
 
 export function BlockedTasks({ data, open, area, openQuestion }) {
   if (data.workElsewhere) return null;
-  const unbound = area ? [] : (data.asks ?? []).filter(row => row.matchCount > 1);
+  const unbound = (data.asks ?? []).filter(row => row.matchCount > 1 && (!area ||
+    data.efforts.some(e => e.area === area && e.pieces.some(p => activeForUnit(p, row.unit)))));
   const tasks = new Map();
   const efforts = new Map(data.efforts.map(item => [item.id, item]));
   for (const row of data.asks ?? []) {
@@ -52,18 +53,21 @@ export function BlockedTasks({ data, open, area, openQuestion }) {
   </>;
 }
 
-export function TaskQuestions({ e, p, data, decide, decision, workspaceId, error, refresh }) {
+export function TaskQuestions({ e, p, data, decide, openQuestion, decision, workspaceId, error, refresh }) {
   const questions = (data.asks ?? []).filter(row => forStep(row, e, p));
+  const possible = (data.asks ?? []).filter(row => row.matchCount > 1 && activeForUnit(p, row.unit));
   const selected = decision?.step === p.id && decision.effort === e.id;
   const task = selected && taskAt(data, decision, workspaceId);
-  if (data.workElsewhere || (!questions.length && !selected)) return null;
+  if (data.workElsewhere || (!questions.length && !possible.length && !selected)) return null;
   return (
     <div className="task-questions">
       {selected && (task ?
         <DecisionResult key={requestKey(decision)} {...{ decision, data, p, questions, refresh, error }} /> :
         <p role="alert">The selected task or attempt has changed. Its earlier decision cannot be applied here.</p>)}
-      {questions.map(row => (
-        <button type="button" className="decision-open" key={requestKey(row)} onClick={() => decide(row, p)}>
+      {possible.length > 0 && <p className="caution">{p.decisionNote} No specific attempt is linked.</p>}
+      {[...possible, ...questions].map(row => (
+        <button type="button" className="decision-open" key={requestKey(row)}
+          onClick={() => row.matchCount > 1 ? openQuestion(row) : decide(row, p)}>
           <span>{names(row)}<small>Open in Decisions</small></span><ArrowRight />
         </button>
       ))}
@@ -93,7 +97,8 @@ function DecisionResult({ decision, data, p, questions, refresh, error }) {
   if (decision.src !== 'owner-queue' || !decision.version) return null;
   const old = questions.some(row => requestKey(row) === key);
   const partial = error || data.asksUnread || data.effortsUnread || data.missing.includes('stratum');
-  const ambiguous = data.efforts.flatMap(item => item.pieces).filter(step => step.unit === p.unit).length !== 1;
+  const active = data.efforts.flatMap(item => item.pieces).filter(step => activeForUnit(step, p.unit));
+  const ambiguous = active.length > 1 || (active.length === 1 && active[0].id !== p.id);
   const remaining = questions.filter(row => requestKey(row) !== key);
   const state = statuses[p.state];
   return (

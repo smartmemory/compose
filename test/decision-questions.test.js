@@ -145,3 +145,46 @@ test('a task with two open questions verifies each full request against the curr
   appendFileSync(queue, line({ ...later, status: 'closed', answer: 'Tuesday', closed_ts: later.ts + 1 }));
   for (const row of waiting) assert.equal(await check(row), row.id === choice.id);
 });
+
+test('a queue mark cannot hide a project question when both author and body disagree', async t => {
+  const other = {
+    kind: 'ask', state: 'open', id: choice.id, title: 'Which invoice?', text: 'Which invoice?',
+    created_by: 'another_writer', keys: { queue_kind: 'ask', unit: 'INVOICE-2' },
+  };
+  const { paths } = project(t, [choice], [other]);
+  const { waiting } = await read(paths);
+  assert.deepEqual(waiting.map(r => [r.src, r.unit, r.action.kind]), [
+    ['owner-queue', choice.unit, 'inspect'], ['records', 'INVOICE-2', 'inspect'],
+  ]);
+  for (const row of waiting) assert.match(row.action.reason, /both sources/);
+  assert.equal(resolveCite(waiting[1].line.cites[0], paths).text, other.title);
+});
+
+test('a marked repost from the same author survives changed wording and unit; matching original text tolerates a handoff', async t => {
+  const mirror = { id: choice.id, kind: 'ask', state: 'open', keys: { queue_kind: 'ask', unit: 'OLD-1' },
+    transitions: [{ by: choice.by }], text: 'Prior draft' };
+  const other = { ...choice, id: 'reassigned', by: 'another_writer' };
+  const { paths } = project(t, [choice, other], [mirror, { ...mirror, id: other.id, text: choice.text }]);
+  const { waiting } = await read(paths);
+  assert.deepEqual(waiting.map(r => [r.src, r.action.kind, r.step]), [
+    ['owner-queue', 'choose', 'SHEET#export'], ['owner-queue', 'choose', 'SHEET#export'],
+  ]);
+});
+
+test('finished or retired occurrences do not compete with live tasks, become holds or create a false match', () => {
+  const wave = (id, state, gone) => ({ id, state, pieces: [{ id: id + '#a', state, today: { unit: choice.unit, gone } }] });
+  const old = wave('OLD', 'done'), gone = wave('REMOVED', 'next', true), current = wave('ACTIVE', 'next');
+  const row = { ...choice, src: 'owner-queue' };
+  const { waiting, edges } = attachAsks([row], [old, gone, current]);
+  assert.equal(waiting[0].step, 'ACTIVE#a');
+  assert.equal(waiting[0].matchCount, undefined);
+  assert.deepEqual(edges.map(edge => edge.to), ['ACTIVE']);
+  const onlyDone = attachAsks([row], [old, gone, wave(choice.unit, 'done')]);
+  assert.equal(onlyDone.waiting[0].step, undefined);
+  assert.equal(onlyDone.edges.length, 0);
+  assert.equal(onlyDone.askEfforts.length, 1);
+  assert.equal(old.state, 'done');
+  const several = attachAsks([row], [old, gone, current, wave('ALSO', 'moving')]);
+  assert.equal(several.waiting[0].matchCount, 2);
+  assert.equal(several.edges.length, 0);
+});

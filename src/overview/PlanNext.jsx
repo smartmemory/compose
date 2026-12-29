@@ -108,7 +108,7 @@ export function PlanNext({ data, scope, plan, toggle, open, choose, focus, area,
 
 /** The step drawer's draft button: shown only when this scope offers the step (or it is already in the draft). */
 export function DraftButton({ p, data, scope, plan, toggle }) {
-  if (p.state !== 'next' && !plan.includes(p.id)) return null;
+  if (!p.reportedReady && p.state !== 'next' && !plan.includes(p.id)) return null;
   const inDraft = plan.includes(p.id);
   const r = readiness(scope, data);
   const offered = r?.offer.some((o) => o.p.id === p.id);

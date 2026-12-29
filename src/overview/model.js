@@ -1,4 +1,5 @@
 // Keep attention, effort states, scheduler decisions and provider limits independent.
+import { activeForUnit } from '../../lib/decision-place.js';
 import { figureTimes, fleetTime, isKept } from './figures.js';
 
 export const statuses = {
@@ -33,6 +34,33 @@ export const stamp = (iso) =>
     minute: '2-digit',
     timeZoneName: 'short',
   });
+
+// Keep the reported step state for receipts and evidence. Do not present
+// a possible match as a confirmed hold or offer a step as ready unchecked.
+function showDecisionChecks(efforts, waiting) {
+  const pending = new Map();
+  for (const q of waiting ?? []) {
+    if (q.unit && (q.step || q.matchCount > 1)) pending.set(q.unit, q);
+  }
+  if (!pending.size) return;
+  for (const e of efforts) {
+    for (const p of e.pieces) {
+      const q = pending.get(p.unit);
+      if (!q || !activeForUnit(p, q.unit)) continue;
+      const possible = q.matchCount > 1;
+      if (!possible && (q.effort !== e.id || q.step !== p.id)) continue;
+      p.decisionNote = possible ? 'An open question matches ' + q.matchCount + ' active tasks. Check which one needs an answer.'
+        : 'Waiting on a decision.';
+      if (p.state === 'next') {
+        p.reportedReady = true;
+        p.state = 'wait';
+      }
+    }
+    if (e.state === 'next' && e.pieces.some(p => p.reportedReady) && !e.pieces.some(p => p.state === 'next')) {
+      e.state = 'wait';
+    }
+  }
+}
 
 // Only project fields needed by the read-only view. No processes or raw logs.
 // COMP-OVERVIEW-1: `a` is the GET /api/efforts payload (useEfforts), `f` the GET /api/fleet body (useFleet's `data`, the last
@@ -70,6 +98,7 @@ export function model(workspace, a, f, meta = {}) {
       waits: p.waits ?? [],
     })),
   }));
+  if (!a.workElsewhere) showDecisionChecks(efforts, a.waiting);
   const sources = f?.sources;
   const loading = name => Boolean(meta.loading && (!sources || sources[name]?.pending));
   const read = (source) => (source?.error ? null : source?.value);

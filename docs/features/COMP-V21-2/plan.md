@@ -19,6 +19,9 @@ Use the [implementation guide](../COMP-ROOM-ACCEPTANCE/v21-build.md) (existing),
 
 ### 2A · Monitor and Decisions
 
+- [x] [Match active steps](../../../lib/decision-place.js) (existing). Leave finished and retired steps out of question matching. When multiple active tasks share a unit, show the question in their areas and in Flow. Keep them out of Plan next, retain an existing draft with a warning and open the request without selecting an attempt. Verify with [Plan next](../../../test/ui/overview-plan-next.test.jsx) (existing) and the [packaged queue journey](../../../e2e/decision-queue.spec.js) (existing).
+- [x] Keep a [distinct question](../../../lib/decision-questions.js) (existing) visible when a queue identifier and queue mark coincide but both the recorded author and words disagree. Explain the conflict on both rows. Preserve same-author reposts even if the wording and unit change.
+
 - [x] Open a task with a confirmed question from [Monitor](../../../src/overview/TaskDecision.jsx) (new). Retain the workspace, step and recorded attempt on the round trip to [Decisions](../COMP-V21-DECISIONS/plan.md).
 - [x] Read the saved answer and the current status separately. A second question, a failed step or a waiting successor remains visible. Verify both Ready and Held in [browser checks](../../../e2e/decisions.spec.js) (new) without starting work.
 - [ ] Verify on the installed app with an isolated writable project and inspect live project data read-only. Track the interval and replay work separately below.
