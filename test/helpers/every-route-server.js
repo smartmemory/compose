@@ -19,7 +19,7 @@ export const CODE = 'MADE-1';
 export const SESSION = 'made-up-session';
 const PROGRAMS = ['claude', 'codex', 'devin', 'gh', 'npm', 'npx', 'python3', 'open', 'osascript', 'ssh', 'curl', 'stratum'];
 /** What Git may do for a read. Everything else counts as something started. */
-const GIT_READS = /^git (-C \S+ |-c \S+ |--no-optional-locks )*(rev-parse|symbolic-ref -q|status|log|show|diff|ls-files|cat-file|rev-list|merge-base|for-each-ref|config --get|branch --show-current|check-ignore|--version|worktree list|remote get-url|ls-tree|grep)\b/;
+const GIT_READS = /^git (-C \S+ |-c \S+ |--no-optional-locks )*(rev-parse|symbolic-ref -q|status|log|show|diff|ls-files|cat-file|rev-list|merge-base|for-each-ref|config --get|config --includes --name-only --list -z|branch --show-current|check-ignore|--version|worktree list|remote get-url|ls-tree|grep)\b/;
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 /** Stand-ins under `bin` that add a line to `log`. Git does its work as well. */
