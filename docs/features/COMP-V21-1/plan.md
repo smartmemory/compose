@@ -77,3 +77,9 @@ Desktop and narrow navigation now share 17 destinations, with the original tools
 - [x] Run the URL checks and 140 focused tests in 16 files. Verify the built UI against a local server using a disposable roadmap. Check narrow and wide layouts, same-room navigation, Back, saved filters after reload, independent tabs, full screen and keyboard focus. Confirm compact labels and touch previews.
 - [x] Verify [project recovery and reading position](../../../e2e/suite-navigation.spec.js) on a local server. Switch projects with overlapping codes from Fleet, use Back and Forward, explicitly return to the original project or stay, and handle an unavailable project. Check search, map tools, browser refresh and a first visit to Fleet from Settings and Review.
 - [ ] Repeat against the accepted packages, including device checks and remaining flow-by-flow evidence. Keep visual sign-off separate from the source checks.
+
+### Updating a saved view
+
+- [x] In **Saved views**, choose **Update** beside one name. Confirm the new page and filters, or cancel to keep the previous bookmark. Keep the name, selection and supported filters within this project and tab. Leave unsaved form text out of the bookmark. A missing or changed bookmark requires a fresh selection. A failed save leaves the previous value intact.
+- [x] Verify two independent tabs and two differently filtered views across reload, a narrow touch screen and keyboard return in the [browser checks](../../../e2e/saved-views.spec.js). The first Escape dismisses an open card preview. The second leaves full screen and restores the selected card, pan, zoom, reader scroll and keyboard focus. Check damaged storage and refusal in the [drawer tests](../../../test/ui/saved-views.test.jsx).
+- [ ] Repeat in the final package with the other shared surfaces and devices.

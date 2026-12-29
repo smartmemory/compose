@@ -21,6 +21,8 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 - Test changes to a reviewed status, reopening a proposal and receiving a newer revision during review. Check that a comparison belongs to the selected project and proposal.
 
+- Update a [saved view](docs/features/COMP-V21-1/plan.md) with the current page and filters. Confirm the change by name or cancel it. Other views and unsaved form edits stay separate.
+
 - Pick up a shared roadmap edit made just as a project opens or its file watch restarts. The open page catches up without another edit or a manual refresh.
 
 - Run the [Dock service checks](scripts/macos/README.md) in a separate checkout with `npm run test:macos`. Test discovery now checks the Mac runner alongside the default suites.
