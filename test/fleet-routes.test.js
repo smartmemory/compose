@@ -11,7 +11,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { attachFleetRoutes, resolveFleetReaders } from '../server/fleet-routes.js';
+import { answerOwner, attachFleetRoutes, resolveFleetReaders } from '../server/fleet-routes.js';
 import { attachCadenceUiRoutes } from '../server/cadence-ui-routes.js';
 import { resolveCadenceUiDir } from '../lib/cadence-ui-link.js';
 import { pollUntil } from './helpers/poll-until.js';
@@ -201,11 +201,44 @@ describe('GET /api/fleet', () => {
  * so the cache invalidation on accept is observable.
  */
 describe('POST /api/fleet/owner-answer (golden flow, real owner_queue.py, scratch queue)', () => {
-  const OWNER_QUEUE = join(process.env.HOME ?? '', '.claude', 'scripts', 'owner_queue.py');
+  const OWNER_QUEUE = process.env.COMPOSE_FLEET_OWNER_QUEUE || join(process.env.HOME ?? '', '.claude', 'scripts', 'owner_queue.py');
   const TOKEN = 'owner-answer-test-token';
   const rec = (id, text) => ({ id, by: 'test', text, ts: 1_790_000_000, status: 'open', answer: null });
   const records = (file) => readFileSync(file, 'utf-8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
   const closedFor = (file, id) => records(file).filter((r) => r.id === id && r.status === 'closed');
+
+  it('a new posting between the read and the locked write is never closed by the earlier answer',
+    { skip: !existsSyncSafe(OWNER_QUEUE) && 'owner_queue.py absent' }, async t => {
+      const dir = mkdtempSync(join(tmpdir(), 'test-compose-repost-'));
+      t.after(() => rmSync(dir, { recursive: true, force: true }));
+      const queue = join(dir, 'queue.jsonl');
+      const first = rec('TEST-FORMAT', 'Which output?');
+      const second = { ...first, text: 'Which output for next year?', ts: first.ts + 1 };
+      writeFileSync(queue, JSON.stringify(first) + '\n');
+      // At writer entry, change the posting once. Forward the original close
+      // arguments unchanged to the real queue writer, including the read version.
+      const entry = join(dir, 'repost.py');
+      writeFileSync(entry, [
+        'import os, sys',
+        'with open(os.environ["SM_OWNER_QUEUE"], "a") as f: print(os.environ["NEW_POST"], file=f)',
+        'os.execv(sys.executable, [sys.executable, "-B", os.environ["WRITER"], *sys.argv[1:]])',
+      ].join('\n'));
+      const env = { PATH: process.env.PATH, HOME: dir, WRITER: OWNER_QUEUE, SM_OWNER_QUEUE: queue,
+        NEW_POST: JSON.stringify(second), OWNER_QUEUE_RECORDS: 'off', OPS_COMMIT_ON_WRITE: '0',
+        NOTIFY_SPOOL: join(dir, 'spool'), OWNER_QUEUE_OUTBOX: dir, OWNER_QUEUE_NOTIFIER: '/usr/bin/true' };
+      const reply = await answerOwner({ id: first.id, version: String(first.ts), text: 'PDF' }, {
+        ownerQueueFile: queue, env, readers: { python: 'python3', ownerQueue: entry }, warn: () => {},
+      });
+      assert.equal(reply.reply, 'rejected');
+      assert.match(reply.reason, /changed/);
+      assert.deepEqual(records(queue), [first, second]);
+      // Positive control: the same tool can close the current posting.
+      const current = await answerOwner({ id: second.id, version: String(second.ts), text: 'CSV' }, {
+        ownerQueueFile: queue, env, readers: { python: 'python3', ownerQueue: OWNER_QUEUE }, warn: () => {},
+      });
+      assert.equal(current.reply, 'accepted');
+      assert.deepEqual(closedFor(queue, first.id).map(r => r.ts), [second.ts]);
+    });
 
   it('answers, resolves, refuses and conflicts exactly as the ProductReply contract says', { skip: !existsSyncSafe(OWNER_QUEUE) && 'owner_queue.py absent' }, async () => {
     const dir = mkdtempSync(join(tmpdir(), 'owner-answer-'));
@@ -220,7 +253,7 @@ describe('POST /api/fleet/owner-answer (golden flow, real owner_queue.py, scratc
       rec('TEST-FREE', 'TEST what should the cap be?'),
     ].map((r) => JSON.stringify(r)).join('\n') + '\n');
     const env = {
-      PATH: process.env.PATH, HOME: process.env.HOME, SM_OWNER_QUEUE: queue, SMS_COUNT: count,
+      PATH: process.env.PATH, HOME: dir, SM_OWNER_QUEUE: queue, SMS_COUNT: count,
       COMPOSE_FLEET_PYTHON: 'python3', COMPOSE_FLEET_SM_STATUS: sm, COMPOSE_FLEET_OWNER_QUEUE: OWNER_QUEUE,
       COMPOSE_FLEET_STRATUM_BIN: join(FIX, 'stratum.mjs'), COMPOSE_FLEET_CADENCE_SHADOW: join(FIX, 'shadow.jsonl'), OPS_COMMIT_ON_WRITE: '0',
       NOTIFY_SPOOL: join(dir, 'spool'), OWNER_QUEUE_OUTBOX: dir, OWNER_QUEUE_NOTIFIER: '/usr/bin/true',
@@ -284,7 +317,7 @@ describe('POST /api/fleet/owner-answer (golden flow, real owner_queue.py, scratc
       assert.equal(fleet.notify.entries['ask:TEST-ASK'].ts, records(queue).find((r) => r.id === 'TEST-ASK').ts);
       assert.ok(Number.isFinite(fleet.notify.entries['ask:TEST-ASK'].ts));
       // Re-asking the same ID can keep the same option keys while changing their meaning.
-      const reopen = { ...rec('TEST-ASK', 'QUESTION: TEST which deployment? (a) staging (b) local'), ts: 1790000001 };
+      const reopen = { ...rec('TEST-ASK', 'QUESTION: TEST which deployment? (a) staging (b) local'), ts: 1790000001, unit: 'TEST-PUBLISH' };
       writeFileSync(queue, JSON.stringify(reopen).replace('1790000001', '1790000001.0') + '\n', { flag: 'a' });
       const updated = await (await fetch(`${base}/api/fleet`)).json();
       const question = updated.sources.sm_status.value.queue.value.find(r => r.id === 'TEST-ASK');
@@ -294,7 +327,12 @@ describe('POST /api/fleet/owner-answer (golden flow, real owner_queue.py, scratc
       assert.equal(stale.body.reply, 'rejected');
       assert.match(stale.body.reason, /changed/);
       assert.equal(records(queue).at(-1).status, 'open');
-      const fresh = await post({ id: question.id, version: question.version, choice: 'b' });
+      const wrongUnit = await post({ id: question.id, version: question.version, unit: 'TEST-EXPORT', choice: 'b' });
+      assert.equal(wrongUnit.body.reply, 'rejected');
+      assert.match(wrongUnit.body.reason, /changed/);
+      assert.equal(records(queue).at(-1).status, 'open');
+      assert.equal(closedFor(queue, question.id).length, 1);
+      const fresh = await post({ id: question.id, version: question.version, unit: 'TEST-PUBLISH', choice: 'b' });
       assert.equal(fresh.body.reply, 'accepted');
       assert.equal(fresh.body.version, question.version);
       assert.equal(fresh.body.answer, records(queue).at(-1).answer);

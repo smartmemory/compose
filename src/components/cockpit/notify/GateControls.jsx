@@ -35,12 +35,12 @@ export function notAppliedLine(res, outcome) {
   return null;
 }
 
-export default function GateControls({ gateId, scope }) {
+export default function GateControls({ gateId, scope, confirmApproval = false }) {
   const nav = useNavigation();
   const resolveGate = typeof nav?.resolveGate === 'function' ? nav.resolveGate : null;
   const state = typeof nav?.gateOf === 'function' ? nav.gateOf(gateId, scope) : null;
   const gate = state?.gate ?? null;
-  const [mode, setMode] = React.useState(null); // null | 'revise' | 'kill'
+  const [mode, setMode] = React.useState(null); // null | 'approve' | 'revise' | 'kill'
   const [comment, setComment] = React.useState('');
   // A typed comment is kept for this gate of this project, one for Revise and one for Kill, until it is sent or emptied.
   const slotOf = (m) => gateCommentSlot(scope, gateId, m);
@@ -53,11 +53,14 @@ export default function GateControls({ gateId, scope }) {
   const sending = React.useRef(false); // synchronous: a second Enter in the same tick sees it
   const [error, setError] = React.useState(null);
   const [showArtifact, setShowArtifact] = React.useState(false);
+  const [reading, setReading] = React.useState(null);
+  const needsDocument = Boolean(confirmApproval && gate?.artifact);
+  const sameDocument = !!reading && reading.gateId === gateId && reading.reviewVersion === reviewed;
 
   // 1. Send one resolution; the row leaves the drawer when the store's gate stops being pending. A reply that did not
   //    apply this decision keeps the form and the typed comment, and says so.
   const send = async (outcome, text) => {
-    if (changed || sending.current || !state?.actionable) return;
+    if (changed || sending.current || !state?.actionable || (needsDocument && !sameDocument)) return;
     sending.current = true;
     const clearSent = pendingGateDrafts(scope, gateId);
     setBusy(true);
@@ -86,17 +89,21 @@ export default function GateControls({ gateId, scope }) {
   };
 
   if (!resolveGate) return null;
-  const off = busy || changed || !state?.actionable;
+  const off = busy || changed || !state?.actionable || (confirmApproval && !reviewed) || (needsDocument && !sameDocument);
   const prior = state?.prior;
-  const text = gateText(gate);
+  // A linked file outside the design folder has no embedded snapshot.
+  // Show only the text returned for the exact version under review.
+  const text = needsDocument ? (sameDocument && reading.after?.text) : gateText(gate);
   const fileNote = gateFileNote(gate);
   return (
     <div className="flex flex-col gap-1" data-testid="gate-controls" data-gate-id={gateId} data-actionable={state?.actionable ? 'true' : 'false'}>
+      {confirmApproval && !reviewed && state?.actionable && <p role="alert">The review version is unavailable. Refresh before deciding.</p>}
       {gate?.reviewVersion && <p className="break-all text-muted-foreground" title={gate.reviewVersion}>Review version · {gate.reviewVersion.slice(0, 12)}</p>}
       {changed && state?.actionable && gate?.reviewVersion && <div role="alert">
         The gate changed. Review the new evidence before deciding.
         <button type="button" className={BTN} onClick={() => {
           setReviewed(gate.reviewVersion);
+          setMode(null);
           setShowArtifact(true);
           setError(null);
         }}>Review latest version</button>
@@ -109,10 +116,14 @@ export default function GateControls({ gateId, scope }) {
           {prior.priorSnapshot && prior.currentSnapshot ? <ArtifactDiff oldText={prior.priorSnapshot} newText={gate?.artifactNow ?? prior.currentSnapshot} /> : null}
         </div>
       ) : null}
-      {gate && <GateChange gate={gate} />}
+      {gate && <GateChange gate={gate} onReading={needsDocument ? setReading : undefined} />}
+      {needsDocument && reading && !sameDocument && !changed && <div role="alert">
+        The file changed. Reload the gate to review the new version.
+        <button className={BTN} type="button" onClick={() => window.location.reload()}>Reload gate</button>
+      </div>}
       <div className="flex flex-wrap items-center gap-1.5">
         <button type="button" className={`${BTN} text-success border-success/30`} data-action="approve" data-testid="gate-approve"
-          disabled={off} onClick={() => send('approved')}>Approve</button>
+          disabled={off} onClick={() => confirmApproval ? setMode(mode === 'approve' ? null : 'approve') : send('approved')}>Approve</button>
         <button type="button" className={`${BTN} text-amber-400 border-amber-400/30`} data-action="revise" data-testid="gate-revise"
           aria-expanded={mode === 'revise'} disabled={off} onClick={() => toggle('revise')}>Revise</button>
         <button type="button" className={`${BTN} text-destructive border-destructive/30`} data-action="kill" data-testid="gate-kill"
@@ -122,7 +133,12 @@ export default function GateControls({ gateId, scope }) {
             onClick={() => setShowArtifact((v) => !v)}>{showArtifact ? 'Hide artifact' : 'View artifact'}</button>
         ) : null}
       </div>
-      {mode && (
+      {mode === 'approve' && !changed && <div data-testid="gate-confirm" className="flex flex-wrap items-center gap-2">
+        <span className="break-all">Approve this revision and allow the workflow to continue? {reviewed}</span>
+        <button type="button" className={BTN} disabled={off} onClick={() => send('approved')}>Confirm approval</button>
+        <button type="button" className={BTN} disabled={busy} onClick={() => setMode(null)}>Cancel</button>
+      </div>}
+      {(mode === 'revise' || mode === 'kill') && (
         <div className="flex items-center gap-1.5">
           <input
             data-testid="gate-comment"
@@ -141,7 +157,9 @@ export default function GateControls({ gateId, scope }) {
       {error && <div role="alert" className="text-destructive" data-testid="gate-error">{error}</div>}
       {showArtifact && text && (
         <div className="max-h-64 overflow-auto rounded border border-border bg-muted/40 p-1.5" data-testid="gate-artifact-body">
-          <MarkdownViewer content={text} />
+          {needsDocument && !gateText(gate)
+            ? <pre className="whitespace-pre-wrap break-words">{text}</pre>
+            : <MarkdownViewer content={text} />}
         </div>
       )}
     </div>

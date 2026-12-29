@@ -1,7 +1,7 @@
 {
   "code": "COMP-V21-DECISIONS",
   "description": "[Decisions with inline actions and history](docs/features/COMP-V21-DECISIONS/plan.md)",
-  "status": "PLANNED",
+  "status": "IN_PROGRESS",
   "phase": "COMP-V21: Locked suite implementation",
   "position": 5,
   "created": "2026-12-29",

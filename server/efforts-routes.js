@@ -24,12 +24,13 @@ import { capture } from '../lib/roadmap-reader/snapshot.js';
 import { itemStatusOf } from '../lib/item-statuses.js';
 import { staleRoadmapRows } from '../lib/roadmap-stale.js';
 import { withShown } from '../lib/shown-status.js';
+import { taskAt, requestKey } from '../lib/decision-place.js';
 import { buildEfforts } from '../lib/efforts.js';
 import { createEffortSummarizer } from '../lib/effort-summaries.js';
 import { createSourceFileCache, readEffortsSources, resolveCite } from '../lib/efforts-sources.js';
 import { roadmapPathsOf } from '../lib/efforts-links-sources.js';
 import { jobRegistryDir } from '../lib/job-life.js';
-import { resolveOwnerQueueFile } from '../lib/owner-gates.js';
+import { resolveOwnerQueueFile, resolveOwnerQueueScript } from '../lib/owner-gates.js';
 import { createSourceCache } from './fleet-routes.js';
 import { isLoopbackRequest } from './loopback-guard.js';
 import { resolveProcessSources } from './process-routes.js';
@@ -110,6 +111,22 @@ export function defaultSummaryRunner(env, projectRoot) {
   };
 }
 
+// Task-scoped replies check the same projection as Monitor. A question can
+// still be open while its step was reassigned, retired or retried.
+export async function verifyDecisionTask(body, workspace, env = process.env, warn = console.warn) {
+  const task = body?.task;
+  if (!workspace?.root || task?.workspace !== workspace.id || task.src !== 'owner-queue' ||
+      task.id !== body.id || task.version !== body.version || task.unit !== body.unit) return false;
+  const scope = effortsPaths(env, workspace.root);
+  if (!folderOfProject(scope.opsRoot, workspace.root)) return false;
+  const src = await readEffortsSources({ ...scope, absent: absentSource(env), settings: effortsSettings(warn), warn });
+  if (!src.sources.asks.ok || !src.sources.waves.ok) return false;
+  const doc = buildEfforts(src);
+  const current = doc.waiting.find(r => requestKey(r) === requestKey(task));
+  return Boolean(current && current.action?.kind !== 'inspect' && current.effort === task.effort &&
+    current.step === task.step && taskAt(doc, task, workspace.id));
+}
+
 /** Returns true when mounted, false when skipped (remote mode). \`deps\` are for tests. */
 export function attachEffortsRoutes(app, { remote = false, env = process.env, deps = {} } = {}) {
   if (remote) return false;
@@ -147,7 +164,7 @@ export function attachEffortsRoutes(app, { remote = false, env = process.env, de
     }
     try {
       const scope = paths();
-      const src = await readEffortsSources({ ...scope, ownerQueueExpected: ownerQueueExpected(env, scope.ownerQueueFile), absent: absentSource(env), now: now(), since: since ?? null, settings: effortsSettings(warn), cache, loadSeats, warn, state });
+      const src = await readEffortsSources({ ...scope, answerWriter: existsSync(resolveOwnerQueueScript(env).script), ownerQueueExpected: ownerQueueExpected(env, scope.ownerQueueFile), absent: absentSource(env), now: now(), since: since ?? null, settings: effortsSettings(warn), cache, loadSeats, warn, state });
       lastSeats = src.seats;
       const summ = summarizerFor(scope.targetRoot);
       const { doc, plan } = summ.merge(buildEfforts(src), src);

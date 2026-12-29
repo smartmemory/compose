@@ -457,12 +457,13 @@ export async function answerOwner(body, { readers, env, ownerQueueFile = resolve
   catch { return rejected('the owner queue could not be read'); }
   const record = entry?.rec;
   if (record?.status === 'closed') return conflict(record);
-  if (record?.status !== 'open') return rejected('unknown id');
+  if (record?.status !== 'open' || record.kind === 'promise') return rejected('unknown id');
   if (!Number.isFinite(record.ts)) return rejected('question version unavailable');
   const version = versionOf(record, entry.line);
   const changed = 'This question changed. Refresh before answering.';
   // Versionless legacy clients can only answer a first posting.
   if ((entry.reused || b.version !== undefined) && b.version !== version) return rejected(changed);
+  if (b.unit !== undefined && b.unit !== (record.unit ?? null)) return rejected(changed);
   const group = groupOf(record.text);
   let answer;
   if (resolve) {
@@ -509,6 +510,7 @@ export function attachFleetRoutes(app, {
   ttlMs = TTL_MS,
   timeoutMs = TIMEOUT_MS,
   notifyStore = null,
+  verifyTask = null,
   ownerQueueFile = resolveOwnerQueueFile(env, getStartupRoot()),
   openPath = {},
 } = {}) {
@@ -561,6 +563,13 @@ export function attachFleetRoutes(app, {
   });
 
   app.post(OWNER_ANSWER_ROUTE, requireSensitiveOrPaired, async (req, res) => {
+    res.set('cache-control', 'no-store');
+    if (req.body?.task !== undefined) {
+      let current = false;
+      try { current = await verifyTask?.(req.body, req.workspace, env, warn); }
+      catch { warn('[fleet] could not check the current task before answering'); }
+      if (!current) return res.json({ reply: 'rejected', reason: 'This question or task changed or could not be verified. Refresh before answering.' });
+    }
     const reply = await answerOwner(req.body, {
       ownerQueueFile, readers,
       env,
@@ -570,7 +579,6 @@ export function attachFleetRoutes(app, {
         caches.sm_status.invalidate();
       },
     });
-    res.set('cache-control', 'no-store');
     if (reply.reply === 'unconfirmed') return res.status(503).json(reply);
     res.json(reply);
   });

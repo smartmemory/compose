@@ -372,6 +372,10 @@ The cockpit opens on **Monitor**. The sidebar groups destinations under **Operat
 
 The header includes the project switch, search (Cmd-K), alerts and the Launch, New and Display menus. Choose a **Work area** in Work in focus, All work or Plan next. Under Dependencies, Initiatives shows what can start, what is blocked and the longest remaining chain. `compose initiative-paths --json` prints the same reading. Page addresses still use `?view=first&tab=<page>`. Old Briefing, Map and Storylines links open Monitor, Dependencies and Flow. Escape from a room returns to Monitor.
 
+When **Waiting on a decision** appears on Monitor, open a task and select its question. Choose an option and confirm it, or type a reply and send it. **Return to task** shows which question was answered, the recorded task status and anything else still waiting. Answering a question leaves the task under the workflow’s control. If an approval document changes, review the new version in Decisions before approving.
+
+A revised question shows the latest wording and choices. If the same unit appears in multiple tasks, open its question directly. Compose leaves the attempt unspecified. If part of the question list cannot be read, replies pause until a complete reading. Choose **Retry** after the source is available.
+
 In **Monitor → Flow**, open an effort and focus or tap an underlined statement to read its source. Press Escape once to close the citation and again to return to the effort list. Switching projects clears the previous project's source readings when the next project reads its own evidence.
 
 Run `compose roadmap durability status` from an enrolled workspace root to check Git tracking and journal health. See [roadmap history and recovery](docs/features/COMP-ROOM-ROADMAP/durability.md) for local commits, portable history, private backups and fresh-clone recovery.

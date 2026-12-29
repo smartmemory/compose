@@ -36,7 +36,7 @@
     },
     "cite": {
       "type": "string",
-      "pattern": "^(ledger:\\d{4}-\\d{2}-\\d{2}:[A-Za-z0-9]+|verdict:[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9._-]+\\.md:\\d+|wave:[A-Za-z0-9][A-Za-z0-9._-]*#[A-Za-z0-9_-]+|ask:[^\\s]+|seat:[^\\s]+|map:[A-Za-z0-9]+|feature:[A-Z][A-Z0-9.-]*[A-Z0-9](#depends_on:[A-Z][A-Z0-9.-]*[A-Z0-9]@(roadmap|feature\\.json|links))?|stamp:[A-Za-z0-9][A-Za-z0-9._-]*)$",
+      "pattern": "^(ledger:\\d{4}-\\d{2}-\\d{2}:[A-Za-z0-9]+|verdict:[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9._-]+\\.md:\\d+|wave:[A-Za-z0-9][A-Za-z0-9._-]*#[A-Za-z0-9_-]+|(project-)?ask:[^\\s]+|seat:[^\\s]+|map:[A-Za-z0-9]+|feature:[A-Z][A-Z0-9.-]*[A-Z0-9](#depends_on:[A-Z][A-Z0-9.-]*[A-Z0-9]@(roadmap|feature\\.json|links))?|stamp:[A-Za-z0-9][A-Za-z0-9._-]*)$",
       "description": "COMP-OVERVIEW-1: every cite resolves through GET /api/efforts/cite. feature:<ID> is a roadmap feature (its heading, found by exact id in the source as it is now; else its feature.json code line; else unavailable); feature:<ID>#depends_on:<REF>@<roadmap|feature.json|links> is one recorded dependency in the named shape, resolved to the line that states it now, another recorded shape that still states it (said so), or unavailable, never a stored line unchecked; stamp:<UNIT> is the unit's lane stamp row."
     },
     "line": {
@@ -511,6 +511,19 @@
             "type": "string"
           },
           "version": { "type": "string" },
+          "text": { "type": "string" },
+          "step": { "type": "string", "description": "A unique unit across all efforts, never inferred from prose." },
+          "matchCount": { "type": "integer", "minimum": 2, "description": "Multiple tasks record this unit. No one task or attempt has been selected." },
+          "action": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "confirm"],
+            "properties": {
+              "kind": { "enum": ["choose", "reply", "resolve", "inspect"] },
+              "confirm": { "type": "boolean" },
+              "reason": { "type": "string" }
+            }
+          },
           "title": {
             "type": "string"
           },

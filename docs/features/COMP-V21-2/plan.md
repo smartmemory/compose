@@ -2,7 +2,7 @@
 
 [Roadmap](../../../ROADMAP.md) · [Record](feature.json) · [Release sequence](../COMP-ROOM-ACCEPTANCE/v2.1.md#release-sequence)
 
-**PLANNED** · Starts after · [COMP-V21-1](../COMP-V21-1/plan.md)
+**IN_PROGRESS** · Starts after · [COMP-V21-1](../COMP-V21-1/plan.md)
 
 Carry one selected project, feature, unit and attempt across Monitor, planning and execution.
 
@@ -16,6 +16,12 @@ Carry one selected project, feature, unit and attempt across Monitor, planning a
 [Roadmap planning and acceptance](../COMP-ROOM-ACCEPTANCE/roadmap-2a.md) runs in parallel. Keep the existing 2A–2D flow IDs. Use current read paths for independent UI work. The new approval and launch journey joins here through [COMP-V21-REPLAN](../COMP-V21-REPLAN/plan.md).
 
 Use the [implementation guide](../COMP-ROOM-ACCEPTANCE/v21-build.md) (existing), [parity register](../COMP-ROOM-ACCEPTANCE/v21-parity.csv) (existing) and [panel checks](../COMP-ROOM-ACCEPTANCE/v21-panels.csv) (existing). Work in order. File paths are relative to Compose at the guide’s baseline. Recheck against the accepted release before editing.
+
+### 2A · Monitor and Decisions
+
+- [x] Open a task with a confirmed question from [Monitor](../../../src/overview/TaskDecision.jsx) (new). Retain the workspace, step and recorded attempt on the round trip to [Decisions](../COMP-V21-DECISIONS/plan.md).
+- [x] Read the saved answer and the current status separately. A second question, a failed step or a waiting successor remains visible. Verify both Ready and Held in [browser checks](../../../e2e/decisions.spec.js) (new) without starting work.
+- [ ] Verify on the installed app with an isolated writable project and inspect live project data read-only. Track the interval and replay work separately below.
 
 ### 2A · Monitor, Flow and Fleet
 

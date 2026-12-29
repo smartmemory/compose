@@ -9,6 +9,7 @@ import SourceCite from '../components/first/shared/SourceCite.jsx';
 import EntityLink from '../components/shared/EntityLink.jsx';
 import { EffortHistory, StepDayLink } from './History.jsx';
 import { AlertCount, heldSteps } from './Alerts.jsx';
+import { TaskQuestions } from './TaskDecision.jsx';
 import { DraftButton } from './PlanNext.jsx';
 import { approvalsCount } from './Approvals.jsx';
 import { unreadWords } from '../components/cockpit/notify/notifyLogic.js';
@@ -278,11 +279,12 @@ export function EffortDetail({ e, open, choose, data, onNavigate }) {
   );
 }
 
-export function Detail({ p, e, open, data, plan, toggle, scope }) {
+export function Detail({ p, e, open, data, plan, toggle, scope, ...options }) {
   return (
     <>
       <State state={p.state} />
       <h2>{p.name}</h2>
+      <TaskQuestions {...options} {...{ p, e, data }} />
       {/* COMP-OVERVIEW-1: the step's line shows its source on hover, focus or click (the Briefing's own citation reader). */}
       <p className="ov-plain">
         <SourceCite text={p.text} cites={p.cites} />

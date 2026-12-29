@@ -4,6 +4,12 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 ## [Unreleased]
 
+- Show which other questions still hold the work alongside a saved answer in Decisions. An unread source stays unknown.
+
+- See a revised question once with its current choices. When a unit appears in several tasks, open the question directly without guessing the attempt. Decisions explains when replies are paused and which question an answer cleared.
+
+- Open a waiting task in Monitor, answer its question in Decisions and return to the same recorded attempt. See the saved answer, task status and remaining questions. Review a document and approve its exact revision in Decisions. When a reply is interrupted, Compose checks what was recorded before offering another send.
+
 - Show available Fleet readings and current questions while the remaining readers load. Keep previous counts visible during a refresh and label them. A stalled start check leaves capacity unknown.
 
 - Explain when a saved roadmap record belongs to another project. Open the original project explicitly or stay where you are. Keep map position through search, tools and browser refresh, and restore the reading position after visiting Fleet.

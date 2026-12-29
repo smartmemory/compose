@@ -1,6 +1,8 @@
 // The rail, drawer and Day share one reading. Key only the reader so a workspace
 // switch never borrows a count and never remounts the work inside the frame.
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { useNotifySources } from '../components/cockpit/notify/useNotifySources.js';
+import { waitingApprovals } from '../components/cockpit/notify/notifyLogic.js';
 import { useEfforts } from '../components/first/useEfforts.js';
 
 const Reading = createContext(null);
@@ -8,8 +10,10 @@ export const useRoomDecisions = () => useContext(Reading);
 
 function DecisionReader({ scope, publish }) {
   const { data, error, loading } = useEfforts();
-  const count = data?.waiting?.length;
-  const partial = !!error || data?.sources?.asks?.ok === false || (!loading && count == null);
+  const notify = useNotifySources();
+  const approvals = notify.loading ? null : waitingApprovals(notify.collected);
+  const count = (data?.waiting?.length ?? 0) + (approvals?.rows.length ?? 0);
+  const partial = !!error || data?.sources?.asks?.ok === false || (!loading && data?.waiting == null) || !!approvals?.unread.length;
   useEffect(() => {
     publish({ scope, count, partial, loading });
   }, [scope, count, partial, loading, publish]);

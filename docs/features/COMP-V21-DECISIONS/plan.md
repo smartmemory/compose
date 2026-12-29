@@ -2,7 +2,7 @@
 
 [Roadmap](../../../ROADMAP.md) · [Record](feature.json) · [V2.1 design](../COMP-ROOM-ACCEPTANCE/v2.1.md#decisions-in-place) · [Release guide](../COMP-ROOM-ACCEPTANCE/v21-build.md#decisions-in-place) · [Flow checks](../COMP-ROOM-ACCEPTANCE/flows.md#decisions-in-place)
 
-**PLANNED** · V2.1 · Begins after [shared navigation](../COMP-V21-1/plan.md). Build in parallel with Monitor. Coordinate revision checks with [3A](../COMP-V21-3/plan.md) and give [4A](../COMP-V21-4/plan.md) one surface for applicable decisions. Verify in [6A](../COMP-V21-6/plan.md).
+**IN_PROGRESS** · V2.1 · Begins after [shared navigation](../COMP-V21-1/plan.md). Build in parallel with Monitor. Coordinate revision checks with [3A](../COMP-V21-3/plan.md) and give [4A](../COMP-V21-4/plan.md) one surface for applicable decisions. Verify in [6A](../COMP-V21-6/plan.md).
 
 ## Experience
 
@@ -19,9 +19,17 @@ A person opening Decisions should be able to resolve the first item immediately.
 - [ ] Show waiting time and affected work first. Keep nearby blockers visible after an answer. Do not label a request resolved until its authoritative source confirms it. A reply cannot create a permanent rule or approve another operation.
 - [ ] Make each row usable by keyboard and touch, with clear focus after resolution, accessible names for actions and readable labels at 320 px and 200% zoom. Retain both previous Decisions addresses, project filtering, selection, browser history and direct links.
 
+## Monitor and Decisions checkpoint
+
+- [x] Distinguish questions, notices, project records and confirmed copies in [the request reader](../../../lib/decision-questions.js) (new). Disallow inline answers for conflicting and read-only sources. Show every allowed choice or a reply box directly on the row.
+- [x] Verify the selection again on submission. Read [the original posting](../../../server/decision-receipt.js) (new) after a lost reply or restart. [Browser checks](../../../e2e/decisions.spec.js) (new) use a disposable project, the real queue writer and the local records service. Cover cancel, changed attempts, new postings, one answer on a narrow screen, unreadable receipts, a failed step and a ready step.
+- [x] [Verify queue updates](../../../e2e/decision-queue.spec.js) (new). Treat the latest open posting as current. Count its explicitly marked copy only once. Explain paused replies and restore controls on a complete read. When a unit appears in several tasks, open the question without selecting an attempt.
+- [x] Review the exact approval version on the row. A changed document stays pending until the new version is reviewed. Check both the approval and the resulting saved revision.
+- [ ] Verify the installed workflow, remaining approval states and both historical views. Verify scope and replacement evidence in In effect and restore the filtered position in History. This checkpoint does not close all three journeys.
+
 ## Implementation and proof
 
-1. [ ] Create `docs/features/COMP-V21-DECISIONS/decision-contract.json` (new) before extending service responses. Reference [work identity](../COMP-WORK-CONTROL-1/assignment-contract.json) and [execution evidence](../COMP-WORK-CONTROL-1/execution-contract.json) (existing). Retain the authority of each source. Return permitted actions and confirmation requirements explicitly. Read-only history must never become an answer endpoint.
+1. [x] Create the [decision contract](decision-contract.json) (new) before extending service responses. Reference [work identity](../COMP-WORK-CONTROL-1/assignment-contract.json) and [execution evidence](../COMP-WORK-CONTROL-1/execution-contract.json) (existing). Retain the authority of each source. Return permitted actions and confirmation requirements explicitly. Read-only history must never become an answer endpoint.
 2. [ ] Reuse `lib/efforts.js`, `lib/decisions-feed.js`, `server/fleet-routes.js`, `server/decisions-routes.js` and `server/review-evidence-routes.js` (existing). Join by source and stable identity within scope. Preserve the existing answer, review and gate operations. Use a common response for counts, stale reads and source failures. Do not add a second decision store.
 3. [ ] Integrate `src/overview/Overview.jsx`, `src/overview/Approvals.jsx`, `src/components/first/shared/WaitingOnYou.jsx`, `src/components/cockpit/notify/GateControls.jsx` and `src/components/cockpit/DecisionsPane.jsx` (existing). Reuse working controls and linked evidence. Keep Alerts, day counts and the compact rail consistent on success, partial reads and refresh.
 4. [ ] Verify [126–128](../COMP-ROOM-ACCEPTANCE/flows.md#decisions-in-place) and [P83–P85](../COMP-ROOM-ACCEPTANCE/v21-panels.csv) with `test/ui/first-unfold.test.jsx`, `test/ui/waiting-approvals.test.jsx`, `test/ui/decisions-pane.test.jsx` (existing) and `e2e/decisions.spec.js` (new). Keep 007, 030, 054, 063, 069 and 086 intact. Use a disposable workspace and real local services. Check the recorded result after restart and compare the receipt with the visible row.

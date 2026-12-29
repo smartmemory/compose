@@ -38,7 +38,10 @@ export function useEfforts({ since = null, pollMs = EFFORTS_POLL_MS, enabled = t
   const prev = useRef(null);
   const live = useRef(true);
 
+  // An old in-flight poll must never put an answered request back.
+  const latest = useRef(0);
   const load = useCallback(async () => {
+    const sequence = ++latest.current;
     const url = EFFORTS_URL + (since ? '?since=' + encodeURIComponent(since) : '');
     try {
       const res = await wsFetch(url);
@@ -47,14 +50,14 @@ export function useEfforts({ since = null, pollMs = EFFORTS_POLL_MS, enabled = t
         throw new Error(said?.code === 'WorkspaceIdCollision' && said.error ? said.error : 'HTTP ' + res.status);
       }
       const data = await res.json();
-      if (!live.current) return;
+      if (!live.current || sequence !== latest.current) return;
       const changed = changedKeys(prev.current, data);
       prev.current = data;
       setState((s) => ({ data, error: null, loading: false, changed, version: s.version + 1 }));
     } catch (e) {
       const why = String(e?.message ?? e);
       console.warn('[efforts] WARNING the efforts feed could not be read (' + why + '): ' + (prev.current ? 'showing the last payload' : 'nothing to show yet'));
-      if (live.current) setState((s) => ({ ...s, error: why, loading: false, changed: new Set() }));
+      if (live.current && sequence === latest.current) setState((s) => ({ ...s, error: why, loading: false, changed: new Set() }));
     }
   }, [since]);
 

@@ -179,3 +179,29 @@ it('the phone shows the same change and opens no second window', async () => {
   expect(screen.queryByRole('link')).toBeNull();
   expect(screen.getAllByText('Read this version').length).toBe(2);
 });
+
+it('a document reading for an earlier version cannot enable approval on the current gate', async () => {
+  // The gate list has advanced while the change reader still returns its previous revision.
+  const resolveGate = vi.fn();
+  const open = gate => <NavigationContext.Provider value={{ resolveGate, gateOf: () => ({ gate, actionable: true }) }}>
+    <GateControls gateId={ID} scope="ws-1" confirmApproval />
+  </NavigationContext.Provider>;
+  const { rerender } = render(open({ ...GATE, reviewVersion: 'two' }));
+  expect((await screen.findByTestId('gate-change-lines')).textContent).toMatch(/second line/);
+  await screen.findByText(/The file changed/);
+  const approve = screen.getByTestId('gate-approve');
+  expect(approve.disabled).toBe(true);
+  fireEvent.click(approve);
+  expect(screen.queryByTestId('gate-confirm')).toBeNull();
+  expect(screen.queryByTestId('gate-artifact-body')).toBeNull();
+  expect(resolveGate).not.toHaveBeenCalled();
+  answers[API + '/change'] = reply({ reviewVersion: 'three' }, 'third line\n', H3);
+  rerender(open({ ...GATE, reviewVersion: 'three' }));
+  await screen.findByText(/third line/);
+  fireEvent.click(screen.getByText('Review latest version'));
+  expect((await screen.findByTestId('gate-artifact-body')).textContent).toContain('third line');
+  expect(approve.disabled).toBe(false);
+  fireEvent.click(approve);
+  expect(screen.getByTestId('gate-confirm').textContent).toContain('three');
+  expect(resolveGate).not.toHaveBeenCalled();
+});

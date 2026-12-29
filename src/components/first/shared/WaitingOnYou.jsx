@@ -1,87 +1,134 @@
-/**
- * WaitingOnYou.jsx — COMP-EFFORTS-UNFOLD-1 (N5): every open owner ask with its options as buttons, answered through the existing owner-answer route.
- * COMP-OVERVIEW-4: an option is confirmed before anything is sent (Cancel sends nothing); a refusal says nothing was recorded,
- * and a 401 offers the browser's sign-in (device pairing, /m/pair, which brings the tab back here).
- */
-import { useState } from 'react';
-import { answerOwner } from '../../cockpit/notify/useNotifyState.js';
+// The task link selects one posting. A later posting with the same short ID
+// starts with a blank editor and cannot inherit a draft or a confirmation.
+import { useEffect, useRef, useState } from 'react';
+import { CheckCircle2, MessageSquareText } from 'lucide-react';
+import { requestKey } from '../../../../lib/decision-place.js';
+import { stripTag } from '../../../../lib/owner-queue-class.js';
+import { useAnswer, refusedBeforeWrite } from './useAnswer.js';
 import { pairLinkBackTo } from '../../../lib/wsFetch.js';
 import { changeIdOf, useEffortsContext } from './EffortsContext.js';
 import AskFacts from '../../shared/AskFacts.jsx';
 import Rewrite from './Rewrite.jsx';
 import SourceCite from './SourceCite.jsx';
 
-/**
- * COMP-OVERVIEW-4 (Astra r3): only a sign-in refusal (401, 403) is answered by the auth gate before the answer route runs,
- * so only then can the page promise that nothing was recorded. A 500, a lost response or an unreadable reply may follow a
- * write, so the page says it could not confirm the answer instead.
- */
-export function refusedBeforeWrite(status) {
-  return status === 401 || status === 403;
-}
+export { refusedBeforeWrite };
 
-export default function WaitingOnYou({ waiting = [], empty = 'Nothing waits on you.' }) {
-  const ctx = useEffortsContext();
-  const [phase, setPhase] = useState({});
-  const [pending, setPending] = useState({});
-  const revision = a => JSON.stringify([a.id, a.version]);
-  const ask = (a, o) => setPending((p) => ({ ...p, [revision(a)]: o }));
-  const cancel = (a) => setPending((p) => { const n = { ...p }; delete n[revision(a)]; return n; });
-  const send = async (a, o) => {
-    cancel(a);
-    setPhase((p) => ({ ...p, [revision(a)]: { phase: 'sending', label: o.label } }));
-    const r = await answerOwner(a.id, { version: a.version, choice: o.value }, { answerText: o.label });
-    setPhase((p) => ({ ...p, [revision(a)]: { ...(r ?? { phase: 'error', reason: 'no reply' }), label: o.label } }));
+const describe = row => stripTag(row.title || row.id);
+const keyOf = (workspace, row) => JSON.stringify([workspace, requestKey(row), row.step, row.effort]);
+const direct = (row) => row.action ?? (row.src === 'owner-queue' && row.options?.length
+  ? { kind: 'choose', confirm: true } : { kind: 'inspect', reason: 'Open the source to review this request.' });
+
+export default function WaitingOnYou({ waiting = [], empty = 'Nothing waits on you.', workspace, decision, blocked, onRecorded, bindTask }) {
+  const [receipt, setReceipt] = useState(null);
+  const note = useRef(null);
+  const selected = decision && waiting.find(r => requestKey(r) === requestKey(decision)
+    && r.effort === decision.effort && r.step === decision.step);
+  const order = selected ? [selected, ...waiting.filter(r => r !== selected)] : waiting;
+  const rows = order.filter(r => keyOf(workspace, r) !== receipt?.key);
+  // Keep the receipt in place of the answered row until its refreshed source
+  // catches up. A new posting, including one with the same ID, has its own editor.
+  const awaitingRefresh = rows.length !== order.length;
+  const saved = (row, answer) => {
+    setReceipt({ key: keyOf(workspace, row), title: describe(row), answer, row });
+    onRecorded?.();
   };
+  useEffect(() => { note.current?.focus({ preventScroll: true }); }, [receipt]);
   return (
-    <section aria-label="Waiting on you" data-testid="waiting-on-you" className="space-y-1">
-      <h3 className="text-[11px] uppercase tracking-wide text-muted-foreground">Waiting on you</h3>
-      {waiting.length === 0 && <p className="text-[13px] text-muted-foreground">{empty}</p>}
-      {waiting.map((a) => {
-        const ph = phase[revision(a)];
-        const busy = ph?.phase === 'sending' || ph?.phase === 'accepted';
-        const sure = pending[revision(a)];
-        const repeats = !a.line?.text || a.line.text === a.title || a.line.text.startsWith(a.title + ' (holds ');
-        return (
-          <div key={revision(a)} data-testid={'ask-' + a.id} className="flex items-start gap-3 rounded border border-amber-500/40 bg-amber-500/5 p-2">
-            <div className="min-w-0 flex-1">
-              {/* 007: the reading's line repeats the question; it stands once, and carries the source itself */}
-              {repeats
-                ? <Rewrite changeId={changeIdOf(ctx, 'ask:' + a.id)} className="text-[13px] font-medium text-foreground"><SourceCite text={a.title} cites={a.line?.cites ?? []} /></Rewrite>
-                : <><div className="text-[13px] font-medium text-foreground">{a.title}</div>
-                  <Rewrite changeId={changeIdOf(ctx, 'ask:' + a.id)} className="text-[12px] text-muted-foreground"><SourceCite text={a.line.text} cites={a.line.cites ?? []} /></Rewrite></>}
-              <AskFacts row={{ ...a, default: a.recommended }} answered={ph?.phase === 'accepted' || ph?.phase === 'conflict'} others={waiting} />
-              <div className="mt-1 flex flex-wrap gap-1">
-                {(a.options ?? []).map((o) => (
-                  <button key={o.value} type="button" disabled={busy || !!sure} aria-pressed={sure?.value === o.value} onClick={() => ask(a, o)}
-                    className="rounded border border-border px-2 py-0.5 text-[12px] hover:bg-muted disabled:opacity-50">{o.label}</button>
-                ))}
-                {(a.options ?? []).length === 0 && <span className="text-[12px] text-muted-foreground">No options listed: answer it in the notify inbox.</span>}
-              </div>
-              {sure && <div role="group" aria-label={'Confirm your answer to ' + a.title} data-testid={'ask-confirm-' + a.id} className="mt-1 flex flex-wrap items-center gap-2 text-[12px]">
-                <span>Send "{sure.label}" as your answer?</span>
-                <button type="button" data-testid="ask-confirm-send" onClick={() => send(a, sure)}
-                  className="rounded border border-amber-500/60 bg-amber-500/10 px-2 py-0.5 font-medium hover:bg-amber-500/20">Send</button>
-                <button type="button" data-testid="ask-confirm-cancel" onClick={() => cancel(a)}
-                  className="rounded border border-border px-2 py-0.5 hover:bg-muted">Cancel</button>
-              </div>}
-              {ph && <p role="status" className="mt-1 text-[11px] text-muted-foreground">
-                {ph.phase === 'sending' && 'Sending "' + ph.label + '"…'}
-                {ph.phase === 'accepted' && 'Sent "' + ph.label + '". It leaves this list on the next refresh.'}
-                {ph.phase === 'conflict' && 'Already answered elsewhere' + (ph.winning ? ': "' + ph.winning + '"' : '') + '.'}
-                {ph.phase === 'rejected' && 'The answer was rejected: ' + ph.reason + '.'}
-                {ph.phase === 'error' && (refusedBeforeWrite(ph.status)
-                  ? 'The answer did not go through: ' + ph.reason + '. Nothing was recorded.'
-                  : "Couldn't confirm your answer. Refresh Decisions before trying again.")}
-              </p>}
-              {ph?.phase === 'error' && ph.status === 401 && <p className="mt-1 text-[11px]" data-testid={'ask-signin-' + a.id}>
-                This browser is not signed in to answer. <a className="underline" href={pairLinkBackTo(window.location.pathname + window.location.search)}>Pair this browser</a> (run <code>compose remote pair</code> for a pairing link), then answer again.
-              </p>}
-            </div>
-            <div data-slot="sketch" aria-hidden="true" className="h-10 w-16 shrink-0" />
-          </div>
-        );
+    <section aria-label="Waiting on you" data-testid="waiting-on-you" className="decision-list">
+      <h2>Needs you <span>{rows.length}</span></h2>
+      {receipt && <div role="status" className="recorded-answer" tabIndex={-1} ref={note}
+        data-testid={awaitingRefresh ? 'ask-' + receipt.row.id : 'decision-receipt'}>
+        <CheckCircle2 /><div><b>Decision recorded</b> · {receipt.title}<br />{receipt.answer}
+          {blocked ? <p>Other questions could not be verified. Refresh to check what still waits.</p> :
+            <AskFacts row={receipt.row} answered others={rows} />}
+        </div>
+      </div>}
+      {decision && !selected && !receipt && !blocked && <p role="status">
+        The original question changed or closed. Return to the task to check the outcome.
+      </p>}
+      {!rows.length && !receipt && !decision && <p className="muted">{empty}</p>}
+      {rows.map(row => {
+        const task = row === selected ? decision : bindTask?.(row);
+        // Rechecking the same posting preserves the draft. A new attempt starts empty.
+        const key = JSON.stringify([keyOf(workspace, row), task?.run, task?.runStep, task?.number, task?.at]);
+        return <Request key={key} {...{ row, task, saved }} selected={row === selected}
+          blocked={blocked || (decision && !selected && decision.id === row.id)} />;
       })}
     </section>
+  );
+}
+
+function Request({ row, selected, task, blocked, saved }) {
+  const ctx = useEffortsContext();
+  const heading = useRef(null);
+  const action = direct(row);
+  const { resolve, uncertain, off, phase, draft, setDraft, pending, confirm, check, send, offer } =
+    useAnswer({ row, task, action, blocked, saved });
+  const repeats = !row.line?.text || row.line.text === row.title || row.line.text.startsWith(row.title + ' (holds ');
+  const label = describe(row);
+  const change = changeIdOf(ctx, 'ask:' + row.id);
+  useEffect(() => { if (selected) heading.current?.focus({ preventScroll: true }); }, [selected]);
+
+  return (
+    <article className="decision-request" data-selected={selected || undefined} data-testid={'ask-' + row.id}>
+      <div className="decision-copy">
+        <h3 ref={heading} tabIndex={-1} data-request={requestKey(row)}>
+          {repeats ? <Rewrite changeId={change}><SourceCite text={label} cites={row.line?.cites ?? []} /></Rewrite> : label}
+        </h3>
+        {!repeats && <Rewrite changeId={change}><SourceCite text={row.line.text} cites={row.line.cites ?? []} /></Rewrite>}
+        <AskFacts row={{ ...row, default: row.recommended }} />
+        {row.text && stripTag(row.text) !== label && <details>
+          <summary>Full request</summary><p>{row.text}</p>
+        </details>}
+      </div>
+      <div className="decision-action">
+        {resolve && <small>Record a resolution only after completing the work. This closes the alert.</small>}
+        {action.kind === 'inspect' && <span className="muted">{action.reason}</span>}
+        {action.kind === 'choose' && <div className="answer-options">
+          {row.options.map(o => (
+            <button key={o.value} type="button" disabled={off || !!pending} aria-pressed={pending?.value === o.value}
+              onClick={() => offer(o)}>{o.label}</button>
+          ))}
+        </div>}
+        {(action.kind === 'reply' || resolve) && (
+          <div className="answer-inline">
+            <textarea rows={2} disabled={off || !!pending} aria-label={'Answer ' + label}
+              maxLength={resolve ? 300 : 1000} placeholder={resolve ? 'How was this resolved?' : 'Your reply'}
+              value={draft} onChange={e => setDraft(e.target.value)} />
+            <button type="button" disabled={off || !!pending || !draft.trim()} onClick={() => offer({ label: draft.trim() })}>
+              <MessageSquareText /> {resolve ? 'Resolve' : 'Send'}
+            </button>
+          </div>
+        )}
+        {pending && <div role="group" aria-label={'Confirm your answer to ' + label} data-testid={'ask-confirm-' + row.id} className="answer-confirm">
+          <span>Send "{pending.label}" as your answer?</span>
+          <button type="button" disabled={off} data-testid="ask-confirm-send" onClick={() => send(pending)}>Send</button>
+          <button type="button" data-testid="ask-confirm-cancel" onClick={() => confirm(null)}>Cancel</button>
+        </div>}
+        {phase && <AnswerStatus {...{ phase, row, uncertain, check }} />}
+      </div>
+    </article>
+  );
+}
+
+function AnswerStatus({ phase, row, uncertain, check }) {
+  return (
+    <>
+        <p role="status">
+          {phase.phase === 'sending' && 'Sending "' + phase.label + '"…'}
+          {phase.phase === 'checking' && 'Checking the original question…'}
+          {phase.phase === 'open' && 'The question is still open. Review your reply before sending again.'}
+          {phase.phase === 'accepted' && 'Sent "' + phase.label + '". It leaves this list on the next refresh.'}
+          {phase.phase === 'conflict' && 'Already closed elsewhere' + (phase.winning ? ': "' + phase.winning + '"' : '') + '.'}
+          {phase.phase === 'rejected' && 'The answer was rejected. ' + phase.reason}
+          {phase.phase === 'error' && (refusedBeforeWrite(phase.status)
+            ? 'The answer did not go through: ' + phase.reason + '. Nothing was recorded.'
+            : "Couldn't confirm your answer. Refresh Decisions before trying again.")}
+        </p>
+        {uncertain && row.version && <button type="button" onClick={check}>Check answer</button>}
+        {phase?.status === 401 && <p data-testid={'ask-signin-' + row.id}>
+          This browser is not signed in to answer. <a className="underline" href={pairLinkBackTo(window.location.pathname + window.location.search)}>Pair this browser</a> (run <code>compose remote pair</code> for a pairing link), then answer again.
+        </p>}
+    </>
   );
 }

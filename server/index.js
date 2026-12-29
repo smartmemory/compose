@@ -29,7 +29,7 @@ import { attachUnitRecordRoutes } from './unit-record-routes.js';
 import { attachReviewEvidenceRoutes } from './review-evidence-routes.js';
 import { attachLaunchScopeRoutes } from './launch-scope-routes.js';
 import { attachRibbonRoutes } from './ribbon-routes.js';
-import { attachEffortsRoutes } from './efforts-routes.js';
+import { attachEffortsRoutes, verifyDecisionTask } from './efforts-routes.js';
 import { attachInitiativePathsRoutes } from './initiative-paths-routes.js';
 import { attachDecisionsRoutes } from './decisions-routes.js';
 import { attachStratumUiRoutes, stratumUiAvailable } from './stratum-ui-routes.js';
@@ -322,7 +322,7 @@ app.use((req, res, next) => workspaces.handle(req, res, next));
 // COMPOSE-OPS-TAB-1: read-only Ops status pages (absent when the dir is absent).
 attachOpsStatusRoutes(app, { remote: remoteMode });
 // COMP-COCKPIT-12: GET /api/fleet (read-only Fleet view; behind the remote auth gate, loopback otherwise).
-attachFleetRoutes(app, { notifyStore: attachNotifyStateRoutes(app) }); // NOTIFY-ACTIONS-1: /api/notify/state, its list on /api/fleet, POST /api/fleet/owner-answer
+attachFleetRoutes(app, { verifyTask: verifyDecisionTask, notifyStore: attachNotifyStateRoutes(app) }); // NOTIFY-ACTIONS-1: /api/notify/state, its list on /api/fleet, POST /api/fleet/owner-answer
 // COMP-COCKPIT-13: GET /api/process (read-only Process view data; loopback only, absent in remote mode).
 attachProcessRoutes(app, { remote: remoteMode });
 // COMP-COCKPIT-UNIT-INDEX-1: GET /api/units/index (one per-unit index of the stamp files; loopback only, absent in remote mode).

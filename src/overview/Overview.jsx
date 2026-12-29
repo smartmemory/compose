@@ -12,6 +12,8 @@ import {
   X,
 } from 'lucide-react';
 import ProjectWork from './ProjectWork.jsx';
+import { requestKey, taskAt, taskDecision } from '../../lib/decision-place.js';
+import { BlockedTasks, DecisionOrigin } from './TaskDecision.jsx';
 import { DecisionsUnread } from './DecisionsUnread.jsx';
 import { Approvals } from './Approvals.jsx';
 import { openAlertsTray } from '../components/cockpit/notify/NotifyChip.jsx';
@@ -57,7 +59,7 @@ export function Overview(props) {
   return <OverviewView {...props} refresh={refresh} handoffs={handoffs} roadmap={roadmap} />;
 }
 
-export function OverviewView({ data, handoffs, roadmap = null, refresh, busy, error, page = 'home', go: goPage, mode = 'dark', renderPage, onNavigate, onOpenRooms, shell = null, alerts = null, approvals = undefined, initiatives = null, initiative = null, setInitiative: pickInitiative, hidden = false, asked = 0, workspace, workspaceId, pending = null }) {
+export function OverviewView({ data, handoffs, roadmap = null, refresh, busy, error, page = 'home', go: goPage, decision = null, mode = 'dark', renderPage, onNavigate, onOpenRooms, shell = null, alerts = null, approvals = undefined, initiatives = null, initiative = null, setInitiative: pickInitiative, hidden = false, asked = 0, workspace, workspaceId, pending = null }) {
   const [stack, setStack] = useState([]);
   const [initiativeView, setInitiativeView] = useState(null);
   const [state, setState] = useKeptFilter(['overview', 'status'], 'all');
@@ -66,6 +68,15 @@ export function OverviewView({ data, handoffs, roadmap = null, refresh, busy, er
   const [drafts, setDrafts] = useState({});
   const [area, pick] = useKeptFilter(['overview', 'area']);
   const root = useRef(null);
+  // A shared unit can lead straight to the question, never to an arbitrary attempt.
+  const pendingQuestion = useRef(null);
+  useEffect(() => {
+    const key = pendingQuestion.current;
+    if (!key || page !== 'review') return;
+    pendingQuestion.current = null;
+    const target = [...root.current.querySelectorAll('[data-request]')].find(el => el.dataset.request === key);
+    target?.focus();
+  }, [page]);
   // An area that a refresh no longer reports is dropped, never kept as a silent empty scope.
   useEffect(() => {
     if (data && area && !data.areas?.some((a) => a.id === area)) pick('');
@@ -104,6 +115,17 @@ export function OverviewView({ data, handoffs, roadmap = null, refresh, busy, er
     pageShown.current = page;
     setStack((old) => (old.length ? [] : old));
   }, [page]);
+  // On a return, resolve the exact task from this reading, never the first matching short code.
+  const restored = useRef(null);
+  useEffect(() => {
+    if (!decision || page === 'review') { restored.current = null; return; }
+    if (!data || restored.current === decision) return;
+    const task = taskAt(data, decision, workspaceId);
+    if (!task) return;
+    restored.current = decision;
+    const opener = [...(root.current?.querySelectorAll('[data-focus]') ?? [])].find(el => el.dataset.focus === 'blocked-' + task.p.id);
+    setStack([{ kind: 'Step', ...task, back: { opener, scroll: 0 } }]);
+  }, [data, decision, page, workspaceId]);
   const answered = useRef(asked);
   useEffect(() => {
     if (answered.current === asked) return;
@@ -156,6 +178,20 @@ export function OverviewView({ data, handoffs, roadmap = null, refresh, busy, er
     workspace: data?.workspace ?? workspace,
     workspaceId,
     checkingDecisions: !data && !error,
+    decision,
+    openQuestion: row => {
+      pendingQuestion.current = requestKey(row);
+      go('review');
+    },
+    decide: (row, p) => {
+      setStack([]);
+      goPage?.('review', taskDecision(workspaceId, row, p));
+      toTop();
+    },
+    back: () => {
+      if (history.state?.decisionBack === location.search) history.back();
+      else goPage?.('home', decision);
+    },
     refresh: data ? refresh : null,
     busy,
     error,
@@ -182,7 +218,10 @@ export function OverviewView({ data, handoffs, roadmap = null, refresh, busy, er
     setInitiative,
     initiativeView,
     setInitiativeView,
-    closeDrawer: () => setStack([]),
+    closeDrawer: () => {
+      setStack([]);
+      if (decision && page !== 'review') goPage?.(page, null, true);
+    },
   };
   return (
     <div ref={root} className={'ov ' + mode} data-testid={hidden ? 'first-screen-kept' : 'first-screen'} data-page={page}>
@@ -226,6 +265,12 @@ export function OverviewView({ data, handoffs, roadmap = null, refresh, busy, er
           {(page === 'home' || page === 'work') && <Handoffs {...props} />}
           {page === 'work' && handoffs?.editor && <Relationships key={handoffs.workspace} handoffs={handoffs} />}
           {page === 'home' && <LatestChange roadmap={roadmap} workspaceId={workspaceId} onNavigate={onNavigate} />}
+          {decision && page !== 'review' && !taskAt(data, decision, workspaceId) && (
+            <p className="caution" role="alert">The original task or attempt is unavailable. No other task was opened.
+              <button onClick={() => goPage?.(page, null, true)}>Dismiss</button>
+            </p>
+          )}
+          {page === 'home' && <BlockedTasks {...props} />}
           <Content {...props} />
         </main>}
       </div>
@@ -297,15 +342,16 @@ function Content(props) {
   if (page === 'plan') return <Dependencies {...props} />;
   if (page === 'review')
     return (
-      <section className="narrow" data-testid="overview-decisions">
+      <section className="decision-desk" data-testid="overview-decisions">
+        {props.decision && <DecisionOrigin {...props} />}
+        {data.workElsewhere && <p className="caution" role="alert">These operations belong to another project. Open that project to answer its questions.</p>}
         {data.asksUnread && <DecisionsUnread data={data} refresh={props.refresh} busy={props.busy} />}
-        <Approvals approvals={props.approvals} />
-        {data.asks != null && (data.asksAbsent && !data.asks.length ? (
+        {data.asks != null && (data.asksAbsent && !data.asks.length && !props.decision && !props.approvals?.rows.length ? (
           <p className="muted">No decisions are recorded for this project yet.</p>
         ) : (
           <div className="ov-plain">{renderPage?.('review')}</div>
         ))}
-        <p className="muted">Held work can still require a fix or a review by someone else.</p>
+        <Approvals approvals={props.approvals} onNavigate={props.onNavigate} workspaceId={props.workspaceId} />
       </section>
     );
   return null;
@@ -334,6 +380,7 @@ function Drawer(props) {
     ref.current.scrollTop = popped?.back?.scroll ?? 0;
     if (popped?.back?.opener?.isConnected) return popped.back.opener.focus();
     (
+      ref.current.querySelector('.drawer>div:not([hidden]) .decision-result') ||
       ref.current.querySelector('.drawer>div:not([hidden]) input') || ref.current.querySelector('.close')
     )?.focus();
   }, [stack]);
@@ -344,10 +391,10 @@ function Drawer(props) {
       data-testid="overview-drawer"
       onCancel={(e) => {
         e.preventDefault();
-        setStack([]);
+        props.closeDrawer();
       }}
       onClick={(e) => {
-        if (e.target === ref.current) setStack([]);
+        if (e.target === ref.current) props.closeDrawer();
       }}
     >
       <div className="drawer">
@@ -360,7 +407,7 @@ function Drawer(props) {
           ) : (
             <h3>{layer.kind === 'Effort' ? '' : layer.kind}</h3>
           )}
-          <button className="close" aria-label="Close" onClick={() => setStack([])}>
+          <button className="close" aria-label="Close" onClick={props.closeDrawer}>
             <X />
           </button>
         </div>

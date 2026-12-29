@@ -17,6 +17,7 @@
  * - COMP-OVERVIEW-2: the shell keeps this screen mounted but hidden behind a room (React Activity: its effects stop, its state
  *   stays), so Back or Esc returns to the same page, filter, drawer, scroll and focus. `hidden` draws no rail or header.
  */
+import { decisionSearch, readDecision, taskAt, taskDecision } from '../../../lib/decision-place.js';
 import { isRemoteMode } from '../../lib/wsUrl.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -72,11 +73,11 @@ export function searchWithPage(search, page) {
 }
 
 /** Write the page, and the initiative shown on Dependencies, into the URL. False while the URL still names another view (the shell has not moved it yet). */
-function writePage({ page, pick }, how) {
+function writePage({ page, pick, decision }, how) {
   if (typeof window === 'undefined') return true;
   const view = new URLSearchParams(window.location.search).get('view');
   if (view && view !== 'first') return false;
-  const next = searchWithInitiative(searchWithPage(window.location.search, page), pick);
+  const next = decisionSearch(searchWithInitiative(searchWithPage(window.location.search, page), pick), decision);
   if (next !== window.location.search) {
     const url = window.location.pathname + next + window.location.hash;
     if (how === 'pushState') pushUrl(url);
@@ -102,7 +103,7 @@ function useShellTheme() {
 /** What a URL shows: its page and, on Dependencies only, its initiative pick. */
 function shownBy(search) {
   const page = overviewPageFromSearch(search);
-  return { page, pick: page === 'plan' ? initiativeFromSearch(search) : null };
+  return { page, decision: readDecision(search), pick: page === 'plan' ? initiativeFromSearch(search) : null };
 }
 
 /** -> {page, pick, go(page), choose(pick | null)}. `pick` null is the effort view. */
@@ -168,10 +169,15 @@ function useOverviewPage(search) {
       window.removeEventListener('popstate', onPop);
     };
   }, []);
-  const go = useCallback((p) => {
-    if (!OVERVIEW_PAGES.includes(p)) return;
-    setAt({ page: p, pick: null });
-    writePage({ page: p, pick: null }, 'pushState');
+  const go = useCallback((page, decision = null, replace = false) => {
+    if (!OVERVIEW_PAGES.includes(page)) return;
+    const next = { page, pick: null, decision };
+    const fromTask = decision && page === 'review' && ['home', 'work', 'plan'].includes(shown.current.page);
+    if (fromTask) writePage({ ...shown.current, decision }, 'replaceState');
+    setAt(next);
+    writePage(next, replace ? 'replaceState' : 'pushState');
+    const { decisionBack, ...other } = history.state ?? {};
+    if (fromTask || decisionBack) history.replaceState(fromTask ? { ...other, decisionBack: location.search } : other, '');
   }, []);
   const choose = useCallback((pick) => {
     setAt({ page: 'plan', pick });
@@ -214,7 +220,7 @@ function basename(root) {
 }
 
 function OverviewHost({ workspaceKey, workspaceName, project, onOpenRoom, onNavigate, onOpenRooms, search, pollMs, since: sinceProp, shell, hidden }) {
-  const { page, pick, asked, go, choose } = useOverviewPage(search);
+  const { page, pick, decision, asked, go, choose } = useOverviewPage(search);
   const root = useRef(null);
   useKeptPlace(root);
   const mode = useShellTheme();
@@ -241,6 +247,10 @@ function OverviewHost({ workspaceKey, workspaceName, project, onOpenRoom, onNavi
     }
   }, [efforts.refresh, initiatives.refresh]);
   const { data, error, loading, changed, version } = efforts;
+  const lastRead = useRef(null);
+  useEffect(() => {
+    if (data?.sources?.asks?.ok) lastRead.current = data.asOf;
+  }, [data]);
   useEffect(() => {
     if (!data?.projectWork) return;
     window.addEventListener('compose:feature-created', efforts.refresh);
@@ -248,14 +258,22 @@ function OverviewHost({ workspaceKey, workspaceName, project, onOpenRoom, onNavi
   }, [data?.projectWork, efforts.refresh]);
   const ctx = useMemo(() => ({ changed, version, openRoom: onOpenRoom }), [changed, version, onOpenRoom]);
   const view = useMemo(
-    () => (data ? model(workspaceName || 'Compose', data, fleet.data, fleet) : null),
+    () => (data ? { ...model(workspaceName || 'Compose', data, fleet.data, fleet), lastDecisions: lastRead.current } : null),
     [data, fleet, workspaceName],
   );
   // COMP-OVERVIEW-1 (plan section 3): the shell's one search (Cmd-K) finds this workspace's efforts and steps; the
   // entry is taken back on unmount, so a workspace switch never leaves the old workspace's work in the search.
   const work = data?.workElsewhere ? null : view?.efforts; // another project's waves stay out of this project's search (A13-F10)
   useEffect(() => (work ? publishOverviewWork(workspaceKey, work) : undefined), [workspaceKey, work]);
-  const renderPage = (p) => (p === 'review' ? <WaitingOnYou waiting={data?.waiting ?? []} empty={approvals && !approvals.rows.length && !approvals.unread.length ? undefined : 'No questions wait on you.'} /> : null);
+  const renderPage = (p) => (p === 'review' ?
+    <WaitingOnYou key={JSON.stringify([workspaceKey, decision])} waiting={data?.waiting ?? []} workspace={workspaceKey} decision={decision}
+      blocked={!!error || !!view?.asksUnread || !!view?.workElsewhere || !!(decision && !taskAt(view, decision, workspaceKey))}
+      bindTask={row => {
+        if (!row.step) return null;
+        const piece = view.efforts.find(e => e.id === row.effort)?.pieces.find(p => p.id === row.step && p.unit === row.unit);
+        return taskDecision(workspaceKey, row, piece);
+      }}
+      onRecorded={efforts.refresh} empty={approvals && !approvals.rows.length && !approvals.unread.length && !view?.asksUnread ? undefined : 'No questions wait on you.'} /> : null);
   const pending = view ? null : loading ? (
     'Reading what is being worked on…'
   ) : error === 'HTTP 404' && isRemoteMode() ? (
@@ -281,6 +299,7 @@ function OverviewHost({ workspaceKey, workspaceName, project, onOpenRoom, onNavi
         workspace={workspaceName}
         workspaceId={workspaceKey === 'none' ? null : workspaceKey}
         page={page}
+        decision={decision}
         go={go}
         mode={mode}
         refresh={refresh}

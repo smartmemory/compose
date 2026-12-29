@@ -8,8 +8,8 @@ import { useRoomDecisions } from './RoomDecisions.jsx';
 export function Navigation(props) {
   const reading = useRoomDecisions();
   const { data } = props;
-  const waiting = data ? data.decisions?.length : reading?.count;
-  const partial = !!props.error || (data ? data.asksUnread : reading?.partial);
+  const waiting = data ? (data.decisions?.length ?? 0) + (props.approvals?.rows.length ?? 0) : reading?.count;
+  const partial = !!props.error || (data ? data.asksUnread || !!props.approvals?.unread.length : reading?.partial);
   const checking = props.checkingDecisions || reading?.loading;
   return <NavigationLinks {...props} waiting={waiting} partial={partial} checking={checking} />;
 }

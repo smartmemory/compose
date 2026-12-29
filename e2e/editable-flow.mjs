@@ -12,7 +12,18 @@ export async function editableFlow(sandbox) {
     process.env.COMPOSE_API_TOKEN = process.env.VITE_COMPOSE_API_TOKEN = randomUUID();
     server = await startServer(sandbox, taken);
     ui = await startCockpit(sandbox, server, taken);
-    return { base: ui.base, stop };
+    const token = process.env.COMPOSE_API_TOKEN;
+    // Only the disposable server accepts this test session. Keep it inside
+    // the fixture and use the same gate creation route as the CLI.
+    const openGate = async data => {
+      const res = await fetch('http://127.0.0.1:' + server.port + '/api/vision/gates', {
+        method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json', 'x-compose-token': token },
+        body: JSON.stringify(data),
+      });
+      if (res.status !== 201) throw new Error('Gate fixture failed with HTTP ' + res.status);
+      return res.json();
+    };
+    return { base: ui.base, stop, openGate };
   } catch (error) {
     stop();
     throw error;

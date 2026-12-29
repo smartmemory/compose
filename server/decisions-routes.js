@@ -16,6 +16,8 @@
  */
 import { readFile } from 'node:fs/promises';
 import { dirname, join, relative, isAbsolute, sep } from 'node:path';
+import { resolveOwnerQueueFile } from '../lib/owner-gates.js';
+import { decisionReceipt } from './decision-receipt.js';
 import { createSourceCache } from './fleet-routes.js';
 import { isLoopbackRequest } from './loopback-guard.js';
 import { resolveProcessSources } from './process-routes.js';
@@ -114,7 +116,7 @@ export function attachDecisionsRoutes(app, { remote = false, env = process.env, 
   const sources = deps.sources ?? resolveProcessSources(env);
   const opsRoot = deps.opsRoot ?? dirname(sources.queuesDir);
   const ledgerFile = ledgerPath(env, opsRoot);
-  const ownerQueueFile = env.COMPOSE_RIBBON_OWNER_QUEUE || join(opsRoot, 'coordination', 'owner-queue.jsonl');
+  const ownerQueueFile = resolveOwnerQueueFile(env, getStartupRoot()) ?? join(opsRoot, 'coordination', 'owner-queue.jsonl');
   const hostRoot = ((root) => () => root)(deps.hostRoot ?? getTargetRoot());
   const cacheOpts = { ttlMs: SOURCE_TTL_MS, now, warn, info, logPrefix: LOG };
 
@@ -161,6 +163,7 @@ export function attachDecisionsRoutes(app, { remote = false, env = process.env, 
   app.get(`${DECISIONS_ROUTE}/queue-entry`, async (req, res) => {
     res.set('cache-control', 'no-store');
     if (!isLoopbackRequest(req)) return res.status(403).json({ message: 'Host not allowed.' });
+    if (req.query.version !== undefined) return decisionReceipt(ownerQueueFile, req.query, res);
     const { value, error } = await queue.get();
     const entry = Object.assign({}, ...(value ?? []).filter((e) => e && typeof e.id === 'string' && e.id === req.query.id));
     if (!entry.id) {
@@ -179,7 +182,7 @@ export function attachDecisionsRoutes(app, { remote = false, env = process.env, 
     try {
       // A ledger or an owner queue nobody ever had here is not named: the project is complete without it.
       const noLedger = !deps.ledger && neverHad(ledgerFile, ['COMPOSE_DECISIONS_LEDGER'], env);
-      const noQueue = !deps.loadOwnerQueue && neverHad(ownerQueueFile, ['COMPOSE_RIBBON_OWNER_QUEUE'], env);
+      const noQueue = !deps.loadOwnerQueue && neverHad(ownerQueueFile, ['COMPOSE_OWNER_QUEUE_FILE', 'COMPOSE_RIBBON_OWNER_QUEUE', 'SM_OWNER_QUEUE'], env);
       if (!noLedger) blame?.refresh();
       const [l, q, s] = await Promise.all([ledger.get(), queue.get(), scope.get()]);
       const sourceErrors = {};

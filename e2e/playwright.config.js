@@ -16,5 +16,7 @@ export default defineConfig({
   // Traces and failure snapshots go outside the checkout, never into the repo tree.
   outputDir: path.join(process.env.SM_SCRATCH_ROOT || tmpdir(), 'compose-flow-results'),
   globalSetup: './flow-setup.mjs',
-  use: { headless: true, channel: 'chromium-headless-shell' },
+  // Packaged write-through checks use the same installed browser as project switching and Decisions.
+  // Keep the development shell as the default. The preflight checks the selected channel too.
+  use: { headless: true, channel: process.env.COMPOSE_PACKAGED_UI === '1' ? 'chrome' : 'chromium-headless-shell' },
 });

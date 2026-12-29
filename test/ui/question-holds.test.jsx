@@ -106,5 +106,15 @@ describe('007: what a question holds up', () => {
     expect(screen.getByTestId('ask-ASK-PAPER').textContent).toContain('Print layout (PR-HELD-1) still waits on: Which margin?');
     rerender(<WaitingOnYou waiting={[waits(PAPER)]} />);
     expect(screen.getByTestId('ask-ASK-PAPER').textContent).toContain('No other question holds up Print layout (PR-HELD-1)');
+    expect(screen.queryByTestId('ask-confirm-send')).toBeNull();
+    rerender(<WaitingOnYou waiting={[other]} />);
+    expect(screen.queryByTestId('ask-ASK-PAPER')).toBeNull();
+    expect(screen.getByTestId('decision-receipt').textContent).toContain('still waits on: Which margin?');
+    rerender(<WaitingOnYou waiting={[]} blocked />);
+    expect(screen.getByTestId('decision-receipt').textContent).toContain('could not be verified');
+    expect(screen.getByTestId('decision-receipt').textContent).not.toContain('No other question');
+    rerender(<WaitingOnYou waiting={[{ ...waits(PAPER), title: 'Pick again', version: '2.0' }]} />);
+    expect(screen.getByTestId('decision-receipt').textContent).toContain('still waits on: Pick again');
+    expect(within(screen.getByTestId('ask-ASK-PAPER')).getByRole('button', { name: 'A4 pages' })).toBeTruthy();
   });
 });

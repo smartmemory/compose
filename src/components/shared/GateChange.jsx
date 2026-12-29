@@ -139,10 +139,11 @@ export function ChangeView({ change, pages = true, whole = false }) {
  * @param {boolean} [props.closed] start as a button, for a list of answered gates
  * @param {boolean} [props.pages] false where a second window has no place (the phone)
  */
-export default function GateChange({ gate, closed = false, pages = true }) {
+export default function GateChange({ gate, closed = false, pages = true, onReading }) {
   const [open, setOpen] = React.useState(!closed);
   const wanted = !!gate?.artifact;
   const { body, error, again } = useRead(wanted && open ? changeUrl(gate.id) : null, `${gate?.status} ${gate?.reviewVersion}`);
+  React.useEffect(() => { onReading?.(body ?? null); }, [body, onReading]);
   if (!wanted) return closed || !gate ? null : <p className="text-[11px] text-muted-foreground" data-testid="no-document">No document is linked to this approval.</p>;
   return (
     <div className="ov-plain min-w-0 text-[11px]">

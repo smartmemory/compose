@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "subject": "An existing request, its decision and its effect on a selected task",
+  "references": [
+    "../COMP-WORK-CONTROL-1/assignment-contract.json",
+    "../COMP-WORK-CONTROL-1/execution-contract.json",
+    "../../../contracts/efforts.schema.json",
+    "../../../contracts/owner-gate.schema.json"
+  ],
+  "identity": {
+    "request": ["workspace", "src", "id", "version"],
+    "task": ["workspace", "effort", "step", "unit"],
+    "recordedAttempt": ["run", "step", "number", "at"],
+    "rule": "An explicit unit identifies a step only if it occurs once. Multiple matches set matchCount and leave step unset. Text mentions and earlier attempts cannot authorize a start or identify a retry."
+  },
+  "reads": {
+    "pending": "GET /api/efforts",
+    "mirror": "A project ask marked queue_kind ask with the open posting ID records the original request. The current queue posting supplies the text, version, unit and choices. An unrelated record with the same ID remains separate.",
+    "approval": "Existing gate and review evidence at the displayed revision",
+    "history": "GET /api/decisions",
+    "receipt": "GET /api/decisions/queue-entry?id={id}&version={version}&unit={unit}",
+    "reconciliation": "Read the current row directly. A changed revision or unit is a conflict. A missing or unreadable source cannot confirm an outcome. A later posting is a different question. Never resubmit automatically."
+  },
+  "operations": {
+    "choose": { "source": "owner-queue", "field": "choice", "confirm": true },
+    "reply": { "source": "owner-queue", "field": "text", "confirm": false, "limit": 1000 },
+    "resolve": { "source": "owner-queue", "field": "text", "resolve": true, "confirm": true, "limit": 300 },
+    "inspect": { "source": "displayed record", "confirm": false, "write": false },
+    "gate": { "source": "existing gate operation", "confirm": true, "compare": "exact reviewed revision" }
+  },
+  "writes": {
+    "owner-queue": "POST /api/fleet/owner-answer with the displayed id and version, only when allowed by the source",
+    "history": "read-only",
+    "record": "A project record alone never becomes a queue answer. Do not copy a request to another store."
+  },
+  "outcome": "An accepted decision clears that request alone. Re-read the same work and list any remaining questions, dependencies and recorded status. Partial reads, unavailable work and changed attempts must be explicit. No implied approval, execution or standing rule."
+}

@@ -87,6 +87,7 @@ export function model(workspace, a, f, meta = {}) {
   return {
     workspace,
     projectWork: a.projectWork,
+    ...(a.workElsewhere && { workElsewhere: true }),
     stale,
     asOf: a.asOf,
     since: a.since ?? null,

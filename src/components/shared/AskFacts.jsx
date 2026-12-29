@@ -40,7 +40,8 @@ export default function AskFacts({ row, age, answered = false, others = [], now 
   const pick = recommendedOf(options, row.default);
   const cls = 'mt-0.5 break-words text-[11px] text-muted-foreground';
   if (answered) {
-    const still = row.unit ? others.filter((o) => o.id !== row.id && o.unit === row.unit) : [];
+    const still = row.unit ? others.filter(o => o.unit === row.unit &&
+      (o.id !== row.id || (o.version && row.version && o.version !== row.version) || (o.src && row.src && o.src !== row.src))) : [];
     if (!name) return null;
     return (
       <div data-testid="ask-facts" className={cls}>
@@ -52,7 +53,8 @@ export default function AskFacts({ row, age, answered = false, others = [], now 
   }
   return (
     <div data-testid="ask-facts" className={cls}>
-      {name ? <>Holds up {held}</> : 'What it holds up was not recorded'}
+      {row.matchCount > 1 ? <>{held} · {row.matchCount} matching tasks. No specific attempt is linked.</> :
+        name ? <>Holds up {held}</> : 'What it holds up was not recorded'}
       {' · '}{sinceWords(row, age, now)}
       {pick ? <> · <span className="font-medium text-foreground">Recommended: {pick}</span></> : options.length > 0 && ' · No recommendation was given'}
     </div>
