@@ -15,6 +15,7 @@ import { resolve, join, basename, dirname, sep } from 'path'
 import { homedir } from 'os'
 import { spawn, spawnSync } from 'child_process'
 import { fileURLToPath } from 'url'
+import { gitSync, gitText } from '../lib/git-process.js'
 import { maskSecrets } from '../lib/mask-secrets.js'
 import { findProjectRoot } from '../server/find-root.js'
 import { resolveWorkspace, getWorkspaceFlag } from '../lib/resolve-workspace.js'
@@ -173,7 +174,7 @@ if (cmd === '--version' || cmd === '-V' || cmd === 'version') {
   console.log(`compose ${version}`)
   const gitDir = join(PACKAGE_ROOT, '.git')
   if (existsSync(gitDir)) {
-    const sha = spawnSync('git', ['-C', PACKAGE_ROOT, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf-8' })
+    const sha = gitSync(['-C', PACKAGE_ROOT, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf-8' })
     if (sha.status === 0) console.log(`  git: ${sha.stdout.trim()}`)
   }
   console.log(`  root: ${PACKAGE_ROOT}`)
@@ -791,7 +792,7 @@ function getPkgVersion() {
 }
 
 function getGitSha(repoPath) {
-  const r = spawnSync('git', ['-C', repoPath, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf-8' })
+  const r = gitSync(['-C', repoPath, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf-8' })
   return r.status === 0 ? r.stdout.trim() : null
 }
 
@@ -842,7 +843,7 @@ async function runUpdate(flags) {
     }
   } else {
     // git clone — check clean, fast-forward pull, npm install
-    const status = spawnSync('git', ['-C', root, 'status', '--porcelain'], { encoding: 'utf-8' })
+    const status = gitSync(['-C', root, 'status', '--porcelain'], { encoding: 'utf-8' })
     if (status.stdout.trim() && !force) {
       console.error(`Working tree at ${root} has uncommitted changes.`)
       console.error('Commit/stash them, or re-run with --force to skip the check.')
@@ -850,9 +851,9 @@ async function runUpdate(flags) {
     }
     const beforeSha = getGitSha(root)
     console.log(`Running: git fetch && git pull --ff-only`)
-    const fetch = spawnSync('git', ['-C', root, 'fetch'], { stdio: 'inherit' })
+    const fetch = gitSync(['-C', root, 'fetch'], { stdio: 'inherit' })
     if (fetch.status !== 0) { process.exit(fetch.status || 1) }
-    const pull = spawnSync('git', ['-C', root, 'pull', '--ff-only'], { stdio: 'inherit' })
+    const pull = gitSync(['-C', root, 'pull', '--ff-only'], { stdio: 'inherit' })
     if (pull.status !== 0) {
       console.error('git pull --ff-only failed (likely diverged from remote).')
       console.error(`Reconcile manually in ${root}, then re-run compose update.`)
@@ -1791,9 +1792,8 @@ if (cmd === 'roadmap') {
     if (subcmd === 'narrative-convert') {
       const { convertNarrative, convertSummaryLines } = await import('../lib/roadmap-narrative-convert.js')
       const { statusSource: wsStatusSource } = await import('../lib/roadmap-config.js')
-      const { execFileSync } = await import('node:child_process')
       let docsSha = 'unknown'
-      try { docsSha = execFileSync('git', ['-C', pdir(roadmapPath), 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim() } catch { /* unknown, warned by the converter */ }
+      try { docsSha = gitText(['-C', pdir(roadmapPath), 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim() } catch { /* unknown, warned by the converter */ }
       const res = convertNarrative({ roadmapPath, featuresDir, roadmapRel: val('--roadmap-rel') ?? (prel(pdir(pdir(featuresDir)), roadmapPath) || 'ROADMAP.md'), write: args.includes('--write'),
         statusSource: val('--status-source') ?? wsStatusSource(cwd), docsSha, outDir: val('--out') ? presolve(val('--out')) : undefined,
         codes: val('--codes') ? val('--codes').split(',').map((s) => s.trim()).filter(Boolean) : undefined, limit: val('--limit') ? Number(val('--limit')) : undefined,
@@ -5176,7 +5176,7 @@ if (cmd === 'build') {
   }
   let commitSha = vflags['commit-sha'] || null
   if (!commitSha) {
-    const r = spawnSync('git', ['rev-parse', 'HEAD'], { cwd, encoding: 'utf8' })
+    const r = gitSync(['rev-parse', 'HEAD'], { cwd, encoding: 'utf8' })
     commitSha = r.status === 0 ? r.stdout.trim() : null
   }
   const results = await vf.runFlows(flows, { workspaceRoot: cwd, featureCode: vflags.feature, commitSha, onLine: (l) => console.log(l) })

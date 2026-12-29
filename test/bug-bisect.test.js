@@ -196,6 +196,23 @@ describe('runBisect', () => {
     }
   });
 
+  test('the user test sees its normal Git settings during project bisect', () => {
+    const cwd = makeTmpRepo();
+    try {
+      execSync('git config core.hooksPath checks', { cwd });
+      const knownGood = commitFile(cwd, 'value', 'good', 'base');
+      commitFile(cwd, 'other', 'work', 'still good');
+      const bad = commitFile(cwd, 'value', 'bad', 'regression');
+      commitFile(cwd, 'other', 'later', 'still bad');
+      const result = runBisect(cwd, 'test "$(git config core.hooksPath)" = checks && grep -q good value',
+        { knownGood, bugCode: 'BUG-BIS-SETTINGS' });
+      assert.equal(result.bisect_commit, bad);
+      assert.equal(execSync('git config core.hooksPath', { cwd, encoding: 'utf8' }).trim(), 'checks');
+    } finally {
+      cleanup(cwd);
+    }
+  });
+
   test('always runs `git bisect reset` in finally — even when bisect errors', () => {
     const cwd = makeTmpRepo();
     try {

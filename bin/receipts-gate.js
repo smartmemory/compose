@@ -7,14 +7,14 @@
  * fail CLOSED (scan something) rather than open (scan nothing).
  * Exit 1 on any violation. See lib/receipts-gate.js for what counts.
  */
-import { execFileSync } from 'node:child_process';
+import { gitText } from '../lib/git-process.js';
 import { scanRange, formatViolations } from '../lib/receipts-gate.js';
 
 const ZERO = /^0{40}$/;
 const [, , baseArg, headArg = 'HEAD'] = process.argv;
 
 function git(args) {
-  return execFileSync('git', args, { encoding: 'utf8' }).trim();
+  return gitText(args, { encoding: 'utf8' }).trim();
 }
 
 let base = baseArg;

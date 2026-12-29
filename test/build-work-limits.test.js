@@ -143,13 +143,13 @@ test('an agent and a command of a build do not get the key of the Compose server
 });
 
 /** Tools that a person starts by hand or that work in a folder of their own. None of them ever sees the copy of a build. */
-const ELSEWHERE = ['lib/git-process.js', 'lib/roadmap-enrolled-cli.js', 'lib/release-identity.js', 'lib/release-record.js', 'lib/release-view.js',
+const ELSEWHERE = ['lib/git-process.js', 'lib/release-identity.js', 'lib/release-record.js', 'lib/release-view.js',
   'lib/work-execution-targets.js', 'lib/work-execution-push.js', 'lib/experiment.js', 'lib/experiment-metrics.js', 'lib/experiment-sandbox.js',
   'lib/experiment-stage.js', 'lib/backfill-evidence.js'];
 
 test('nothing else in Compose starts Git by itself', () => {
   const top = new URL('..', import.meta.url).pathname;
-  const files = ['lib', 'server'].flatMap(dir => readdirSync(join(top, dir), { recursive: true }).filter(name => name.endsWith('.js')).map(name => join(dir, name)));
+  const files = ['bin', 'lib', 'server'].flatMap(dir => readdirSync(join(top, dir), { recursive: true }).filter(name => name.endsWith('.js')).map(name => join(dir, name)));
   const starts = /\b(?:spawn|exec|execFile)(?:Sync|Async)?\(\s*['"\x60]git\b/;
   assert.deepEqual(files.filter(file => starts.test(read(top, file)) && !ELSEWHERE.includes(file)), []);
 });

@@ -12,6 +12,7 @@
 // a test setup file, the hook template or a vitest config changes, when a range is
 // unreadable, on COMPOSE_PREPUSH_FULL=1, or with .compose/compose.json verify.prePush: full.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { gitSync } from '../lib/git-process.js';
 import { spawnSync } from 'node:child_process';
 import { dirname, join, posix } from 'node:path';
 
@@ -93,7 +94,7 @@ export function select(changed, files, readText) {
 
 // ── 3. Plan ─────────────────────────────────────────────────────────────────
 function git(args) {
-  const r = spawnSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const r = gitSync(args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   if (r.status !== 0) throw new Error('git ' + args.join(' ') + ' failed');
   return r.stdout;
 }
