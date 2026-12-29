@@ -37,7 +37,21 @@ Feature toggles. Absent keys take their default.
 |---|---|---|
 | `stratum` | `true` | Use the Stratum execution kernel; when `false`, fall back to flat prompt chains. |
 | `lifecycle` | `true` | Maintain the per-feature lifecycle projection. |
+| `preMergeGate` | `false` | Enable [additional checks before merging](#checks-before-merging) in an ordinary build. |
 | `vocabularyCompliance` | `true` (opt-out) | When a `contracts/vocabulary.yaml` exists, `compose build` appends the `vocabulary_compliance` ensure to the `review` step so rejected naming aliases block the build (STRAT-VOCAB). Set `false` to disable even when a vocabulary file is present. With no vocabulary file the build is byte-identical regardless. |
+
+### Checks before merging
+
+In `.compose/compose.json`, enable the switch inside `capabilities` and put the command list at the top level. Keep your other settings. This example assumes the project defines both scripts.
+
+```json
+{
+  "capabilities": { "preMergeGate": true },
+  "preMergeGate": ["npm run lint", "npm run build"]
+}
+```
+
+The [ordinary build](../lib/build.js#L4066-L4074) reads the switch. The [command list](../lib/gsd.js#L620-L632) supplements the project's [tests on the combined revision](../lib/build-work/finish.js#L95-L121). See [private builds](private-builds.md#git-and-hooks-in-a-build) for how Git hooks run.
 
 ### `paths` block
 

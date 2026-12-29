@@ -41,7 +41,11 @@ for (const [kind, raw, expected] of [
     const original = read(root, '.git/config');
     const bad = Buffer.concat([Buffer.from(original + '[hook "'), raw, Buffer.from('"]\n event = post-merge\n')]);
     put(root, '.git/config', bad);
-    await assert.rejects(deliverWork(work), expected);
+    await assert.rejects(deliverWork(work), error => {
+      assert.match(error.message, expected);
+      assert.match(error.message, /git config --includes --show-origin --name-only/);
+      return true;
+    });
     assert.deepEqual(readFileSync(join(root, '.git/config')), bad);
     assert.equal(read(root, 'app/first'), 'base\n');
     assert.equal(git(root, 'rev-parse', 'HEAD'), work.base);
