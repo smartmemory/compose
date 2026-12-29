@@ -1,3 +1,5 @@
+import './helpers/git-env-scrub.js';
+import { execFileSync } from 'node:child_process';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -11,6 +13,14 @@ import { connectForTest } from './helpers/connect-for-test.js';
 // COMPOSE_TARGET and never emit project-switch diagnostics on protocol stdout.
 test('MCP rebind persists beyond the boot target through actual stdio requests', { timeout: 75_000 }, async t => {
   const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'compose-mcp-binding-'));
+  const client = new Client({ name: 'workspace-binding-probe', version: '1' });
+  t.after(async () => {
+    try { await client.close(); }
+    finally { fs.rmSync(parent, { recursive: true, force: true }); }
+  });
+  // TMPDIR can sit inside another workspace. Give discovery a real boundary
+  // containing only this pair, independent of checkout depth and neighbors.
+  execFileSync('git', ['init', '-q'], { cwd: parent });
   const roots = ['a', 'b'].map(name => path.join(parent, name));
   for (const [index, root] of roots.entries()) {
     fs.mkdirSync(path.join(root, '.compose/data'), { recursive: true });
@@ -18,9 +28,7 @@ test('MCP rebind persists beyond the boot target through actual stdio requests',
     fs.writeFileSync(path.join(root, '.compose/data/vision-state.json'), JSON.stringify({ items: [{ id: `item-${index}`, title: `Workspace ${index}`, type: 'feature' }] }));
   }
   const transport = new StdioClientTransport({ command: process.execPath, args: [path.resolve(import.meta.dirname, '../server/compose-mcp.js')], cwd: parent, env: { ...process.env, COMPOSE_TARGET: roots[0] }, stderr: 'pipe' });
-  const client = new Client({ name: 'workspace-binding-probe', version: '1' });
   const errors = []; client.onerror = error => errors.push(error.message);
-  t.after(async () => { await client.close(); fs.rmSync(parent, { recursive: true, force: true }); });
   await connectForTest(t, client, transport);
   const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   assert.deepEqual(client.getServerVersion(), { name: 'compose', version: pkg.version });
@@ -29,6 +37,9 @@ test('MCP rebind persists beyond the boot target through actual stdio requests',
     assert.ok(!result.isError, JSON.stringify(result));
     return JSON.parse(result.content.find(c => c.type === 'text').text);
   };
+  const { candidates } = await invoke('get_workspace');
+  assert.deepEqual(candidates.map(row => [row.id, fs.realpathSync(row.root)]).sort(),
+    roots.map((root, i) => ['mcp-' + i, fs.realpathSync(root)]));
   assert.equal((await invoke('get_vision_items')).items[0].id, 'item-0');
   assert.equal((await invoke('set_workspace', { workspaceId: 'mcp-1' })).root, fs.realpathSync(roots[1]));
   assert.equal((await invoke('get_vision_items')).items[0].id, 'item-1');

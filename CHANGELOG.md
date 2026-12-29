@@ -10,6 +10,8 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 - Skip the receiving project's hook folder on every build merge, including later merges that only change application files. Delivery no longer runs a `post-merge` install. Keep required checks in [private build verification](docs/private-builds.md#git-and-hooks-in-a-build). Explicit roadmap commits and your own Git commands keep their checks.
 
+- Keep the MCP workspace switch check inside its two test projects even when the temporary folder is under another checkout.
+
 - Pick up a shared roadmap edit made just as a project opens or its file watch restarts. The open page catches up without another edit or a manual refresh.
 
 - Run the [Dock service checks](scripts/macos/README.md) in a separate checkout with `npm run test:macos`. Test discovery now checks the Mac runner alongside the default suites.
