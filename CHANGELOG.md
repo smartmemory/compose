@@ -4,6 +4,8 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 ## [Unreleased]
 
+- Record a separate [agent session monitoring audit](docs/features/COMP-SESSION-AUDIT/plan.md) after V2.1 acceptance.
+
 - Show which other questions still hold the work alongside a saved answer in Decisions. An unread source stays unknown.
 
 - See a revised question once with its current choices. When a unit appears in several tasks, open the question directly without guessing the attempt. Decisions explains when replies are paused and which question an answer cleared.

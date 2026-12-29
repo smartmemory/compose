@@ -1964,6 +1964,7 @@ Source: ops `units/COMP-UI-WIRING-AUDIT-1/report-wiring.md` (row numbers `W<n>`)
 | 17 | COMP-ROOM-ACCEPTANCE | Check each release in order, then close all 118 flows and handoff recovery. [Wave audit](docs/features/COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence) · 1A Understand the plan → 1B Understand the current state → 2 Monitor → 3 Control → 4 Plan. [Production readiness](docs/features/COMP-ROOM-ACCEPTANCE/readiness.md) | PARTIAL |
 | 18 | COMP-MESSAGE-REPLAY-1 | After a break (server down, computer asleep) messages between sessions and tools are sent again. Each keeps its source id, time and actor when doubles are removed, and a missed or partly sent message is visible and can be sent again. The sender is an operations tool outside the Compose package, so this was not checked in 2.0 (case B-RLY). Follow-up of COMP-ROOM-ACCEPTANCE. OWNER: (quote removed) | PLANNED |
 | 19 | COMP-LIST-FRESHNESS-1 | Lists of efforts, decisions, owner questions, approvals and builds say which state they show, as items and the roadmap already do: revision, read time, coverage, error or stale mark, cursor. One shared contract, no second event log. Without it a program that reads them cannot tell whether it missed something (case B-OBS). Follow-up of COMP-ROOM-ACCEPTANCE. Accepted by the owner on 2026-12-26 for the version after 2.0 | PLANNED |
+| 20 | COMP-SESSION-AUDIT | [Audit agent session monitoring after V2.1](docs/features/COMP-SESSION-AUDIT/plan.md) | PLANNED |
 
 ---
 

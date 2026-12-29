@@ -42,3 +42,7 @@ Flows · 001–118 plus 119–128, including all 85 panels
 
 - [Design contract](../COMP-ROOM-ACCEPTANCE/flows.md) (existing)
 - [Feature record](feature.json) (existing)
+
+## After acceptance
+
+[Audit agent session monitoring](../COMP-SESSION-AUDIT/plan.md) is a separate follow-up. Its findings do not gate this release.
