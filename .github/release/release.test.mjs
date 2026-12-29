@@ -1,7 +1,7 @@
 // The release scripts from draft to latest, with stand-ins for npm, gh and the registry. No network, no key.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { digest, scoped } from './suite.mjs'
 import { commit, pack, release } from './fixture.mjs'
@@ -225,6 +225,18 @@ test('the draft names the version, the commit of a pushed branch and exactly the
   stops(attempt({ assets: [...good.assets, { ...good.assets[0], name: 'notes.txt' }] }), /AssertionError/)
   stops(attempt({ assets: [{ ...good.assets[0], path: join(r.root, 'public/smartmemory-compose-2.0.0.tgz') }] }), /Unexpected archive/)
   assert.ok(existsSync(folder))
+})
+
+test('every workflow that can publish shares one group and never cancels a running one', () => {
+  const folder = new URL('../workflows/', import.meta.url)
+  const publishers = readdirSync(folder).filter(name =>
+    /NPM_TOKEN|NODE_AUTH_TOKEN|id-token: write|npm publish|dist-tag|publish\.mjs/.test(readFileSync(new URL(name, folder), 'utf8')))
+  for (const name of ['beta.yml', 'publish-compose-mcp.yml', 'publish-suite.yml', 'publish.yml']) assert.ok(publishers.includes(name), name)
+  for (const name of publishers) {
+    const text = readFileSync(new URL(name, folder), 'utf8')
+    assert.match(text, /^concurrency:\n  group: compose-suite-publication\n  cancel-in-progress: false\n/m, name)
+    assert.equal(text.match(/concurrency:/g).length, 1, name)
+  }
 })
 
 test('no job with the npm key installs or runs a package', () => {

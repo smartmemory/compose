@@ -4,6 +4,11 @@ name: Publish Beta
 on:
   workflow_dispatch:
 
+# One publisher at a time: every workflow here that can publish these packages shares this group.
+concurrency:
+  group: compose-suite-publication
+  cancel-in-progress: false
+
 jobs:
   publish-beta:
     runs-on: ubuntu-latest

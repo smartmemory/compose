@@ -9,6 +9,11 @@ on:
         required: false
         type: string
 
+# One publisher at a time: every workflow here that can publish these packages shares this group.
+concurrency:
+  group: compose-suite-publication
+  cancel-in-progress: false
+
 jobs:
   publish:
     runs-on: ubuntu-latest
