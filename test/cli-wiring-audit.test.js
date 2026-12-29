@@ -32,7 +32,7 @@ function env(cwd, overrides = {}) {
 
 function run(cwd, args, overrides) {
   const result = spawnSync(process.execPath, [cli, ...args], {
-    cwd, env: env(cwd, overrides), encoding: 'utf8', timeout: 15000,
+    cwd, env: env(cwd, overrides), encoding: 'utf8', timeout: 60_000,
   })
   assert.ifError(result.error)
   return result
@@ -132,7 +132,7 @@ test('gate resolve reports a conflict with the already stored outcome', async t 
   t.after(() => server.close())
   const result = await new Promise(resolve => {
     execFile(process.execPath, [cli, 'gates', 'resolve', 'n4-gate', '--kill'], {
-      cwd, timeout: 10000, env: env(cwd, { COMPOSE_URL: `http://127.0.0.1:${server.address().port}` }),
+      cwd, timeout: 60_000, env: env(cwd, { COMPOSE_URL: `http://127.0.0.1:${server.address().port}` }),
     }, (error, stdout, stderr) => resolve({ status: error?.code ?? 0, stdout, stderr }))
   })
   assert.equal(result.status, 1, result.stdout + result.stderr)

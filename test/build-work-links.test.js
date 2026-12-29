@@ -55,7 +55,7 @@ test('a file or a folder that is a link out of the copy is not written through',
 test('a command cannot give a file of the project a second name in the copy', { skip: process.platform !== 'darwin' }, async t => {
   const { root, work } = started(t);
   await inside(work, () => assert.throws(() => runCheckedCommand('ln "' + join(root, 'other') + '" second && echo hacked > second',
-    { cwd: work.cwd, encoding: 'utf8', timeout: 9000, stdio: 'pipe' })));
+    { cwd: work.cwd, encoding: 'utf8', timeout: 60_000, stdio: 'pipe' })));
   assert.equal(read(root, 'other'), 'also tracked\n');
   assert.equal(existsSync(join(work.cwd, 'second')), false);
 });

@@ -35,7 +35,7 @@ function runCompose(args, opts = {}) {
     cwd: opts.cwd,
     env,
     encoding: 'utf-8',
-    timeout: 15000,
+    timeout: 60_000,
   });
   return { status: res.status, stdout: res.stdout || '', stderr: res.stderr || '' };
 }

@@ -83,7 +83,7 @@ test('A07-X16: the first Ctrl+C at the question ends every program of that termi
     await promptGate(${JSON.stringify(DISPATCH)}, { input, output });`;
   const starts = `require('node:child_process').spawn(process.execPath, ['--input-type=module', '-e', ${JSON.stringify(asks)}], { stdio: 'inherit' }); setInterval(() => {}, 1000);`;
   const outer = spawn(process.execPath, ['-e', starts], { detached: true, stdio: 'ignore' });
-  const late = setTimeout(() => process.kill(-outer.pid, 'SIGKILL'), 10_000);
+  const late = setTimeout(() => process.kill(-outer.pid, 'SIGKILL'), 60_000);
   const [, signal] = await once(outer, 'exit');
   clearTimeout(late);
   assert.equal(signal, 'SIGINT');

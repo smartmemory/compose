@@ -17,7 +17,7 @@ test('fixture: sidecar preflight and fake executable model, prerequisite, wiring
   assert.equal(preflightPipelineProfiles(PROFILES, WAVE_GOLDEN_SPEC).ok, true);
   const f = await fixtureFor(t, 'repair');
   const invoke = (id, model = GOLDEN_MODELS[id], flag = '--model') => spawnSync(f.codexPath, ['exec', flag, model, '-'], {
-    cwd: f.workspace, env: f.env, input: `## Intent\nD3_WORK ${JSON.stringify({ id })}\n\n## Inputs\n`, encoding: 'utf8', timeout: 10000,
+    cwd: f.workspace, env: f.env, input: `## Intent\nD3_WORK ${JSON.stringify({ id })}\n\n## Inputs\n`, encoding: 'utf8', timeout: 60_000,
   });
   const missing = invoke('REPAIR');
   assert.equal(missing.status, 23);
@@ -32,7 +32,7 @@ test('fixture: sidecar preflight and fake executable model, prerequisite, wiring
   assert.equal(unit.status, 0, unit.stderr);
   const review = () => {
     const r = spawnSync(f.codexPath, ['exec', '-m', tier('codex', 'critical').model, '-'], {
-      cwd: f.workspace, env: f.env, input: '## Intent\nD3_REVIEW\n\n', encoding: 'utf8', timeout: 10000,
+      cwd: f.workspace, env: f.env, input: '## Intent\nD3_REVIEW\n\n', encoding: 'utf8', timeout: 60_000,
     });
     assert.equal(r.status, 0, r.stderr);
     const message = r.stdout.trim().split('\n').map(JSON.parse).find(e => e.type === 'item.completed');

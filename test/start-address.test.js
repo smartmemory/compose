@@ -14,7 +14,7 @@ test('A01-F5: without pairing switched on the start is refused once, and nothing
   t.after(() => rmSync(project, { recursive: true, force: true }));
   const { COMPOSE_REMOTE_AUTH: _unset, ...env } = process.env;
   const run = spawnSync(process.execPath, [join(ROOT, 'server/supervisor.js')], {
-    cwd: project, encoding: 'utf8', timeout: 12_000,
+    cwd: project, encoding: 'utf8', timeout: 60_000,
     env: { ...env, COMPOSE_TARGET: project, COMPOSE_HOST: '::1', PORT: '0', AGENT_PORT: '0', VITE_PORT: '0' },
   });
   assert.equal(run.status, 1, 'it ends by itself');

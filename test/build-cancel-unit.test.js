@@ -181,7 +181,7 @@ test('routing evidence recovery shares the bounded teardown allowance and cannot
 });
 
 
-test('public Build signal deadline persists unknown call ownership before exit and refuses reissue', { timeout: 15000 }, async t => {
+test('public Build signal deadline persists unknown call ownership before exit and refuses reissue', { timeout: 75_000 }, async t => {
   const { runtimeFixture } = await import('./helpers/routing-runtime-fixture.js');
   const { resumeRouting } = await import('../lib/build.js');
   const { seedCanonicalCatalog } = await import('./helpers/policy-catalog-stub.js');

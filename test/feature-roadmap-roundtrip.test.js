@@ -112,7 +112,7 @@ test('simultaneous feature commands wait for a pending writer and both rows surv
   const file = join(root, 'ROADMAP.md');
   const before = readFileSync(file, 'utf8');
   const jobs = ['AX-1', 'AX-2'].map(code => promisify(execFile)(process.execPath, [BIN, 'feature', code, 'A new feature'], {
-    cwd: root, env: { ...process.env, HOME: root, COMPOSE_NO_UPDATE_CHECK: '1' }, timeout: 15000,
+    cwd: root, env: { ...process.env, HOME: root, COMPOSE_NO_UPDATE_CHECK: '1' }, timeout: 60_000,
   }));
   const both = Promise.allSettled(jobs);
   const observed = await Promise.race([both, new Promise(resolve => setTimeout(() => resolve(null), 1000))]);

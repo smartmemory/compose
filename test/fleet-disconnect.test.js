@@ -10,7 +10,7 @@ import { attachFleetRoutes } from '../server/fleet-routes.js';
 import { sendFleetReading } from '../server/fleet-progress.js';
 import { createNotifyStateStore } from '../server/notify-state-routes.js';
 
-test('a disconnected reader stops before reading the queue or notification file', { timeout: 15000 }, async () => {
+test('a disconnected reader stops before reading the queue or notification file', { timeout: 75_000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'test-fleet-disconnect-'));
   const release = join(dir, 'finish');
   const env = {

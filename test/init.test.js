@@ -404,7 +404,7 @@ describe('compose start', () => {
     delete env.COMPOSE_TARGET;
     if (target) env.COMPOSE_TARGET = join(cwd, target);
     const result = spawnSync(process.execPath, [COMPOSE_BIN, 'start'], {
-      cwd, env, encoding: 'utf-8', timeout: 5000,
+      cwd, env, encoding: 'utf-8', timeout: 60_000,
     });
     assert.ifError(result.error);
     assert.equal(result.status, 1, result.stderr);

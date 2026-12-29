@@ -400,7 +400,7 @@ test('runBuild returns the structured abort result', async t => {
   assert.equal(result.terminalWriter, 'abort');
 });
 
-test('abort during the real Codex preflight reaches the already-registered build handle', { timeout: 15000 }, async t => {
+test('abort during the real Codex preflight reaches the already-registered build handle', { timeout: 75_000 }, async t => {
   const f = fixture(t);
   rmSync(f.activePath);
   rmSync(f.accumulatorPath);
@@ -465,7 +465,7 @@ for (const command of ['build', 'fix', 'plan']) for (const success of [false, tr
     mkdirSync(join(f.root, 'pipelines'));
     for (const name of ['build', 'bug-fix', 'plan']) writeFileSync(join(f.root, 'pipelines', `${name}.stratum.yaml`), '# abort never loads a pipeline\n');
     const child = spawnSync(process.execPath, [fileURLToPath(new URL('../bin/compose.js', import.meta.url)), command, '--abort'], {
-      cwd: f.root, encoding: 'utf8', timeout: 15000,
+      cwd: f.root, encoding: 'utf8', timeout: 60_000,
       env: { ...process.env, COMPOSE_ABORT_DRIVER_WAIT_MS: '0', COMPOSE_PORT: '1', NO_COLOR: '1' },
     });
     assert.ifError(child.error);

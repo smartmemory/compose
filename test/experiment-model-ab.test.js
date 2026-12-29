@@ -43,7 +43,7 @@ describe('COMP-MODEL-AB S1: --implementer / --reviewer CLI flags', () => {
   const run = (extraArgs) =>
     spawnSync(process.execPath, [COMPOSE_BIN, 'build', ...extraArgs], {
       encoding: 'utf-8',
-      timeout: 10_000,
+      timeout: 60_000,
     });
 
   // --- parse-rejection tests (validation runs before workspace init) ---

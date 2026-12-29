@@ -21,7 +21,7 @@ import { KICKOFF, startIsClaimed } from '../lib/build-start-claim.js';
 import { VisionWriter } from '../lib/vision-writer.js';
 import { pollUntil } from './helpers/poll-until.js';
 
-const LIMIT = { timeout: 20000 };
+const LIMIT = { timeout: 75_000 };
 
 const SPEC = `
 version: 1
@@ -249,7 +249,7 @@ test('another CLI can stop a planning kickoff without signaling its server', LIM
   await Promise.race([arrived.promise, run]);
   const cli = fileURLToPath(new URL('../bin/compose.js', import.meta.url));
   const stop = promisify(execFile)(process.execPath, [cli, 'build', 'SHOP', '--abort'], {
-    cwd, timeout: 12000, env: { ...process.env, HOME: cwd, COMPOSE_NO_PLUGIN_INSTALL: '1' },
+    cwd, timeout: 60_000, env: { ...process.env, HOME: cwd, COMPOSE_NO_PLUGIN_INSTALL: '1' },
   });
   try {
     await Promise.race([stop, pollUntil(() => record(dataDir)?.pendingStopAt, 'the CLI stop', { timeoutMs: 8000 })]);

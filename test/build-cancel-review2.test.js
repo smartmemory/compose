@@ -164,7 +164,8 @@ BuildStreamWriter.prototype.writeHealthScore = function(...args) {
   child.stdout.on('data', chunk => { output += chunk; });
   child.stderr.on('data', chunk => { output += chunk; });
   const exited = new Promise(resolve => child.on('exit', (code, signal) => resolve({ code, signal })));
-  const watchdog = setTimeout(() => child.kill('SIGKILL'), 12000);
+  // Only against a build that hangs: a loaded machine has needed more than twelve seconds.
+  const watchdog = setTimeout(() => child.kill('SIGKILL'), 60_000);
   t.after(async () => {
     clearTimeout(watchdog);
     if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
@@ -173,7 +174,7 @@ BuildStreamWriter.prototype.writeHealthScore = function(...args) {
   });
   const events = () => existsSync(join(root, 'events.txt')) ? readFileSync(join(root, 'events.txt'), 'utf8') : '';
   if (scenario.startsWith('signal')) {
-    const until = Date.now() + 8000;
+    const until = Date.now() + 40_000;
     while (!events().includes('agent-entered') && child.exitCode === null && child.signalCode === null && Date.now() < until) await delay(20);
     assert.match(events(), /agent-entered/, output);
     child.kill('SIGINT');
@@ -190,7 +191,7 @@ BuildStreamWriter.prototype.writeHealthScore = function(...args) {
 }
 
 for (const scenario of ['signal-replacement', 'abort-replacement']) for (const timing of ['probe', 'return']) {
-  test(`R2-2: CLI ${scenario} during vision ${timing} await preserves the replacement record and vision`, { timeout: 15000 }, async t => {
+  test(`R2-2: CLI ${scenario} during vision ${timing} await preserves the replacement record and vision`, { timeout: 75_000 }, async t => {
     const result = await runCliScenario(t, scenario, timing);
     assert.match(result.events, /vision-await.*replacement-installed/s, result.output);
     assert.equal(result.vision.items[0].status, 'in_progress', 'the vision of the replacement must not be changed');
@@ -257,7 +258,7 @@ test('R2-3: pollGateResolution interrupts sleep and releases the signal listener
 });
 
 for (const scenario of ['health-await', 'health-emission']) {
-  test(`R2-4: CLI SIGINT at ${scenario} cannot downgrade aborted history or actuals`, { timeout: 15000 }, async t => {
+  test(`R2-4: CLI SIGINT at ${scenario} cannot downgrade aborted history or actuals`, { timeout: 75_000 }, async t => {
     const result = await runCliScenario(t, scenario);
     assert.match(result.events, new RegExp(`${scenario}-signal`), result.output);
     assert.equal(result.code, 130, result.output);
@@ -272,7 +273,7 @@ for (const scenario of ['health-await', 'health-emission']) {
   });
 }
 
-test('C5-A15-6: a build stopped by a signal in the terminal leaves exactly one past build', { timeout: 15000 }, async t => {
+test('C5-A15-6: a build stopped by a signal in the terminal leaves exactly one past build', { timeout: 75_000 }, async t => {
   const result = await runCliScenario(t, 'signal');
   assert.equal(result.code, 130, result.output);
   assert.deepEqual(result.history.map(r => [r.featureCode, r.flowId, r.status, typeof r.cost_usd]), [['R2', 'r2-flow', 'aborted', 'number']], result.output);

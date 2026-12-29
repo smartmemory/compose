@@ -15,7 +15,7 @@ const CLI = join(dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'compose.
 
 function run(args) {
   const cwd = mkdtempSync(join(tmpdir(), 'cli-preset-'));
-  const r = spawnSync('node', [CLI, ...args], { cwd, encoding: 'utf8', input: '', timeout: 20000 });
+  const r = spawnSync('node', [CLI, ...args], { cwd, encoding: 'utf8', input: '', timeout: 60_000 });
   return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 }
 

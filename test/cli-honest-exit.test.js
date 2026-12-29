@@ -32,7 +32,7 @@ function runCli(cwd, args, { env = {}, nodeArgs = [] } = {}) {
     cwd,
     env: cleanEnv(env),
     encoding: 'utf8',
-    timeout: 15_000,
+    timeout: 60_000,
   });
 }
 

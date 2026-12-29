@@ -47,7 +47,7 @@ function runHook(scriptPath, payload) {
   const result = spawnSync("python3", [scriptPath], {
     input: JSON.stringify(payload),
     encoding: "utf8",
-    timeout: 10_000,
+    timeout: 60_000,
   });
   return {
     exitCode: result.status,

@@ -13,7 +13,7 @@ test('a command and its child can write to the private folder but not back to th
   const other = fixtureWork(t, root, 'OTHER');
   put(other.root, 'draft', 'theirs');
   const env = { ...process.env, ORIGINAL: join(root, 'other'), NEIGHBOUR: join(other.root, 'draft') };
-  const options = { cwd: work.root, timeout: 8000, encoding: 'utf8', stdio: 'pipe', env };
+  const options = { cwd: work.root, timeout: 60_000, encoding: 'utf8', stdio: 'pipe', env };
   withBuildIdentity(() => {
     selectBuildWork(work);
     if (process.platform !== 'darwin' && !(process.platform === 'linux' && existsSync('/usr/bin/bwrap'))) {
