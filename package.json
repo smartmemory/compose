@@ -1,6 +1,6 @@
 {
   "name": "@smartmemory/compose",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Structured AI dev pipeline: your agent writes the code, Compose makes it prove it. Gated design decisions, enforced postconditions, and independent review from goal to shipped code.",
   "author": "SmartMemory",
   "license": "BUSL-1.1",
