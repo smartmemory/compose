@@ -12,6 +12,19 @@ import express from 'express';
 import { attachReader } from '../server/roadmap-reader.js';
 import { attemptFiles } from './helpers/task-execution.js';
 
+test('execution labels distinguish a live check, a recent observation and an older record', async () => {
+  const { attemptState } = await import('../src/overview/taskExecution.js');
+  const running = { state: 'running', fresh: true };
+  assert.equal(attemptState({ ...running, alive: true }), 'Running at check');
+  assert.equal(attemptState(running), 'Observed running');
+  assert.equal(attemptState({ ...running, alive: false }), 'Observed running');
+  assert.equal(attemptState({ ...running, fresh: false }), 'Last known · Running');
+  assert.equal(attemptState({ ...running, fresh: false, alive: true }), 'Last known · Running');
+  assert.equal(attemptState({ state: 'requested', fresh: false }), 'Last known · Requested');
+  assert.equal(attemptState({ state: 'requested', fresh: true }), 'Requested');
+  assert.equal(attemptState({ state: 'failed', fresh: false }), 'Failed');
+});
+
 const check = addFormats(new Ajv()).compile(JSON.parse(
   readFileSync(new URL('../docs/features/COMP-ROOM-ACCEPTANCE/observation-contract.json', import.meta.url)),
 ));

@@ -42,7 +42,7 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 - Update a [saved view](docs/features/COMP-V21-1/plan.md) with the current page and filters. Confirm the change by name or cancel it. Other views and unsaved form edits stay separate.
 
-- Inspect a task in Monitor to compare its verified attempts, duration, agent, session and checkout history. Lane and machine appear when recorded. An earlier selection stays separate from the latest result.
+- Inspect a task in Monitor to see the attempts Compose can still verify, including duration, agent, session and checkout history. Lane and machine appear when recorded. An older observation shows the last known state. Refresh keeps your selection. A new recorded result closes the inspector. A retry can replace an earlier claim and leave that attempt unavailable.
 
 - Pick up a shared roadmap edit made just as a project opens or its file watch restarts. The open page catches up without another edit or a manual refresh.
 

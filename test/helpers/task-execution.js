@@ -9,7 +9,7 @@ const put = (file, value) => {
 };
 const lines = rows => rows.map(r => JSON.stringify(r) + '\n').join('');
 
-export function attemptFiles(root, trees, unit = 'TEST-EXPORT-1') {
+export function attemptFiles(root, trees, unit = 'TEST-EXPORT-1', { unfinished } = {}) {
   const workspace = basename(root), step = 'export', run = 'test-run';
   const scope = { workspace, project: workspace, code: 'SHIP-1', version: 1, wave: 'TEST-WAVE', step, run, responsible: 'owner' };
   const started = Math.floor(Date.now() / 1000) - 500;
@@ -40,7 +40,21 @@ export function attemptFiles(root, trees, unit = 'TEST-EXPORT-1') {
     ]));
   }
   const flow = join(root, '.stratum/ts/flows', run + '.json');
-  put(flow, { id: run, steps: { export: { status: 'failed', attempts }, review: { status: 'pending' } } });
+  const record = { id: run, steps: { export: { status: 'failed', attempts }, review: { status: 'pending' } } };
+  if (unfinished) {
+    const seconds = started + 370;
+    const at = new Date(seconds * 1000).toISOString();
+    const receipt = { ...scope, attempt: 3, checkAt: at };
+    const job = { label: 'job-3', mark: 'start-3', session: 'session-3', scope: receipt, unit };
+    put(join(root, 'ops/units', unit, 'job-3.job.json'), { ...job, started_ts: seconds - 3 });
+    events.push({ ...job, attempt: 0, at, ts: at, lane: 'shipping', source: 'detach_job',
+      tool: 'launch.' + unfinished, idempotency_key: 'event-3',
+      ...(unfinished === 'running' && { pid: 2147483647, receipt: {}, evidence_id: 'ev:checked' }) });
+    record.status = 'running';
+    record.steps.export.status = 'ready';
+    record.input = { roadmap: { ...receipt, jobMark: job.mark, unit } };
+  }
+  put(flow, record);
   put(join(root, '.compose/data/feature-events.jsonl'), lines(events));
   return { unit, jobs, flow, events };
 }

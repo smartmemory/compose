@@ -16,7 +16,7 @@ test('a task can inspect its recorded attempt and earlier checkout without subst
     const cfg = join(ws, '.compose/compose.json');
     writeFileSync(cfg, JSON.stringify({ ...JSON.parse(readFileSync(cfg)), workspaceId: 'ws', paths: { roadmap: 'docs/ROADMAP.md' } }));
     writeFileSync(queue, line({ ...format, ts: Math.floor(Date.now() / 1000) - 1000 }));
-    files = attemptFiles(ws, join(home, '.claude/state/job-worktrees'), unit);
+    files = attemptFiles(ws, join(home, '.claude/state/job-worktrees'), unit, { unfinished: 'running' });
   };
   await project(page, async ({ drawer, read }) => {
     const before = read();
@@ -27,6 +27,10 @@ test('a task can inspect its recorded attempt and earlier checkout without subst
     await expect(region).toContainText('Viewing attempt 2');
     await expect(drawer).toContainText('Checked');
     await expect(drawer).toContainText('Older records');
+    const last = drawer.getByRole('button', { name: /Attempt 3/ });
+    await expect(last).toContainText('Last known · Running');
+    await expect(last).not.toContainText('Running at check');
+    await expect(last).toHaveAttribute('aria-pressed', 'false');
     await expect(region).toContainText('codex');
     await expect(region).toContainText('test-east');
     await expect(region).toContainText('shipping');

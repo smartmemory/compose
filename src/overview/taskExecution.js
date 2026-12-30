@@ -13,7 +13,17 @@ export function selectedWorkflow(task, effort) {
   return { ...binding, unit: task.unit, recorded: end };
 }
 
-const knownStates = ['running', 'queued', 'dequeued', 'refused', 'requested', 'failed', 'ended'];
+const labels = { running: 'Running', queued: 'Queued', dequeued: 'Left queue', refused: 'Refused',
+  requested: 'Requested', failed: 'Failed', ended: 'Ended' };
+const knownStates = Object.keys(labels);
+
+// A fresh event can still describe a process that has since stopped.
+export function attemptState(row) {
+  if (!row.fresh && (row.state === 'running' || row.state === 'requested')) return 'Last known · ' + labels[row.state];
+  if (row.state === 'running') return row.alive === true ? 'Running at check' : 'Observed running';
+  return labels[row.state] ?? 'Unconfirmed';
+}
+
 const optional = value => value == null || text(value);
 const observed = (value, until) => text(value) && Date.parse(value) <= until;
 

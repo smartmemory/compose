@@ -81,6 +81,21 @@ test('rule 1: a wave with a claims record is one effort, its steps in file order
   } finally { s.done(); }
 });
 
+test('a run file with a different internal ID cannot supply a task link or a recorded attempt', async () => {
+  const s = sandbox();
+  try {
+    const file = join(s.paths.stratumRoot, RUN + '.json');
+    const original = JSON.parse(readFileSync(file, 'utf8'));
+    assert.equal(original.id, RUN);
+    const originalPieces = effort((await model(s.paths)).doc, DESK).pieces;
+    assert.ok(originalPieces.some(p => p.workflow && p.recorded));
+    writeFileSync(file, JSON.stringify({ ...original, id: 'unrelated-run' }));
+    const pieces = effort((await model(s.paths)).doc, DESK).pieces;
+    assert.deepEqual(pieces.map(p => p.id), originalPieces.map(p => p.id));
+    assert.ok(pieces.every(p => !p.workflow && !p.recorded));
+  } finally { s.done(); }
+});
+
 test('A02-N3: a step whose unit folder is gone says so; the others do not', async () => {
   const s = sandbox();
   try {

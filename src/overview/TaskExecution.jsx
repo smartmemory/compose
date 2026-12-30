@@ -4,12 +4,10 @@ import React, { useState } from 'react';
 import { Bot, ChevronDown, GitBranch, Layers, Monitor, RefreshCw } from 'lucide-react';
 import { useRead, useWorkspaceRead } from '../components/roadmap/reader/useReader.js';
 import { isRemoteMode } from '../lib/wsUrl.js';
-import { durationOf, durationText, executionFor, jobKey, selectedWorkflow } from './taskExecution.js';
+import { attemptState, durationOf, durationText, executionFor, jobKey, selectedWorkflow } from './taskExecution.js';
 import './task-execution.css';
 
 const when = at => new Date(at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit', timeZoneName: 'short' });
-const state = { running: 'Running at check', queued: 'Queued', dequeued: 'Left queue', refused: 'Refused',
-  requested: 'Requested', failed: 'Failed', ended: 'Ended' };
 
 export function TaskExecution({ task, effort, workspace }) {
   const scope = selectedWorkflow(task, effort);
@@ -68,7 +66,7 @@ function Attempts({ rows, picked, pin }) {
       return <button type="button" key={jobKey(row)} aria-pressed={row === picked} data-result={row.state}
         onClick={() => pin(jobKey(row))}>
         <span>Attempt {row.attempt}{row.retry ? ' · Retry ' + row.retry : ''}</span>
-        <b>{state[row.state] ?? 'Unconfirmed'}</b>
+        <b>{attemptState(row)}</b>
         <small>{durationText(duration)}</small>
         {duration && <i aria-hidden="true" style={{ width: 100 * duration / longest + '%' }} />}
       </button>;
