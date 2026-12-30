@@ -81,6 +81,47 @@ test('the first record of a project without a features folder comes in as well',
     () => at.held().includes('FIRST-1'), 'the first record is an item');
 });
 
+// Keep the real workspace, store, files and native watches. Suppress only
+// delivery of the OS event so a second save or an API read cannot rescue us.
+function missChanges(context) {
+  const native = context.fileWatcher.watchers.filter(w => w.listenerCount?.('change'));
+  assert.ok(native.length, 'the native watches started');
+  for (const watcher of native) watcher.removeAllListeners('change');
+}
+
+test('one local record write reaches the store if the OS misses it on open or restart', async (t) => {
+  const at = await open(t, { empty: true });
+  const code = 'TEST-ONCE-1', file = path.join(at.roots.a, 'docs/features', code, 'feature.json');
+  missChanges(at.context);
+  write(file, record(code));
+  await pollUntil(() => at.held().includes(code), 'the first record reaches the store without another save', { timeoutMs: 8000 });
+  const item = () => at.context.store.getItemByFeatureCode(code);
+  const original = item().id;
+  assert.equal(item().status, 'planned');
+  assert.equal(at.runtime.switch(at.roots.a), at.context);
+  missChanges(at.context);
+  write(file, record(code, { status: 'COMPLETE' }));
+  await pollUntil(() => item().status === 'complete', 'the one status change reaches the restarted watch', { timeoutMs: 8000 });
+  assert.equal(item().id, original);
+  assert.deepEqual(at.held(), [code]);
+});
+
+test('switching projects cancels the first local check and starts one for the new project', async (t) => {
+  const at = await open(t);
+  missChanges(at.context);
+  write(path.join(at.roots.a, 'docs/features/TEST-LEFT-1/feature.json'), record('TEST-LEFT-1'));
+  const current = at.runtime.switch(at.roots.b);
+  missChanges(current);
+  const old = current.store.getItemByFeatureCode('OLD-1');
+  current.store.updateItem(old.id, { status: 'review' });
+  write(path.join(at.roots.b, 'docs/features/TEST-HERE-1/feature.json'), record('TEST-HERE-1'));
+  await pollUntil(() => current.store.getItemByFeatureCode('TEST-HERE-1'), 'the new project catches up', { timeoutMs: 8000 });
+  assert.deepEqual(at.held(), ['OLD-1'], 'the previous store stayed asleep');
+  assert.equal(current.store.getItemByFeatureCode('OLD-1').status, 'review', 'the live edit stays');
+  assert.equal(at.runtime.switch(at.roots.a), at.context);
+  assert.deepEqual(at.held(), ['OLD-1', 'TEST-LEFT-1'], 'the former project catches up on return');
+});
+
 test('taking a record in leaves the others alone: what a person set, a removed item, an item not started yet', async (t) => {
   const at = await open(t);
   const { store } = at.context, old = store.getItemByFeatureCode('OLD-1');

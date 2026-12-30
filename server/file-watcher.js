@@ -5,7 +5,6 @@
  */
 
 import { RECORDS_FOLDER, recordFiles } from '../lib/build-record.js';
-import { isEnrolled } from './enrolled-items.js';
 import { featureDocuments } from './feature-documents.js';
 import { WebSocketServer } from 'ws';
 import fs from 'node:fs';
@@ -353,7 +352,7 @@ export class FileWatcherServer {
         // the pane simply stops updating.
         //
         // An ordinary document can be read again on refresh. Do not poll
-        // the document tree. Shared records also feed the live store, so
+        // the document tree. Feature records also feed the live store, so
         // their watch gets one startup check below.
         watcher.on?.('error', (err) => {
           console.error(`[file-watcher] watch on ${prefix}/ died — changes there stop live-updating until restart: ${err?.message}`);
@@ -443,10 +442,10 @@ export class FileWatcherServer {
     watchDir(path.join(this.projectRoot, '.compose/roadmaps'), '.compose/roadmaps', () => records.trigger(),
       (f) => path.basename(f) === 'feature.json', { debounceMs: 0 });
     // On macOS fs.watch can return before the OS starts reporting changes.
-    // After each start, give enrolled records one late read. Reuse the normal
-    // coalescer and project context, including on a same-project restart.
-    const catchUp = isEnrolled(this.projectRoot) ? setTimeout(records.trigger, 1000) : null;
-    catchUp?.unref();
+    // Both local and enrolled records feed the open store. Check once per
+    // watch start, through the same coalescer as a normal record change.
+    const catchUp = setTimeout(records.trigger, 1000);
+    catchUp.unref();
     this.watchers.push({
       flush: records.flush,
       close() { clearTimeout(catchUp); records.cancel(); },
