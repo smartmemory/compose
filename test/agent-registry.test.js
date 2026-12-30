@@ -7,7 +7,7 @@ import { once } from 'node:events';
 import { spawn, execFileSync } from 'node:child_process';
 import express from 'express';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, readFileSync, readdirSync, existsSync, openSync, closeSync, chmodSync, writeFileSync, mkdirSync, utimesSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, readdirSync, existsSync, openSync, closeSync, chmodSync, writeFileSync, mkdirSync, utimesSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -17,7 +17,7 @@ import { pollUntil } from './helpers/poll-until.js';
 
 /** A registry in its own directory. `lock()` makes every save there fail, `unlock()` lets them succeed again. */
 function lockable(t, options) {
-  const dir = mkdtempSync(join(tmpdir(), 'agent-registry-fail-'));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'agent-registry-fail-')));
   const file = join(dir, 'agents.json');
   const own = new AgentRegistry(dir, options);
   const unlock = () => chmodSync(dir, 0o755);
