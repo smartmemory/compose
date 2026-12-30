@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildStepPrompt } from '../lib/step-prompt.js';
+import { buildStepIntent, buildStepPrompt } from '../lib/step-prompt.js';
 
 const context = { cwd: '/projects/my-app', featureCode: 'AUTH-1' };
 
@@ -85,5 +85,19 @@ test('buildStepPrompt shows no remark section when nothing was typed', () => {
   for (const gateNote of [undefined, { gate: 'review' }, { gate: 'review', note: '  ' }]) {
     const prompt = buildStepPrompt({ step_id: 'write', intent: 'Write', inputs: {}, gateNote }, context);
     assert.doesNotMatch(prompt, /Remark/);
+  }
+});
+
+test('only the old quick documentation instruction is replaced, preserving project additions', () => {
+  const intent = 'Update CHANGELOG.md and ROADMAP.md for AUTH-1. Keep our documentation examples.';
+  const docs = { id: 'docs', do: intent };
+  const project = { ...context, templateName: 'build-quick' };
+  assert.equal(buildStepIntent(docs, project), 'Add a CHANGELOG.md entry for AUTH-1. Compose maintains the roadmap and feature records. Keep our documentation examples.');
+  for (const change of [{ templateName: 'build' }, { templateName: 'custom' }, { featureCode: 'AUTH-2' }]) {
+    assert.equal(buildStepIntent(docs, { ...project, ...change }), intent);
+  }
+  assert.equal(buildStepIntent({ ...docs, id: 'design' }, project), intent);
+  for (const custom of ['Example: ' + intent, intent.replace('AUTH-1.', 'AUTH-1.1.')]) {
+    assert.equal(buildStepIntent({ ...docs, do: custom }, project), custom);
   }
 });

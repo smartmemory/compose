@@ -96,6 +96,10 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 - Add a manual release for the five approved 2.0.0 npm packages. It verifies the reviewed archives, checks new installations and advances the default versions only after all five downloads match.
 
+## [2.0.2] - 2026-12-30
+
+- Quick builds leave the roadmap to Compose. Older projects receive the corrected documentation instruction at run time. Custom instructions stay in place, and unexpected edits to project records still stop delivery.
+
 ## [2.0.1] - 2026-12-29
 
 - Git failures in a project name the command you requested and keep the original exit details.

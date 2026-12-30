@@ -340,7 +340,7 @@ flows:
         after: [test_review]
         agent: claude
         do: >
-          Update CHANGELOG.md and ROADMAP.md for ${input.featureCode}. Update README.md,
+          Add a CHANGELOG.md entry for ${input.featureCode}. Compose maintains the roadmap and feature records. Update README.md,
           CLAUDE.md, and public docs only when the feature changes their documented
           surfaces. Commit nothing. Return PhaseResult.
         out: PhaseResult
