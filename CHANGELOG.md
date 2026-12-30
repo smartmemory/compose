@@ -34,6 +34,9 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 - [File a reviewed planning proposal](docs/features/COMP-V21-PROPOSAL/plan.md#file-in-backlog) one project at a time. Preview each change, see which projects still need approval, and reopen a receipt after an interrupted reply. Filing only updates backlog work.
 
+- Recover an interrupted filing from the roadmap or CLI with current project permission, even if the draft is unavailable. Keep complete filings and undo partial ones. If the roadmap changes between projects, review an editable draft of the remaining work before filing again.
+- Check that proposal filing detects an outdated roadmap, a conflicting dependency, a concurrent proposal edit and a changed approval on retry.
+
 - Stop completion when a private build’s ownership record or write protection cannot be checked. Identify where to correct a hook setting, distinguish hook changes from ordinary edits in a shared folder and show how to [configure pre-merge checks](docs/configuration.md#checks-before-merging).
 
 - Pause delivery when a Git hook name cannot be read exactly. Explain settings errors and warn when a build changes the project’s hook folder. Compose leaves automatic Git maintenance to your own commands. See [private build checks](docs/private-builds.md#git-and-hooks-in-a-build).

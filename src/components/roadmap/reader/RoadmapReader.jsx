@@ -7,6 +7,7 @@ import { ActivityView, PortfolioView } from './Activity.jsx';
 import { atWork, useActivity } from './observations.js';
 import { Activity, Boxes, FileText, GitBranch, ListChecks } from 'lucide-react';
 import { DraftsWithoutPlan, ResearchDrafts } from './ResearchDrafts.jsx';
+import { FilingRecovery } from './FilingRecovery.jsx';
 import { isRemoteMode } from '../../../lib/wsUrl.js';
 import { ExportRelationships } from './LinkReview.jsx';
 import { ProjectMap } from './ProjectMap.jsx';
@@ -35,19 +36,29 @@ import './reader.css';
 export default function RoadmapReader({ workspace, classic, entry, onRoadmapSwitch, selection, onPick }) {
   const [reload, setReload] = useState(0);
   const [reference, keepReference] = useState(null);
-  const { data, error, none } = useRead(workspace, '?load=' + reload);
+  const { data, error, none, recovery } = useRead(workspace, '?load=' + reload);
+  const [recovered, report] = useState(null);
   const refresh = () => setReload((n) => n + 1);
   if (!data)
     return (
       <section className="rr">
         <div className="rr-panel rr-pad" role="status">
           {none || error || (workspace ? 'Reading roadmap records…' : 'Waiting for a workspace…')}
+          {recovery && recovery.workspace === workspace && !isRemoteMode() &&
+            <FilingRecovery key={recovery.checksum} {...{ recovery, workspace }} done={answer => { report(answer); refresh(); }} />}
           {error && <button onClick={refresh}>Retry</button>} {classic}
           {(none || error) && workspace && !isRemoteMode() && <DraftsWithoutPlan {...{ workspace, refresh }} />}
         </div>
       </section>
     );
-  return <Reader key={data.cut} {...{ workspace, data, refresh, reference, keepReference, classic, entry, onRoadmapSwitch, selection, onPick }} />;
+  return <>
+    {recovered && recovered.workspace === workspace && <div className="rr rr-pad" role="status">
+      {recovered.outcome === 'kept' ? 'Filing kept for ' + recovered.project + '. The original receipt is in History.'
+        : 'Partial filing undone for ' + recovered.project + '. Review the remaining work before filing again.'}
+      {' '}<button type="button" onClick={() => report(null)}>Dismiss</button>
+    </div>}
+    <Reader key={data.cut} {...{ workspace, data, refresh, reference, keepReference, classic, entry, onRoadmapSwitch, selection, onPick }} />
+  </>;
 }
 
 const tabs = [

@@ -1,7 +1,7 @@
 // The proposal record stays readable even when the current roadmap cannot be checked.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRead, useWorkspaceRead } from './useReader.js';
-import { address, freshGraph, latestProposal, readPath, save } from './proposalApi.js';
+import { address, filingStatus, freshGraph, latestProposal, readPath, save } from './proposalApi.js';
 import { ProposalEditor } from './ProposalEditor.jsx';
 import { ProposalReview } from './ProposalReview.jsx';
 import { ProposalForecast } from './ProposalForecast.jsx';
@@ -102,6 +102,21 @@ function Proposal({ workspace, route, go, cut, record, source, onRefresh, titles
     return send({ request: crypto.randomUUID(), content, source: graph.revision, ...(fromDraft && { fromDraft }),
       ...(id && { id, of: editing ? base : current }), ...(review && { review }), ...(restoring && { restoredFrom: selected.revision }) });
   }
+  async function continueRemaining() {
+    if (locked || editing || !record.filing?.remaining) return;
+    setPending(true);
+    setError(null);
+    try {
+      const [fresh, filing] = await Promise.all([freshGraph(workspace), filingStatus(workspace, id, selected.revision)]);
+      if (!mounted.current) return;
+      if (!filing.remaining || JSON.stringify(filing.receipts) !== JSON.stringify(record.filing.receipts))
+        throw Error('The filing receipts changed. Check them again before continuing.');
+      onRefresh(fresh);
+      update(filing.remaining);
+      edit(true);
+    } catch (reason) { if (mounted.current) setError(reason); }
+    finally { if (mounted.current) setPending(false); }
+  }
   async function refresh() {
     setPending(true);
     try {
@@ -145,6 +160,9 @@ function Proposal({ workspace, route, go, cut, record, source, onRefresh, titles
     </div>}
     {editing && latest && <ConcurrentChanges latest={latest} reviewed={reviewed} onReview={setReviewed} />}
     {editing && restored && !latest && !behind && <p role="status">Unsaved edits restored in this tab.</p>}
+    {editing && record?.filing?.remaining && <p role="status">
+      Draft of remaining work. Already filed features stay on the roadmap. Check their links and required outputs before saving.
+    </p>}
     {unknown && <div className="rr-line">
       <button disabled={pending} onClick={() => send(unknown, true)}>Check saved revision</button>
       <button disabled={pending} onClick={() => send(unknown)}>Retry same save</button>
@@ -152,7 +170,7 @@ function Proposal({ workspace, route, go, cut, record, source, onRefresh, titles
     {pending && <p role="status">Checking proposal…</p>}
     {editing && graph && <ProposalEditor {...{ graph, route, workspace, seed, selected, submit, locked,
       draft, update, canSave, titles, cancel }} />}
-    {!editing && <ProposalReview {...{ record, go, locked, workspace, writable, graph, reload }} disabled={locked || !graph || record.aside} edit={() => edit(true)}
+    {!editing && <ProposalReview {...{ record, go, locked, workspace, writable, graph, reload, continueRemaining }} disabled={locked || !graph || record.aside} edit={() => edit(true)}
       changeState={() => send({ request: crypto.randomUUID(), id, of: current, action: record.aside ? 'reopen' : 'set-aside' })}
       decide={graph?.revision === selected.source ? review => submit(selected.content, false, review) : null}
       restore={() => submit(selected.content, true)} />}

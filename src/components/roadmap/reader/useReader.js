@@ -230,6 +230,13 @@ export function useWorkspaceRead(workspace, path, attempt = 0) {
       }
       if (res.status === 503 && (await res.json().catch(() => null))?.code === 'PORTFOLIO_SOURCE_CONFIG')
         throw new Error('Check COMPOSE_ROADMAP_SOURCES and restart the local server. Your local roadmap is still available.');
+      if (res.status === 409 && path.startsWith('/api/roadmap/reader?')) {
+        const issue = await res.json().catch(() => null);
+        if (issue?.code === 'FILING_INTERRUPTED') {
+          if (!controller.signal.aborted) set({ key, error: issue.error, recovery: issue.recovery });
+          return;
+        }
+      }
       if (res.status === 404) {
         const none = await res.json().catch(() => null);
         if (none?.code === 'NO_ROADMAP') { if (!controller.signal.aborted) set({ key, none: none.error }); return; }

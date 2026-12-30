@@ -5,6 +5,8 @@ import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { readProposal, saveProposal } from '../lib/planning-proposals.js';
+import { recordsDataDir, withRecordsReadLock } from '../lib/records.js';
+import { whileCurrent } from '../lib/roadmap-proposal.js';
 import { capture } from '../lib/roadmap-reader/snapshot.js';
 import { filing, filingProject, weekly } from './helpers/filing-project.js';
 
@@ -69,6 +71,7 @@ for (const partial of [false, true]) {
     const prior = [pending, p.file('app', 'CARD-1'), p.file('app', 'SHOW-1')].map(path => [path, readFileSync(path)]);
     const other = { workspace: data.workspace, project: 'data', code: 'BASE-1', operation: 'edit',
       reason: 'Separate review', request: randomUUID(), values: { priority: 'P3' } };
+    assert.throws(() => p.apply(app, '0'.repeat(64)), /exact approved request/i);
     assert.throws(() => p.preview(other), /exact approved request/i);
     assert.throws(() => p.apply(other, digest), /exact approved request/i);
     assert.throws(() => capture(p.root, { readOnly: false }), /exact approved request/i);
@@ -132,6 +135,47 @@ test('a newer proposal, a stale roadmap and a project change each invalidate a r
   assert.throws(() => p.apply(data, digest), /changed/);
   assert.deepEqual(p.events(), []);
   assert.equal(existsSync(p.file('data', 'READ-1')), false);
+});
+
+test('first filing refuses a stale source even before any preview has been approved', async t => {
+  const p = filingProject(t);
+  const saved = await p.save(weekly);
+  p.write('app', 'BASE-1', { description: 'New information from another project' });
+  assert.throws(() => p.preview(filing(saved, 'data')), /roadmap changed/i);
+  assert.deepEqual(p.events(), []);
+  assert.equal(existsSync(p.file('data', 'READ-1')), false);
+});
+
+test('a required output cannot silently strengthen an existing advisory link', async t => {
+  const p = filingProject(t);
+  const original = [{ kind: 'depends_on', to_code: 'BASE-1', strength: 'soft', note: 'Optional' }];
+  p.write('app', 'SHOW-1', { links: original });
+  const output = { producer: { ...weekly.target, work: 'BASE-1' }, consumer: weekly.target,
+    name: 'Source data', check: 'A total is available.' };
+  const saved = await p.save({ ...weekly, outputs: [...weekly.outputs, output] });
+  // The conflict blocks the whole proposal before even its first project is filed.
+  assert.throws(() => p.preview(filing(saved, 'data')), /conflicting link on SHOW-1/i);
+  assert.deepEqual(p.read('app', 'SHOW-1').links, original);
+  assert.deepEqual(p.events(), []);
+});
+
+test('filing waits for the proposal writer and rechecks the revision inside the lock', async t => {
+  const p = filingProject(t);
+  const saved = await p.save(weekly);
+  const command = filing(saved, 'data');
+  const { digest } = p.preview(command);
+  const dir = recordsDataDir({ root: p.root });
+  withRecordsReadLock(dir, () => {
+    assert.throws(() => p.apply(command, digest), /records store is locked/);
+    assert.equal(existsSync(p.file('data', 'READ-1')), false);
+    assert.deepEqual(p.events(), []);
+  });
+  whileCurrent(p.root, command, () => assert.ok(existsSync(join(dir, 'records.lock'))));
+  await saveProposal(p.root, { id: saved.id, of: saved.revision, action: 'set-aside',
+    request: randomUUID() }, 'reviewer', p.graph);
+  assert.throws(() => whileCurrent(p.root, command, () => assert.fail('stale commit')), /proposal or its target changed/i);
+  assert.equal(existsSync(join(dir, 'records.lock')), false);
+  assert.deepEqual(p.events(), []);
 });
 
 test('new work never overwrites a held or active consumer', async t => {

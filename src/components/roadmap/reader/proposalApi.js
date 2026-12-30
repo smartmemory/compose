@@ -27,6 +27,14 @@ export async function freshGraph(workspace) {
   return graph;
 }
 
+export async function filingStatus(workspace, id, revision) {
+  const current = await read(workspace, readPath(address(id, revision)));
+  if (current.workspaceId !== workspace || current.id !== id || current.selected?.revision !== revision ||
+      current.current !== revision || current.aside || !current.filing)
+    throw Error('The proposal changed. Check the current revision and its receipts.');
+  return current.filing;
+}
+
 async function comparison(workspace, id, against) {
   const latest = await read(workspace, readPath(address(id, '', against)));
   if (latest.workspaceId !== workspace || latest.id !== id || !latest.current ||

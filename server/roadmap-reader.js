@@ -19,6 +19,7 @@ import { itemStatusOf } from '../lib/item-statuses.js';
 import { withShown } from '../lib/shown-status.js';
 import { portfolioSources } from './roadmap-sources.js';
 import { noRoadmapYet, NO_ROADMAP_YET } from '../lib/roadmap-start.js';
+import { PENDING_FILING } from '../lib/roadmap-journal.js';
 
 export function attachLocalReader(app, workspaces, env = process.env) {
   let sources;
@@ -348,6 +349,10 @@ export function attachReader(app, {
         if (file?.changed) return expired();
         if (file) return res.json(file);
       } catch (err) {
+        if (req.path === route && err.message === PENDING_FILING) {
+          const issue = await run({ root, workspace: id, interruptedFiling: true }).catch(() => null);
+          if (issue) return res.status(409).json(issue);
+        }
         console.warn('[roadmap reader]', err.message);
         return res.status(500).json({ error: 'Source unavailable for this workspace.' });
       }

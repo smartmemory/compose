@@ -55,7 +55,7 @@ export function Comparison({ comparison, selected }) {
   </section>;
 }
 
-export function ProposalReview({ record, go, edit, restore, decide, disabled, changeState, locked, workspace, writable, graph, reload }) {
+export function ProposalReview({ record, go, edit, restore, decide, disabled, changeState, locked, workspace, writable, graph, reload, continueRemaining }) {
   const { id, selected, history, current, comparison } = record;
   const { content, scope, revision, fromDraft } = selected;
   const latest = current === revision;
@@ -68,7 +68,7 @@ export function ProposalReview({ record, go, edit, restore, decide, disabled, ch
         <div className="rr-line">
           <button data-rm="proposal-waves" onClick={() => go({ ...address(id, revision, comparison?.against), forecast: 'waves' })}>Simulate saved waves</button>
           {latest && <button disabled={locked} onClick={changeState}>{record.aside ? 'Reopen proposal' : 'Set aside'}</button>}
-          {latest ? !record.aside && <button className="rr-primary" disabled={disabled} onClick={edit}>Edit proposal</button> : <>
+          {latest ? !record.aside && !record.filing?.remaining && <button className="rr-primary" disabled={disabled} onClick={edit}>Edit proposal</button> : <>
           <button onClick={() => go(address(id, current, revision))}>Compare with latest</button>
           <button className="rr-primary" disabled={disabled} onClick={restore}>Restore as new revision</button>
         </>}</div>
@@ -90,7 +90,7 @@ export function ProposalReview({ record, go, edit, restore, decide, disabled, ch
         {fromDraft && <p>Research draft version {fromDraft.mark}</p>}
       </details>
     </div>
-    <ProposalFiling key={revision} {...{ record, workspace, writable, go, reload, disabled, graph }} />
+    <ProposalFiling key={revision} {...{ record, workspace, writable, go, reload, disabled, graph, continueRemaining }} />
     <ProposalLinks {...{ selected, disabled }} decide={latest && !record.aside ? decide : null} />
     {comparison && <Comparison {...{ comparison, selected }} />}
     <div className="rp-grid">

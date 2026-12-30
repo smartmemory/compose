@@ -426,6 +426,10 @@ On the local desktop, choose **Research drafts → Planning proposals → New pr
 
 Open a saved revision and choose **Review changes** in **File in backlog**. Check the new records, dependencies and effort for that project, then choose **File**. File new producers before their consumers. Each project gets its own receipt. Follow a feature code on the receipt to see the change in History. If a reply is lost, choose **Check filing receipts** before retrying. The [filing guide](docs/features/COMP-V21-PROPOSAL/plan.md#file-in-backlog) covers partial filing, CLI and MCP. Selecting a plan, starting work and accepting outputs are separate actions.
 
+If a filing interrupted the roadmap, use **Recover filing** there or run `compose roadmap durability recover` in the workspace. You need current write access to the affected project. Recovery keeps a complete filing with its original receipt or undoes only the unfinished filing. Conflicting edits stop recovery. You can recover without the proposal draft.
+
+If the roadmap changes between projects, choose **Continue with remaining work** on the saved proposal. Check the draft against the current roadmap. Previously filed features are still available as prerequisites. Save a new revision and review each remaining project before filing it.
+
 If someone else saves while you edit, choose **Compare with latest**. Compose keeps fields you changed and updates untouched fields. Review the comparison before saving a new revision. **Resume unsaved edits** brings back a draft in this tab after you reopen a proposal. Save before closing the tab.
 
 A direct sentence such as “API-1 needs WEB-1” in a brief suggests a dependency between existing items. Open **Suggested dependencies** on the saved proposal and give a reason to use or reject each link. Only a required link you use can extend the proposal's scope. [Review history](docs/features/COMP-V21-PROPOSAL/plan.md#review-a-suggested-link) preserves earlier decisions.

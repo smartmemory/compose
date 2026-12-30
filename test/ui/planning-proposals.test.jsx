@@ -432,7 +432,7 @@ it('previews a saved proposal, cancels, explicitly files once and returns to a r
   click('Review changes for app');
   fireEvent.click(await wait(confirm));
   await wait('History for app/TOTAL-1');
-  expect(by('File in backlog').textContent).toContain('1 of 1 projects filed');
+  expect(by('File in backlog').textContent).toContain('1 of 1 project filed');
   expect(screen.queryByRole('button', { name: 'Review changes for app' })).toBeNull();
   expect(events()).toHaveLength(1);
   expect(applies()).toHaveLength(1);
