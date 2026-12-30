@@ -63,6 +63,7 @@ export const READ_PATHS = {
   'GET /api/ribbon': '/api/ribbon?from=2026-12-28T00:00:00%2B00:00&to=2026-12-28T10:00:00%2B00:00',
   'GET /api/roadmap/map/entry': '/api/roadmap/map/entry?id=' + CODE,
   'GET /api/builds/activity': '/api/builds/activity' + cut,
+  'GET /api/builds/activity/replay': '/api/builds/activity/replay?from=2026-12-28T00:00:00Z&until=2026-12-28T10:00:00Z',
   'GET /api/units/:id/activity': `/api/units/${CODE}/activity` + cut,
   'GET /api/roadmap/reader/activity': '/api/roadmap/reader/activity' + cut,
   'GET /api/roadmap/reader/composition': '/api/roadmap/reader/composition' + cut,
