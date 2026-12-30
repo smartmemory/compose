@@ -38,7 +38,11 @@ test('the committed stub matches the pack this checkout resolves (drift check)',
   assert.equal(seam.PACK_SHA256, found.sha256, `pack changed (${found.source} ${found.packFile}): regenerate with lib/ontology/gen-stub.js`);
   const committed = readFileSync(STUB, 'utf8');
   const label = committed.match(/ from (\S+) \(sha256 /)[1];
-  assert.equal(render(found.pack, { sha256: found.sha256, sourceLabel: label, format: 'js' }), committed);
+  // The comments repeat the pack's descriptions, and the published file names no internal folder there. The fingerprint above covers
+  // every word of the pack, so only the code is compared here.
+  const code = (text) => text.replace(/^\/\*\*\n(?: \*.*\n)+/gm, '');
+  assert.notEqual(code(committed), committed);
+  assert.equal(code(render(found.pack, { sha256: found.sha256, sourceLabel: label, format: 'js' })), code(committed));
 });
 
 test('PROJECT_ONTOLOGY_PACK=none forces absent with a WARNING', () => {
