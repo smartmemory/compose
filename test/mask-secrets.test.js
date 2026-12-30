@@ -1,7 +1,7 @@
 // What looks like a key is masked, what a receipt has to name (a commit, a fingerprint, an address) is not.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { maskAll, maskSecrets } from '../lib/mask-secrets.js';
+import { hideInFailures, maskAll, maskSecrets } from '../lib/mask-secrets.js';
 
 const KEY = 'made1up2value3for4this5test';
 const HOLD = [
@@ -16,6 +16,12 @@ const KEEP = [
   'https://app.example.test:8080/x@y', 'git push -u origin main', 'git@example.test:team/repo.git', 'node --test test/secret-files.test.js',
   'deploy --token-file /made/up/path', 'bearer authentication works', '# pass 12',
 ];
+
+test('each skipped reason is masked independently when serializing a batch reply', () => {
+  const value = { skippedReasons: { 'A-1': 'parked', 'A-2': 'check APP_TOKEN=' + KEY }, skipped: ['A-1', 'A-2'] };
+  assert.deepEqual(JSON.parse(JSON.stringify(value, hideInFailures)),
+    { skippedReasons: { 'A-1': 'parked', 'A-2': 'check APP_TOKEN=***' }, skipped: value.skipped });
+});
 
 test('every way a key is written in a command or an answer is masked', () => {
   for (const text of HOLD) {

@@ -108,7 +108,7 @@ function inTheWay(root, err, featureCode) {
 }
 
 /** How a run ended, as its own result says it. A result that does not say is `outcome: null`, unknown. */
-function endOf(mode, result) {
+export function buildEnd(mode, result) {
   const end = { state: 'ended', outcome: null };
   if (mode === 'all' && Array.isArray(result?.built)) {
     const { built, failed = [], skipped = [], busy = [] } = result;
@@ -381,7 +381,7 @@ export function attachBuildRoutes(app, deps = {}) {
       ...(resumeFlowId ? { resumeFlowId } : {}), ...(retryOf ? { retryOf } : {}) }));
     try {
       const result = await run();
-      return { status: 200, body: result ?? { ok: true }, end: { ...endOf(mode, result), ...ran } };
+      return { status: 200, body: result ?? { ok: true }, end: { ...buildEnd(mode, result), ...ran } };
     } catch (err) {
       if (err.buildStopped) return { status: 200, body: { ok: false, status: 'aborted' }, end: { state: 'ended', outcome: 'aborted', ...ran } };
       const reason = err.message || String(err);

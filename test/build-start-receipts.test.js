@@ -14,7 +14,7 @@ import { lookupBuildCancel } from '../lib/build-cancel.js';
 import { claimBuildStart, withBuildClaim } from '../lib/build-start-claim.js';
 import { appendBuildHistory, readBuildHistory } from '../lib/build-history.js';
 import { launchReceipts } from '../lib/roadmap-launch-receipts.js';
-import { attachBuildRoutes } from '../server/build-routes.js';
+import { attachBuildRoutes, buildEnd } from '../server/build-routes.js';
 import { agentResult, fakeBuildStratum, makeBuildWorkspace } from './helpers/build-stratum-fixture.js';
 import { commitProject } from './helpers/commit-project.js';
 import { isolatedGitEnv } from './helpers/git-sandbox.js';
@@ -186,6 +186,23 @@ test('"Build all" names confirmed features that could not run and why', async t 
   const { receipt } = await d.ask('changed-list');
   assert.equal(receipt.outcome, 'partial');
   assert.match(receipt.reason, /A-2.*parked/);
+});
+
+test('a skipped reason is masked before storage, on the first reply and on lookup', async t => {
+  const result = { built: [], skipped: ['A-2'], skippedReasons: { 'A-2': 'check APP_TOKEN=made1up2value3for4this5test before retry' } };
+  const expected = { 'A-2': 'check APP_TOKEN=*** before retry' };
+  assert.deepEqual(buildEnd('all', result).skippedReasons, expected);
+  const d = await desk(t, { runBuildAll: async () => result });
+  const { body } = await d.send({ mode: 'all', features: ['A-2'], request: 'held-text' });
+  assert.deepEqual(body.skippedReasons, expected);
+  assert.deepEqual(body.startResult.skippedReasons, expected);
+  const { receipt } = await d.ask('held-text');
+  assert.deepEqual(receipt.skippedReasons, expected);
+  assert.doesNotMatch(JSON.stringify(receipt), /made1up/);
+  const ledger = join(d.cwd, LEDGER);
+  const saved = readdirSync(ledger).filter(name => name.endsWith('.build.result'));
+  assert.equal(saved.length, 1);
+  assert.doesNotMatch(readFileSync(join(ledger, saved[0]), 'utf8'), /made1up/);
 });
 
 test('"Build all" has one receipt with its result, and a second one meets the first', async (t) => {

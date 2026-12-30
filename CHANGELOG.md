@@ -21,6 +21,7 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 - Keep the MCP workspace switch check inside its two test projects even when the temporary folder is under another checkout.
 
 - Build all recognizes a generated table in a feature section and a first row for a completed prerequisite. It can still stop early if a preserved block follows a phase without a table or a phase uses a feature heading without a status. Review the remaining items before confirming again.
+- [Build all](README.md#what-a-code-build-uses) can resume a feature after a temporary hold. A title mentioning a status no longer stops work. Check the receipt for a hold in a section or heading. Review a saved edit before regenerating a roadmap.
 - During Build all, [parking, blocking or removing an upcoming item](README.md#what-a-code-build-uses) in the generated roadmap holds it and its dependents. Earlier completions and separate filings preserve the edit, including a hold in a named heading or on a completed prerequisite that first appears during the run. Each skipped item keeps its reason on the receipt after a reload.
 
 - Test changes to a reviewed status, reopening a proposal and receiving a newer revision during review. Check that a comparison belongs to the selected project and proposal.

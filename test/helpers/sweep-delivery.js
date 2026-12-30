@@ -17,7 +17,8 @@ export function runBuild(code, { cwd }) {
       if (after === before) throw Error('The edit did not change this layout');
       put(cwd, 'ROADMAP.md', after);
     }
-    if (code === job.when) job.during?.();
+    if (code === job.when) await job.during?.();
+    await job.each?.(code);
     const result = await completionGate({ workspaceRoot: cwd, featureCode: code, testsPass: true });
     if (!result.ok || result.partial) throw Error(JSON.stringify(result));
     return { ok: true };

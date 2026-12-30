@@ -9,13 +9,16 @@ import { join } from 'node:path';
 import express from 'express';
 import { jobs } from './helpers/sweep-delivery.js';
 import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
 import { buildAllPayload } from '../src/components/cockpit/buildAllGsdControlState.js';
 import { planBuildAll } from '../lib/build-all-plan.js';
 import { load, save, writerProject } from './helpers/sweep-writers.js';
 import { fileURLToPath } from 'node:url';
 import { put, read } from './helpers/build-work.js';
 import { startWords } from '../src/lib/startReceipts.js';
-import { startIsClaimed, SWEEP } from '../lib/build-start-claim.js';
+import { startIsClaimed, SWEEP, withBuildClaim } from '../lib/build-start-claim.js';
+import { setFeatureStatus } from '../lib/feature-writer.js';
+import { writeRoadmap } from '../lib/roadmap-gen.js';
 
 // Only the worker boundary is local. Never fall back to a real provider.
 async function localRoutes() {
@@ -36,10 +39,10 @@ async function localRoutes() {
 }
 const attach = await localRoutes();
 
-async function start(t, cwd, confirmation, edit, { when = 'TEST-1', during } = {}) {
+async function start(t, cwd, confirmation, edit, { when = 'TEST-1', during, each } = {}) {
   const app = express();
   const started = [];
-  jobs.set(cwd, { started, edit, when, during });
+  jobs.set(cwd, { started, edit, when, during, each });
   const prior = process.env.COMPOSE_API_TOKEN;
   process.env.COMPOSE_API_TOKEN = 'test-build-all-only';
   t.after(() => {
@@ -217,7 +220,7 @@ test('the review list keeps a hold in a filed section even when its table is ope
   put(cwd, 'ROADMAP.md', read(cwd, 'ROADMAP.md').replace(section, section.replace('PLANNED', 'BLOCKED')));
   const { order, leftOut } = planBuildAll({ cwd });
   assert.deepEqual(order.map(row => row.code), ['TEST-1', 'TEST-3']);
-  assert.match(leftOut.find(row => row.code === 'TEST-2').why, /blocked/i);
+  assert.match(leftOut.find(row => row.code === 'TEST-2').why, /blocked in its section/i);
 });
 
 test('removing the only declaration before confirmation also requires review of the new order', t => {
@@ -249,3 +252,112 @@ for (const action of ['parked', 'removed']) {
     else assert.doesNotMatch(final, /\| OLD-1 \|/);
   });
 }
+
+function commandStatus(cwd, code, status) {
+  execFileSync(process.execPath, [fileURLToPath(new URL('../bin/compose.js', import.meta.url)),
+    'roadmap', 'set-status', code, status], { cwd, timeout: 60000 });
+  assert.equal(load(cwd, code).status, status);
+}
+
+test('a later status command can lift the hold set by its earlier command in the same batch', async t => {
+  const { cwd, confirmation } = writerProject(t, { layout: 'table' });
+  const each = code => {
+    if (code === 'TEST-1') commandStatus(cwd, 'TEST-3', 'PARKED');
+    if (code === 'TEST-2') {
+      assert.match(read(cwd, 'ROADMAP.md'), /TEST-3 \| PARKED/);
+      commandStatus(cwd, 'TEST-3', 'PLANNED');
+      assert.match(read(cwd, 'ROADMAP.md'), /TEST-3 \| PLANNED/);
+    }
+  };
+  const { started, result } = await start(t, cwd, confirmation, undefined, { each });
+  assert.deepEqual(started, confirmation.features);
+  assert.deepEqual(result.skipped, []);
+});
+
+test('the status writer can resume a blocked worker and release its dependents', async t => {
+  const { cwd } = writerProject(t, { layout: 'table' });
+  save(cwd, 'TEST-3', { ...load(cwd, 'TEST-3'), depends_on: ['TEST-1'] });
+  const confirmation = buildAllPayload(planBuildAll({ cwd }));
+  const during = async () => {
+    for (const status of ['IN_PROGRESS', 'BLOCKED', 'IN_PROGRESS']) {
+      await setFeatureStatus(cwd, { code: 'TEST-1', status });
+      assert.ok(read(cwd, 'ROADMAP.md').includes('TEST-1 | ' + status + ' |'));
+    }
+  };
+  const { started } = await start(t, cwd, confirmation, undefined, { during });
+  assert.deepEqual(started, confirmation.features);
+  assert.match(read(cwd, 'ROADMAP.md'), /TEST-1 \| COMPLETE/);
+});
+
+for (const [what, change, reason] of [
+  ['a different stop', line => line.replace('PARKED', 'BLOCKED'), /blocked/],
+  ['a removal', () => '', /removed/],
+]) {
+  test('resuming through Compose keeps ' + what + ' in the file', async t => {
+    const { cwd, confirmation } = writerProject(t, { layout: 'table' });
+    const during = async () => {
+      await setFeatureStatus(cwd, { code: 'TEST-2', status: 'PARKED' });
+      put(cwd, 'ROADMAP.md', read(cwd, 'ROADMAP.md').replace(/^\|.*TEST-2 \| PARKED \|$/m, change));
+      await setFeatureStatus(cwd, { code: 'TEST-2', status: 'PLANNED' });
+    };
+    const { started, result } = await start(t, cwd, confirmation, undefined, { during });
+    assert.deepEqual(started, ['TEST-1', 'TEST-3']);
+    assert.match(result.skippedReasons['TEST-2'], reason);
+  });
+}
+
+test('resuming an item brings its own section along, leaving the example and note intact', async t => {
+  const { cwd, confirmation } = writerProject(t, { layout: 'table plus sections' });
+  const example = '~~~md\n**Status:** PARKED\n~~~';
+  const edit = text => text.replace(section,
+    '### TEST-2 — Work on TEST-2\n' + example + '\n**Status:** `PARKED` (check scope)\nNotes for TEST-2');
+  const { started, receipt } = await start(t, cwd, confirmation, edit);
+  assert.deepEqual(started, ['TEST-1', 'TEST-3']);
+  assert.match(receipt.skippedReasons['TEST-2'], /parked in its section/);
+  commandStatus(cwd, 'TEST-2', 'PARKED');
+  commandStatus(cwd, 'TEST-2', 'PLANNED');
+  assert.ok(read(cwd, 'ROADMAP.md').includes(example + '\n**Status:** `PLANNED` (check scope)'));
+  assert.deepEqual(planBuildAll({ cwd }).order.map(r => r.code), ['TEST-2']);
+});
+
+test('a finished row and record outweigh an old section mark on the preview and the next start', async t => {
+  const { cwd } = writerProject(t, { layout: 'table plus sections' });
+  put(cwd, 'ROADMAP.md', read(cwd, 'ROADMAP.md').replace('**Status:** COMPLETE', '**Status:** PARKED'));
+  const confirmation = buildAllPayload(planBuildAll({ cwd }));
+  assert.deepEqual(confirmation.features, ['TEST-1', 'TEST-2', 'TEST-3']);
+  const { started } = await start(t, cwd, confirmation);
+  assert.deepEqual(started, confirmation.features);
+});
+
+test('a newly parked section still stops an already finished prerequisite', async t => {
+  const { cwd, confirmation } = writerProject(t, { layout: 'table plus sections' });
+  const { started, receipt } = await start(t, cwd, confirmation,
+    text => text.replace('**Status:** COMPLETE', '**Status:** PARKED'));
+  assert.deepEqual(started, ['TEST-1', 'TEST-3']);
+  assert.match(receipt.skippedReasons['TEST-2'], /OLD-1.*parked in its section/);
+});
+
+test('the name of a badge in a title is not a status', t => {
+  const { cwd } = writerProject(t, { layout: 'table plus sections' });
+  put(cwd, 'ROADMAP.md', read(cwd, 'ROADMAP.md').replace(section, '### TEST-2 — Show the `BLOCKED` badge'));
+  assert.deepEqual(planBuildAll({ cwd }).order.map(row => row.code), ['TEST-1', 'TEST-2', 'TEST-3']);
+});
+
+test('a save after the renderer writes its temporary file wins over replacement', async t => {
+  const { cwd, plan } = writerProject(t, { layout: 'table' });
+  const path = join(cwd, 'ROADMAP.md');
+  const changed = read(cwd, 'ROADMAP.md').replace(tableRow, tableRow.replace('PLANNED', 'PARKED'));
+  await withBuildClaim(cwd, SWEEP, 'all', async () => {
+    const write = fs.writeFileSync;
+    try {
+      fs.writeFileSync = function (file, ...args) {
+        const result = write.call(this, file, ...args);
+        if (String(file).startsWith(path + '.tmp.')) write(path, changed);
+        return result;
+      };
+      assert.throws(() => writeRoadmap(cwd), /roadmap changed during Build all/);
+    } finally { fs.writeFileSync = write; }
+    assert.equal(read(cwd, 'ROADMAP.md'), changed);
+    assert.equal(fs.readdirSync(cwd).some(name => name.startsWith('ROADMAP.md.tmp.')), false);
+  }, undefined, plan.sweep.selection);
+});
