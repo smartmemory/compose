@@ -230,3 +230,22 @@ test('removing the only declaration before confirmation also requires review of 
   assert.deepEqual(after.leftOut.map(r => r.code), ['TEST-1', 'TEST-3']);
   for (const row of after.leftOut) assert.match(row.why, /source or prerequisites changed/i);
 });
+
+for (const action of ['parked', 'removed']) {
+  test('a record-only prerequisite first printed during Build all can be ' + action, async t => {
+    const { cwd } = writerProject(t, { layout: 'table', offList: true });
+    save(cwd, 'TEST-3', { ...load(cwd, 'TEST-3'), depends_on: ['OLD-1'] });
+    const confirmation = buildAllPayload(planBuildAll({ cwd }));
+    assert.deepEqual(confirmation.features, ['TEST-1', 'TEST-2', 'TEST-3']);
+    assert.doesNotMatch(read(cwd, 'ROADMAP.md'), /\| OLD-1 \|/);
+    const edit = text => text.replace(/^\| [^|]+ \| OLD-1 \|.*\n/m, row =>
+      action === 'parked' ? row.replace('COMPLETE', 'PARKED') : '');
+    const { started, receipt } = await start(t, cwd, confirmation, edit, { when: 'TEST-2' });
+    assert.deepEqual(started, ['TEST-1', 'TEST-2']);
+    assert.match(startWords({ state: receipt.state, receipt }), new RegExp('TEST-3.*OLD-1.*' + action));
+    assert.equal(load(cwd, 'OLD-1').status, 'COMPLETE');
+    const final = read(cwd, 'ROADMAP.md');
+    if (action === 'parked') assert.match(final, /OLD-1 \| Work on OLD-1 \| PARKED/);
+    else assert.doesNotMatch(final, /\| OLD-1 \|/);
+  });
+}
