@@ -259,6 +259,76 @@ function commandStatus(cwd, code, status) {
   assert.equal(load(cwd, code).status, status);
 }
 
+// The page submits only runnable codes. Stops outside that selection must
+// survive both a separate command and each completion, without changing totals.
+for (const [layout, where, line, status] of [
+  ['table', 'table', tableRow, 'PARKED'],
+  ['table plus sections', 'section', section, 'BLOCKED'],
+  ['named phases', 'heading', '## TEST-2 — Work on TEST-2 (TEST-2) — PLANNED', 'PARKED'],
+]) {
+  test('a hold before preview stays in its ' + where + ' and on both receipts', async t => {
+    const { cwd } = writerProject(t, { layout, filed: true });
+    const stop = line.replace('PLANNED', status);
+    put(cwd, 'ROADMAP.md', read(cwd, 'ROADMAP.md').replace(line, stop));
+    const selected = buildAllPayload(planBuildAll({ cwd }));
+    assert.deepEqual(selected.features, ['TEST-1', 'TEST-3']);
+    const { started, result, receipt } = await start(t, cwd, selected, undefined,
+      { during: layout === 'table' ? () => fileAnother(cwd) : undefined });
+    assert.deepEqual(started, selected.features);
+    assert.deepEqual(receipt.skipped, []);
+    assert.equal(receipt.outcome, 'complete');
+    assert.ok(read(cwd, 'ROADMAP.md').includes(stop), 'the file keeps the hold');
+    assert.equal(load(cwd, 'TEST-2').status, 'PLANNED');
+    const next = planBuildAll({ cwd });
+    assert.ok(!next.order.some(row => row.code === 'TEST-2'));
+    assert.match(next.leftOut.find(row => row.code === 'TEST-2').why, new RegExp(status, 'i'));
+    assert.match(receipt.fileHolds['TEST-2'], new RegExp(status + '.*' + where, 'i'));
+    assert.deepEqual(Object.keys(receipt.fileHolds), ['TEST-2']);
+    assert.deepEqual(result.startResult.fileHolds, receipt.fileHolds);
+    if (status === 'PARKED') {
+      assert.match(receipt.fileHolds['TEST-2'], /compose roadmap set-status TEST-2 PARKED/);
+      commandStatus(cwd, 'TEST-2', status);
+      assert.equal(planBuildAll({ cwd }).order.some(r => r.code === 'TEST-2'), false);
+    } else assert.doesNotMatch(receipt.fileHolds['TEST-2'], /set-status TEST-2 BLOCKED/);
+  });
+}
+
+test('a hold recorded before preview is not reported as file-only', async t => {
+  const { cwd } = writerProject(t, { layout: 'table' });
+  commandStatus(cwd, 'TEST-2', 'PARKED');
+  const selected = buildAllPayload(planBuildAll({ cwd }));
+  const { started, receipt } = await start(t, cwd, selected);
+  assert.deepEqual(started, ['TEST-1', 'TEST-3']);
+  assert.equal(receipt.fileHolds, undefined);
+});
+
+test('a later edit to work outside the request survives and an explicitly lifted mark stays lifted', async t => {
+  const { cwd } = writerProject(t, { layout: 'table' });
+  put(cwd, 'ROADMAP.md', read(cwd, 'ROADMAP.md').replace(tableRow, tableRow.replace('PLANNED', 'PARKED')));
+  const preview = planBuildAll({ cwd });
+  const selection = buildAllPayload({ ...preview, order: preview.order.slice(0, 1) });
+  const edit = text => text.replace('TEST-3 | PLANNED', 'TEST-3 | BLOCKED');
+  const during = () => {
+    commandStatus(cwd, 'TEST-2', 'PARKED');
+    commandStatus(cwd, 'TEST-2', 'PLANNED');
+  };
+  const { started, receipt } = await start(t, cwd, selection, edit, { during });
+  assert.deepEqual(started, ['TEST-1']);
+  assert.deepEqual(receipt.skipped, []);
+  assert.deepEqual(Object.keys(receipt.fileHolds), ['TEST-3']);
+  assert.deepEqual(planBuildAll({ cwd }).order.map(r => r.code), ['TEST-2']);
+});
+
+test('a stop made during the run has both a skip reason and a file-only notice', async t => {
+  const { cwd, confirmation } = writerProject(t, { layout: 'table' });
+  const park = text => text.replace(tableRow, tableRow.replace('PLANNED', 'PARKED'));
+  const { started, result, receipt } = await start(t, cwd, confirmation, park);
+  assert.deepEqual(started, ['TEST-1', 'TEST-3']);
+  assert.equal(receipt.skippedReasons['TEST-2'], 'parked');
+  assert.match(receipt.fileHolds['TEST-2'], /compose roadmap set-status TEST-2 PARKED/);
+  assert.deepEqual(result.startResult.fileHolds, receipt.fileHolds);
+});
+
 test('a later status command can lift the hold set by its earlier command in the same batch', async t => {
   const { cwd, confirmation } = writerProject(t, { layout: 'table' });
   const each = code => {

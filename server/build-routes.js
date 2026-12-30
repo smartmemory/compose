@@ -29,7 +29,7 @@ import { requireSensitiveOrPaired as requireSensitiveToken } from './security.js
 import { getDataDir as defaultGetDataDir, getTargetRoot as defaultGetTargetRoot, trackProjectWork } from './project-root.js';
 import { RULES_UNREADABLE } from '../lib/project-rules.js';
 import { readBuildRecords, reviewedRetry } from '../lib/build-history.js';
-import { hideInFailures, maskSecrets } from '../lib/mask-secrets.js';
+import { hideInFailures, maskAll, maskSecrets } from '../lib/mask-secrets.js';
 import { STANDARD, goOnSame, retrySame, startSame, withWorkflow, workflowOptions } from '../lib/build-again.js';
 import { deriveId } from '../lib/discover-workspaces.js';
 import { StartConflict, firstAttempt, recordBuildStart, requestStatus } from '../lib/build-start-receipts.js';
@@ -118,6 +118,7 @@ export function buildEnd(mode, result) {
         ? maskSecrets(String(result.skippedReasons[code])) : 'No reason was recorded.']));
     const reasons = skipped.map(code => `${code} (${skippedReasons[code]})`);
     return { ...end, outcome: failed.length ? 'failed' : skipped.length ? 'partial' : 'complete', built, failed, skipped, busy,
+      ...(result.fileHolds && { fileHolds: maskAll(result.fileHolds) }),
       ...(reasons.length > 0 && { reason: brief('Skipped ' + reasons.join(', ')), skippedReasons }) };
   }
   const status = typeof result?.status === 'string' ? result.status : null;
@@ -324,7 +325,7 @@ export function attachBuildRoutes(app, deps = {}) {
       : await start({ ...asked, request }, root);
     const startResult = shown(end);
     receipt.end(startResult);
-    const showResult = asked.mode === 'gsd' || (asked.mode === 'all' && startResult.skipped?.length);
+    const showResult = asked.mode === 'gsd' || (asked.mode === 'all' && (startResult.skipped?.length || startResult.fileHolds));
     res.status(status).json({ ...shown(body), request, ...(showResult && { startResult }) });
   });
 

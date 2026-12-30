@@ -47,6 +47,11 @@
         "built": { "type": "array" },
         "failed": { "type": "array" },
         "skipped": { "type": "array" },
+        "fileHolds": {
+          "type": "object",
+          "description": "Build all. Holds present only in the roadmap file at the end, by code. Entries outside the confirmed selection do not count as skips.",
+          "additionalProperties": { "type": "string" }
+        },
         "skippedReasons": {
           "type": "object",
           "description": "Build all. The reason for each omitted start, keyed by the selected feature code. Older receipts may have only the short reason.",

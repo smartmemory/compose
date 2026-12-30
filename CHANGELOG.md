@@ -10,6 +10,8 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 - Recover a local feature created or updated as a project opens, even if the system misses the first file notification. You no longer need to save again or reload the project.
 
+- [Build all](README.md#what-a-code-build-uses) keeps holds set before preview when it updates the roadmap. The receipt separates file-only holds from skipped work and explains how to save them for future runs.
+
 - Stop completion when a private build’s ownership record or write protection cannot be checked. Identify where to correct a hook setting, distinguish hook changes from ordinary edits in a shared folder and show how to [configure pre-merge checks](docs/configuration.md#checks-before-merging).
 
 - Pause delivery when a Git hook name cannot be read exactly. Explain settings errors and warn when a build changes the project’s hook folder. Compose leaves automatic Git maintenance to your own commands. See [private build checks](docs/private-builds.md#git-and-hooks-in-a-build).

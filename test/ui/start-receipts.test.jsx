@@ -58,7 +58,8 @@ afterEach(async () => {
   // Every start of a test is over and read before the next test.
   known = { state: 'ended', outcome: 'complete' };
   for (const button of screen.queryAllByRole('button', { name: 'Check again' })) await act(async () => { fireEvent.click(button); });
-  while (screen.queryAllByRole('button', { name: 'Dismiss' }).length) fireEvent.click(screen.getAllByRole('button', { name: 'Dismiss' })[0]);
+  for (const button of screen.queryAllByRole('button', { name: 'Dismiss' })) fireEvent.click(button);
+  expect(screen.queryAllByRole('button', { name: 'Dismiss' })).toHaveLength(0);
   cleanup();
   vi.restoreAllMocks();
 });
@@ -304,4 +305,23 @@ it('keeps held EVENT codes readable on both old and detailed batch receipts', as
   expect(screen.queryByText(/technical error/)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
   expect(screen.queryByRole('list', { name: 'Batch results' })).toBeNull();
+});
+
+it('distinguishes file-only holds from the confirmed work even when all selected work succeeded', async () => {
+  const { StartReceipts } = await import('../../src/components/LaunchRecovery.jsx');
+  const { noteStart, showGuidedResult, useStartReceipts } = await import('../../src/lib/startReceipts.js');
+  const request = noteStart({ mode: 'all' });
+  const receipt = receiptOf(request, { mode: 'all', state: 'ended', outcome: 'complete', built: ['A-1'], skipped: [],
+    fileHolds: { 'A-2': 'PARKED in the table. Save this hold with compose roadmap set-status A-2 PARKED' } });
+  expect(conforms({ workspace: getWorkspaceId(), request, state: 'ended', receipt })).toBe(true);
+  showGuidedResult(request, receipt);
+  function Latest() { return <StartReceipts rows={useStartReceipts().rows} />; }
+  render(<Latest />);
+  expect(screen.getByRole('list', { name: 'File-only holds' }).textContent).toMatch(/A-2.*set-status A-2 PARKED/);
+  expect(screen.getByText(/Regenerating the file/)).toBeTruthy();
+  expect(screen.getByRole('list', { name: 'Batch results' }).textContent).not.toMatch(/A-2/);
+  expect(screen.getByRole('status').textContent).toMatch(/1 built/);
+  expect(screen.getByRole('status').textContent).not.toMatch(/skipped/i);
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+  expect(screen.queryByRole('list', { name: 'File-only holds' })).toBeNull();
 });

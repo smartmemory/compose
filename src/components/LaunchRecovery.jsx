@@ -187,6 +187,17 @@ export function LaunchRecovery({ recovery, onDismiss, settled = [], outcomes = {
   </section>;
 }
 
+function FileHolds({ notes }) {
+  if (!notes || !Object.keys(notes).length) return null;
+  return <div className="rounded-md border border-amber-500/50 p-2 space-y-1">
+    <strong>Held only in the roadmap file</strong>
+    <p>Review these edits before saving a status. Regenerating the file can remove them.</p>
+    <ul aria-label="File-only holds" className="max-h-40 overflow-y-auto divide-y divide-border" tabIndex={0}>
+      {Object.entries(notes).map(([code, note]) => <li key={code} className="py-1"><strong>{code}</strong> · {note}</li>)}
+    </ul>
+  </div>;
+}
+
 function BatchResults({ receipt }) {
   if (!receipt || !['built', 'failed', 'skipped'].some(key => receipt[key]?.length)) return null;
   const { built = [], failed = [], skipped = [], skippedReasons } = receipt;
@@ -212,6 +223,7 @@ export function StartReceipts({ rows, className = '' }) {
         </div>
         {row.at && <p className="text-muted-foreground">Started {new Date(row.at).toLocaleString()}</p>}
         <p role="status">{startWords(row, { withDetails: row.mode === 'all' })}</p>
+        {row.mode === 'all' && <FileHolds notes={row.receipt?.fileHolds} />}
         {row.mode === 'all' && <BatchResults receipt={row.receipt} />}
         {done
           ? <button type="button" className="underline min-h-8" onClick={() => forgetStart(row.request)}>Dismiss</button>

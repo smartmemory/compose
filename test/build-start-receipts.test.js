@@ -191,13 +191,18 @@ test('"Build all" names confirmed features that could not run and why', async t 
 test('a skipped reason is masked before storage, on the first reply and on lookup', async t => {
   const result = { built: [], skipped: ['A-2'], skippedReasons: { 'A-2': 'check APP_TOKEN=made1up2value3for4this5test before retry' } };
   const expected = { 'A-2': 'check APP_TOKEN=*** before retry' };
+  result.fileHolds = { ...result.skippedReasons };
   assert.deepEqual(buildEnd('all', result).skippedReasons, expected);
+  assert.deepEqual(buildEnd('all', result).fileHolds, expected);
   const d = await desk(t, { runBuildAll: async () => result });
   const { body } = await d.send({ mode: 'all', features: ['A-2'], request: 'held-text' });
   assert.deepEqual(body.skippedReasons, expected);
   assert.deepEqual(body.startResult.skippedReasons, expected);
+  assert.deepEqual(body.fileHolds, expected);
+  assert.deepEqual(body.startResult.fileHolds, expected);
   const { receipt } = await d.ask('held-text');
   assert.deepEqual(receipt.skippedReasons, expected);
+  assert.deepEqual(receipt.fileHolds, expected);
   assert.doesNotMatch(JSON.stringify(receipt), /made1up/);
   const ledger = join(d.cwd, LEDGER);
   const saved = readdirSync(ledger).filter(name => name.endsWith('.build.result'));
