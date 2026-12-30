@@ -1,6 +1,6 @@
 # Version Sync (Compose and suite components)
 
-Compose 2.0.0 aligns the wrapper, Stratum engine and UI, private Cadence board and bundled Wiki components at 2.0.0. The standalone applications, Choir and Compose Lab use this version too, including private and unreleased packages. The local Python test kernel follows the suite for its distribution version only. It remains a fixture. Version alignment does not authorize publication or activation.
+Compose 2.0.0 aligns the wrapper, Stratum engine and UI, private Cadence board and bundled Wiki components at 2.0.0. The standalone applications, Choir and Compose Lab use this version too, including private and unreleased packages. The local Python test kernel follows the suite for its distribution version only. It remains a fixture. Version alignment does not authorize publication or activation. Compose 2.0.1 and 2.0.2 are patches of Compose alone: the pinned packages stay at 2.0.0, and the wrapper moves in the source without a release of its own.
 
 `test/version-sync.test.js` checks the Compose manifests and exact dependency pins. The wrapper and minor compatibility rules below continue to apply to future releases.
 

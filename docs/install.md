@@ -4,12 +4,12 @@ How to install Compose, initialize a project, and register the global skill.
 
 ## Package versions
 
-Compose 2.0.1 installs the exact Stratum engine and UI releases it was built for.
-The optional MCP wrapper stays at 2.0.0 for this release and accepts Compose 2.0.1. The release build includes the Wiki screens and the private Cadence board.
+Compose 2.0.2 installs the exact Stratum engine and UI releases it was built for.
+The optional MCP wrapper stays at 2.0.0 for this release and accepts Compose 2.0.2. The release build includes the Wiki screens and the private Cadence board.
 
 | Package | Version |
 | --- | --- |
-| `@smartmemory/compose` | 2.0.1 |
+| `@smartmemory/compose` | 2.0.2 |
 | `@smartmemory/compose-mcp` | 2.0.0 |
 | `@smartmemory/stratum` | 2.0.0 |
 | `@smartmemory/stratum-ui` | 2.0.0 |
@@ -126,7 +126,7 @@ Check the installed version, git SHA, and root path:
 compose --version
 ```
 
-What changed in 2.0.1: [changelog](../CHANGELOG.md). What is new in 2.0.0 and what to know before you upgrade: [release notes](release-notes-2.0.0.md).
+What changed in 2.0.1 and 2.0.2: [changelog](../CHANGELOG.md). What is new in 2.0.0 and what to know before you upgrade: [release notes](release-notes-2.0.0.md).
 
 ## Back up before you upgrade
 
