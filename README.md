@@ -87,6 +87,8 @@ compose build AUTH-1                              # runs the lifecycle: this ste
 
 `compose new "what you want to build"` starts from a goal instead: it asks questions, researches, then writes the roadmap and feature folders.
 
+For a small change, use `compose build AUTH-1 --quick`. The documentation step updates the changelog. Compose maintains the roadmap and feature records. When an older project still has the original instruction to edit both files, Compose corrects that sentence for the agent without rewriting the saved workflow. If the agent changes a project record anyway, delivery stops and keeps the change in the private copy for inspection.
+
 At the end of a build, Compose prints each step's status, elapsed time, retries and recorded usage, plus totals for wall time, tokens and cost. Missing usage shows as `n/a`.
 
 Check what you are running with `compose --version`, and diagnose a setup with `compose doctor` (missing optional skills are reported, not fatal).
