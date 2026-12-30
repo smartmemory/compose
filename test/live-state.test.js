@@ -19,6 +19,7 @@ import {
   readHardRules, readStore, ruleBullets, storePath, supersedeOrder,
 } from '../lib/live-state.js';
 import { run as cliRun } from '../lib/live-state-cli.js';
+import { checkoutRepoFile } from './helpers/smart-memory-checkout.js';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // These tests write orders as the orchestrator. A detached author job runs with
@@ -538,10 +539,13 @@ test('backfill-keys: eight processes at once change each order once and lose not
   assert.deepEqual(readStore(dataDir).live_orders.map((o) => o.key), ['owner-ledger:D-0090', 'owner-ledger:D-0091', 'owner-ledger:D-0092']);
 });
 
-test('the decision-id rule is the same pattern as the ops feeder\'s DECISION_RE', () => {
+test('the decision-id rule is the written pattern', () => {
   assert.equal(DECISION_RE.source, '\\bD-\\d{4}\\b');
-  const ops = '/Users/me/work/SmartMemory/ops/claude/scripts/owner_orders_feed.py';
-  if (existsSync(ops)) assert.match(readFileSync(ops, 'utf8'), /DECISION_RE = re\.compile\(r'\\bD-\\d\{4\}\\b', re\.ASCII\)/);
+});
+
+const FEEDER = process.env.LIVE_STATE_TEST_FEEDER || checkoutRepoFile('claude', 'scripts', 'owner_orders_feed.py');
+test('the decision-id rule is the same pattern as the ops feeder\'s DECISION_RE', { skip: FEEDER && existsSync(FEEDER) ? false : 'no owner_orders_feed.py on this machine' }, () => {
+  assert.match(readFileSync(FEEDER, 'utf8'), /DECISION_RE = re\.compile\(r'\\bD-\\d\{4\}\\b', re\.ASCII\)/);
 });
 
 test('contract: an order with `keys` validates, a duplicate or malformed extra key does not', () => {

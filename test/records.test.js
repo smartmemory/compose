@@ -9,7 +9,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -20,6 +20,7 @@ import {
 import { recordEvidence } from '../lib/evidence.js';
 import { activeOrders, buildLiveState, formatLiveStateSection, readStore } from '../lib/live-state.js';
 import { migrateLiveStateToRecords } from '../lib/state-migrations.js';
+import { checkoutFile } from './helpers/smart-memory-checkout.js';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CLI = join(REPO, 'lib', 'records-cli.js');
@@ -204,8 +205,8 @@ test('migration never moves a void decision record, even when live-state still c
 });
 
 // The real store, copied (read only) into a tmp root. RECORDS_TEST_LIVE_STATE names another copy.
-const REAL = process.env.RECORDS_TEST_LIVE_STATE || join(homedir(), 'work', 'SmartMemory', '.compose', 'data', 'live-state.json');
-test('migration on a copy of the real live-state store is lossless: active before = after, view byte-identical', { skip: existsSync(REAL) ? false : `no live-state store at ${REAL}` }, (t) => {
+const REAL = process.env.RECORDS_TEST_LIVE_STATE || checkoutFile('.compose', 'data', 'live-state.json');
+test('migration on a copy of the real live-state store is lossless: active before = after, view byte-identical', { skip: REAL && existsSync(REAL) ? false : `no live-state store ${REAL ? `at ${REAL}` : 'on this machine'}` }, (t) => {
   const { root, dataDir } = ws();
   copyFileSync(REAL, join(dataDir, 'live-state.json'));
   const live = readStore(dataDir);

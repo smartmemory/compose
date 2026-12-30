@@ -5,7 +5,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, readFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 
 import { readNarrativeRoadmap, orphanPlan, statusWord } from '../lib/roadmap-narrative-read.js';
@@ -16,6 +16,7 @@ import { loadValidationContext, loadFeatureContext, effectiveStatus } from '../l
 import { resolveStatusSource } from '../lib/roadmap-config.js';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { checkoutRepoFile } from './helpers/smart-memory-checkout.js';
 
 const BT = '`';
 const ROADMAP = [
@@ -273,17 +274,17 @@ describe('convertNarrative r1 (H1, L1, L2, M5)', () => {
 });
 
 describe('L3 land_precheck.filed_bugs finds an id filed through fileNarrativeEntry', () => {
-  const SCRIPTS = '/Users/me/work/SmartMemory/ops/claude/scripts';
+  const PRECHECK = process.env.NARRATIVE_TEST_LAND_PRECHECK || checkoutRepoFile('claude', 'scripts', 'land_precheck.py');
   test('scratch repo', (t) => {
     const py = spawnSync('python3', ['--version']);
-    if (py.error || !existsSync(join(SCRIPTS, 'land_precheck.py'))) { console.warn('WARNING L3 skipped: python3 or land_precheck.py missing'); return t.skip('python3 missing'); }
+    if (py.error || !PRECHECK || !existsSync(PRECHECK)) { console.warn('WARNING L3 skipped: python3 or land_precheck.py missing'); return t.skip(py.error ? 'python3 missing' : 'no land_precheck.py on this machine'); }
     const w = ws();
     execFileSync('git', ['init', '-q'], { cwd: w.root });
     fileNarrativeEntry({ roadmapPath: w.roadmapPath, featuresDir: w.featuresDir, code: 'BUG-FILED-VIA-TOOL-1', title: 'Filed by tool', status: 'PLANNED', priority: 'P2', cameFrom: 'UNIT-X-1' });
     const unit = join(w.root, 'unit'); mkdirSync(unit);
     writeFileSync(join(unit, 'filed-review-a.md'), 'Filed: HIGH-1 -> BUG-FILED-VIA-TOOL-1\n');
     const prog = 'import sys,json; sys.path.insert(0, sys.argv[1]); import land_precheck as p; print(json.dumps(p.filed_bugs(sys.argv[2], "review-a.md", roadmap=sys.argv[3])))';
-    const run = (roadmap) => JSON.parse(spawnSync('python3', ['-I', '-c', prog, SCRIPTS, unit, roadmap], { encoding: 'utf8' }).stdout);
+    const run = (roadmap) => JSON.parse(spawnSync('python3', ['-I', '-c', prog, dirname(PRECHECK), unit, roadmap], { encoding: 'utf8' }).stdout);
     assert.deepEqual(run(w.roadmapPath), [['BUG-FILED-VIA-TOOL-1'], null]);
     // positive control: an id that was not filed is reported absent
     writeFileSync(join(unit, 'filed-review-a.md'), 'Filed: HIGH-1 -> BUG-NEVER-FILED-1\n');
