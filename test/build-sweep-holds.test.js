@@ -244,6 +244,22 @@ test('the review list keeps a hold in a filed section even when its table is ope
   assert.match(leftOut.find(row => row.code === 'TEST-2').why, /blocked in its section/i);
 });
 
+test('name a conflicting location but keep an agreed mark short, both before and during a run', async t => {
+  const { cwd, confirmation } = writerProject(t, { layout: 'table plus sections', filed: true });
+  const text = read(cwd, 'ROADMAP.md');
+  const parked = text.replace(tableRow, tableRow.replace('PLANNED', 'PARKED'));
+  const both = parked.replace(section, section.replace('PLANNED', 'PARKED'));
+  const why = () => planBuildAll({ cwd }).leftOut.find(row => row.code === 'TEST-2').why;
+  put(cwd, 'ROADMAP.md', both);
+  assert.equal(why(), 'parked');
+  put(cwd, 'ROADMAP.md', parked);
+  assert.equal(why(), 'parked in its table');
+  put(cwd, 'ROADMAP.md', text);
+  const { receipt } = await start(t, cwd, confirmation, () => parked);
+  assert.equal(receipt.skippedReasons['TEST-2'], 'parked in its table');
+  assert.match(receipt.fileHolds['TEST-2'], /PARKED in the table/);
+});
+
 test('removing the only declaration before confirmation also requires review of the new order', t => {
   const { cwd, confirmation, plan } = writerProject(t, { layout: 'table' });
   assert.equal(plan.policy, 'declared');
