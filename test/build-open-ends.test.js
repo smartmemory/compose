@@ -41,16 +41,21 @@ for (const [name, code, work] of [['the agent is lost', 'TRY-S1', { check: lost 
   });
 }
 
-test('an item that only the roadmap names: the end says so, how to make its record, and claims no passed test', OPTS, async (t) => {
-  const p = project(t, { codes: ['TRY-N1'], record: false, steps: ['make', 'check'] });
-  const run = await p.completed('TRY-N1', { make: (dir) => put(dir, 'sum.js', 'work\n') });
-  const notes = run.row.endNotes.join('\n');
-  assert.match(notes, /it has no record of its own: only the roadmap names it/);
-  assert.doesNotMatch(notes, /no commit holds the work/);
-  const said = run.said.join('\n');
-  assert.match(said, /compose roadmap add TRY-N1 --description/);
-  assert.match(said, /compose record-completion TRY-N1 .*--tests-pass=<true or false>/);
-});
+// Every version is tested before its merge. The printed command claims a pass only when this build saw one.
+for (const [tested, says] of [[true, 'true'], [false, '<true or false>']]) {
+  test(`an item that only the roadmap names: the end says so, how to make its record, and ${tested ? 'gives the result of its tests' : 'claims no passed test'}`, OPTS, async (t) => {
+    const p = project(t, { codes: ['TRY-N1'], record: false, steps: ['make', 'check'], files: tested ? {} : { 'pyproject.toml': '[project]\nname="sum"\n' } });
+    if (!tested) put(p.dir, '.compose/data/settings.json', JSON.stringify({ delivery: { tests: 'no-tests' } }));
+    const run = await p.completed('TRY-N1', { make: (dir) => put(dir, 'sum.js', 'work\n') });
+    assert.equal(run.receipt.delivery.testDecision, tested ? 'passed' : 'project');
+    const notes = run.row.endNotes.join('\n');
+    assert.match(notes, /it has no record of its own: only the roadmap names it/);
+    assert.doesNotMatch(notes, /no commit holds the work/);
+    const said = run.said.join('\n');
+    assert.match(said, /compose roadmap add TRY-N1 --description/);
+    assert.equal(/compose record-completion TRY-N1 .*--tests-pass=(.*)/.exec(said)?.[1], says);
+  });
+}
 
 test('a protected roadmap line holds completion after evidence was saved, without blaming a missing commit', OPTS, async (t) => {
   const code = 'TRY-N2';

@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { runGsd } from '../lib/gsd.js';
 import { listWork } from '../lib/build-work/record.js';
 import { runGsdWithAgentFactory } from './helpers/ts-agent-harness.js';
-import { git, project, put, read } from './helpers/build-work.js';
+import { git, put, read, testedProject } from './helpers/build-work.js';
 
 const CODE = 'GUIDED-1';
 const BLUEPRINT = [
@@ -33,7 +33,7 @@ const agents = (_agent, { cwd }) => ({
 });
 
 async function guided(t, { hook } = {}) {
-  const root = project(t);
+  const root = testedProject(t);
   put(root, '.compose/compose.json', JSON.stringify({ version: 2, capabilities: { stratum: true } }));
   put(root, 'docs/features/' + CODE + '/blueprint.md', BLUEPRINT);
   git(root, 'add', '-A');
@@ -66,7 +66,7 @@ test('the same build without the refusal is merged and its copy is gone', async 
 });
 
 test('a guided build that is continued after a pause has the work from before the pause', async t => {
-  const root = project(t);
+  const root = testedProject(t);
   put(root, '.compose/compose.json', JSON.stringify({ version: 2, capabilities: { stratum: true } }));
   put(root, 'docs/features/' + CODE + '/blueprint.md', BLUEPRINT.replace('| new | Bar |', '| new | Bar |\n| `lib/baz.js` | new | Baz |')
     .replace('Consumes: nothing\n', 'Consumes: nothing\n\n### S02: Baz\n\nFile Plan: `lib/baz.js` (new)\n\nProduces:\n  lib/baz.js → baz (function)\n\nConsumes:\n  from S01: lib/bar.js → bar\n'));

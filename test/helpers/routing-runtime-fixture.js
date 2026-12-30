@@ -1,4 +1,5 @@
 import { tier, claudeDefault } from './model-catalog.js';
+import { addFileTest } from './build-work.js';
 /** Real engine + real Compose connector boundary; only provider inference is controlled. */
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -39,6 +40,7 @@ export async function runtimeFixture(t, { gsd = false, spec = simpleSpec(gsd), p
   const name = gsd ? 'gsd' : 'bug-fix';
   writeFileSync(join(cwd, 'pipelines', `${name}.stratum.yaml`), YAML.stringify(spec));
   writeFileSync(join(cwd, 'pipelines', `${name}.profiles.json`), JSON.stringify(profiles));
+  addFileTest(cwd, `docs/bugs/${CODE}/description.md`); // these builds merge by themselves, so a test has to pass
   await setup?.({ cwd, root });
   writeFileSync(join(cwd, '.gitignore'), '.compose/data/\n.compose/gsd/\n'); git(['add', '.']); git(['commit', '-qm', 'fixture']);
   // A test that times out runs its after-hooks at once while its body keeps going: stop before
