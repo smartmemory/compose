@@ -152,7 +152,7 @@ flowchart TD
     Clean -->|no| ErrorDirty["Error: commit or stash<br/>(allowDirtyWorkspace<br/>opt-in for advanced)"]
     Clean -->|yes| GateCommands
 
-    GateCommands[Resolve gateCommands<br/>compose.json or defaults<br/>pnpm lint/build/test] --> Plan
+    GateCommands[Resolve gateCommands<br/>compose.json or defaults<br/>pnpm --dir=. lint, build, test] --> Plan
 
     Plan[stratum.plan<br/>gsd.stratum.yaml<br/>inputs: featureCode +<br/>gateCommands] --> Decompose
 
