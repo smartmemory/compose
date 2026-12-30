@@ -1,13 +1,13 @@
 {
-  "version": "2.0.1",
-  "tag": "release-2-0-1",
+  "version": "2.0.2",
+  "tag": "release-2-0-2",
   "sources": {
-    "compose": "2b83b3c2d2e646753bea9c885163c9b02929fdbc"
+    "compose": "13b46075d162696621be36de1eb0ea8d0e462bd3"
   },
   "packages": {
     "@smartmemory/compose": {
-      "latest": "2.0.0",
-      "sha256": "d9280d1448e056e51969a36872f629bba9a5ce7ec31b267d4a2cc454384331d4"
+      "latest": "2.0.1",
+      "sha256": "93d71bdaf0faf0c5660140189860a7c4ce7ba7d2bb4f6da17bbd6d462f49c71d"
     }
   },
   "alongside": {
