@@ -183,6 +183,8 @@ Once the batch has started, rewording a generated row or changing its label from
 
 The receipt identifies every skipped item and its reason, even after a lost reply. **Held only in the roadmap file** lists marks that differ from the feature record. A feature left out before confirmation does not count as a skipped build. Review these edits before any later regeneration or status change, especially after an interruption. A rewrite outside the run can replace them. To make a hold last, use the roadmap page or the command on the receipt. For example, `compose roadmap set-status EXAMPLE-1 PARKED` parks a planned feature.
 
+Compose can add the first table before a preserved block or add a status to a feature’s phase heading during a run. Changes to the instructions in that block or the heading still require review.
+
 A status command can lift its own hold. A different stop or a deletion made during the run stays in place. If the section and row disagree, check the location named on the receipt. A finished row and record take precedence over an older section mark. [Build all checks](docs/features/COMP-V21-GRAPH/plan.md).
 
 The build prints its folder and starting revision. A server already running in the project can still show the original code. Ports and databases may be shared. Check which copy a server is using before relying on a browser test.
