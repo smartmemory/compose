@@ -9,7 +9,6 @@
  * the same merge (lib/build-work/deliver.js) after the contract's checks, and the last line says so.
  */
 import '../../test/helpers/git-env-scrub.js';
-import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -349,8 +348,7 @@ check('server gone: the last rows stay and it is said', await folder(second, 'SH
 await second.getByTestId('build-folders-error').scrollIntoViewIfNeeded();
 await shot(second, '11-desktop-server-gone');
 release();
-server.child = spawn(process.execPath, ['server/index.js'], { cwd: REPO, stdio: 'ignore',
-  env: { ...process.env, HOME: sb.home, COMPOSE_TARGET: ws, PORT: String(server.port), COMPOSE_HOST: '127.0.0.1' } });
+server = await server.restart();
 await second.getByTestId('build-folders-error').waitFor({ state: 'detached', timeout: 60_000 }).catch(() => {});
 check('server back: the list is read again by itself', await second.getByTestId('build-folders-error').count() === 0);
 const ended = /Interrupted, not merged|The program ended during this build/; // read from the phase, or written down by the clean-up at the start of the server

@@ -16,7 +16,7 @@
  * `setup_exit_codes`, so Compose reports FLOW_SETUP_ERROR, not FLOW_FAILED.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { homedir, tmpdir } from 'node:os';
@@ -24,6 +24,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const MODEL_COMMANDS = ['claude', 'codex', 'gemini'];
 export const SETUP_EXIT = 3;
 export const LIVE_PORTS = [4001, 4002];
 
@@ -54,11 +55,31 @@ export function makeSandbox(prefix) {
   const work = mkdtempSync(path.join(process.env.SM_SCRATCH_ROOT || tmpdir(), `flow-${prefix}-`));
   const ws = path.join(work, 'ws');
   const home = path.join(work, 'home');
-  mkdirSync(path.join(ws, '.compose'), { recursive: true });
-  mkdirSync(path.join(ws, 'pipelines'), { recursive: true });
-  mkdirSync(home);
-  writeFileSync(path.join(ws, '.compose', 'compose.json'), JSON.stringify({ version: 2, capabilities: { stratum: false, lifecycle: false, guard: false } }));
-  return { work, ws, home, remove: () => rmSync(work, { recursive: true, force: true }) };
+  const agents = path.join(work, 'disabled-agents');
+  const remove = () => rmSync(work, { recursive: true, force: true });
+  try {
+    mkdirSync(path.join(ws, '.compose'), { recursive: true });
+    mkdirSync(path.join(ws, 'pipelines'), { recursive: true });
+    mkdirSync(home);
+    writeFileSync(path.join(ws, '.compose', 'compose.json'), JSON.stringify({ version: 2, capabilities: { stratum: false, lifecycle: false, guard: false } }));
+    // A read of Monitor can request a summary even when the test never starts work.
+    mkdirSync(agents);
+    for (const name of MODEL_COMMANDS) {
+      const file = path.join(agents, name);
+      writeFileSync(file, '#!/bin/sh\necho "Model commands are disabled for browser tests." >&2\nexit 125\n', { mode: 0o700 });
+    }
+    return { work, ws, home, agents, remove };
+  } catch (error) {
+    remove();
+    throw error;
+  }
+}
+
+/** Keep the parent environment and any explicit local fixtures intact. Never use a developer's agent CLI. */
+export function flowEnv(sb, parent = process.env) {
+  if (sb.agents.includes(path.delimiter)) throw new Error('Choose a test folder without the PATH separator.');
+  for (const name of MODEL_COMMANDS) accessSync(path.join(sb.agents, name), constants.X_OK);
+  return { ...parent, HOME: sb.home, PATH: [sb.agents, parent.PATH].filter(Boolean).join(path.delimiter) };
 }
 
 async function waitFor(url, child, what, ms = 90_000) {
@@ -81,13 +102,15 @@ function track(child) {
 export async function startServer(sb, taken = new Set()) {
   const port = await pickPort(taken);
   const agentPort = await pickPort(taken);
-  const child = track(spawn(process.execPath, ['server/index.js'], {
-    cwd: REPO,
-    env: { ...process.env, HOME: sb.home, COMPOSE_TARGET: sb.ws, PORT: String(port), AGENT_PORT: String(agentPort), COMPOSE_HOST: '127.0.0.1' },
-    stdio: ['ignore', 'ignore', 'pipe'],
-  }));
-  await waitFor(`http://127.0.0.1:${port}/api/pipeline/specs`, child, 'compose server');
-  return { port, child, base: `http://127.0.0.1:${port}` };
+  const base = 'http://127.0.0.1:' + port;
+  const env = { ...process.env, COMPOSE_TARGET: sb.ws, PORT: String(port), AGENT_PORT: String(agentPort), COMPOSE_HOST: '127.0.0.1' };
+  // The outage exercise must restart the same fixture, including its agent port.
+  async function launch() {
+    const child = track(spawn(process.execPath, ['server/index.js'], { cwd: REPO, env: flowEnv(sb, env), stdio: ['ignore', 'ignore', 'pipe'] }));
+    await waitFor(base + '/api/pipeline/specs', child, 'compose server');
+    return { port, child, base, restart: launch };
+  }
+  return launch();
 }
 
 /** This checkout's cockpit through Vite, every proxy target rewritten to the sandbox server. */
@@ -110,7 +133,7 @@ export default { ...cfg, clearScreen: false, cacheDir: ${JSON.stringify(path.joi
     vite = path.join(path.dirname(createRequire(path.join(REPO, 'package.json')).resolve('vite/package.json')), 'bin', 'vite.js');
   } catch (error) { return setupFail(`vite is not installed for ${REPO}: ${error.message}`); }
   const child = track(spawn(process.execPath, [vite, '--config', config], {
-    cwd: REPO, env: { ...process.env, HOME: sb.home, VITE_PORT: String(port) }, stdio: ['ignore', 'ignore', 'pipe'],
+    cwd: REPO, env: { ...flowEnv(sb), VITE_PORT: String(port) }, stdio: ['ignore', 'ignore', 'pipe'],
   }));
   await waitFor(`http://127.0.0.1:${port}/`, child, 'vite');
   return { port, child, base: `http://127.0.0.1:${port}` };
