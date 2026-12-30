@@ -225,6 +225,12 @@ export function StartReceipts({ rows, className = '' }) {
         <p role="status">{startWords(row, { withDetails: row.mode === 'all' })}</p>
         {row.mode === 'all' && <FileHolds notes={row.receipt?.fileHolds} />}
         {row.mode === 'all' && <BatchResults receipt={row.receipt} />}
+        {row.state === 'awaiting-batch' && <details>
+          <summary className="cursor-pointer">Check request details</summary>
+          <p>Request <code>{row.request}</code></p>
+          <p>Check the original project before dismissing this reminder. Dismissing it allows another batch and leaves the original request alone.</p>
+          <button type="button" className="min-h-9 underline" onClick={() => forgetStart(row.request)}>Stop checking this request</button>
+        </details>}
         {done
           ? <button type="button" className="underline min-h-8" onClick={() => forgetStart(row.request)}>Dismiss</button>
           : row.state !== 'sending' && <button type="button" className="border border-border rounded-md min-h-8 px-2 bg-background hover:bg-muted" onClick={() => look(row)}>Check again</button>}

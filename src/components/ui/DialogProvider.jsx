@@ -22,6 +22,9 @@
  * `opts.extra` ({ label }) adds one optional second field to a prompt. It then settles with { value, extra } instead of the
  * text alone, and `opts.check(value, extra)` sees both.
  *
+ * useReview() takes a render function returning DialogContent. Call its finish callback with a selection, or null to cancel.
+ * Render at the provider so closing an underlying popover cannot destroy the question.
+ *
  * One dialog is shown at a time (sequential). This is an additive provider —
  * mounting it changes no existing behavior until a hook is called.
  */
@@ -39,7 +42,7 @@ import { Input } from './input.jsx';
 
 const DialogContext = createContext(null);
 
-// kinds: 'confirm' (→ boolean) | 'prompt' (→ string|null) | 'reason' (→ string|null)
+// kinds: 'confirm' (→ boolean) | 'prompt' and 'reason' (→ string|null) | 'review' (→ selection|null)
 export function DialogProvider({ children }) {
   const [req, setReq] = useState(null); // { kind, opts } | null
   const [value, setValue] = useState('');
@@ -102,13 +105,14 @@ export function DialogProvider({ children }) {
     settle(req.opts?.extra ? { value: out, extra: extra.trim() } : out);
   }, [req, value, extra, settle]);
 
-  const api = { confirm, prompt, confirmWithReason };
+  const review = useCallback((render) => open('review', { render }), [open]);
+  const api = { confirm, prompt, confirmWithReason, review };
 
   return (
     <DialogContext.Provider value={api}>
       {children}
       <Dialog open={!!req} onOpenChange={(o) => { if (!o) onCancel(); }}>
-        {req && (
+        {req?.kind === 'review' ? req.opts.render(settle) : req && (
           <DialogContent className="max-w-sm">
             <DialogHeader>
               <DialogTitle>{req.opts.title}</DialogTitle>
@@ -170,6 +174,7 @@ export function DialogProvider({ children }) {
 // native dialogs instead of crashing, and warns so a missing provider is visible.
 let warned = false;
 const nativeFallback = {
+  review: () => Promise.resolve(null), // A native confirmation cannot show the selection.
   confirm: (opts = {}) =>
     Promise.resolve(
       typeof window !== 'undefined' && typeof window.confirm === 'function'
@@ -204,6 +209,7 @@ function useDialogContext() {
   return ctx;
 }
 
+export const useReview = () => useDialogContext().review;
 export const useConfirm = () => useDialogContext().confirm;
 export const usePrompt = () => useDialogContext().prompt;
 export const useConfirmWithReason = () => useDialogContext().confirmWithReason;

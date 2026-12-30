@@ -108,6 +108,8 @@ Follow a unit to lane, checkout, worker, machine, workflow version and attempt. 
 
 Flows · 047, 049, 051, 053, 055, 056, 059, 060, 071, 073, 075, 097, 098, 099, 104, 112, 114, 119, 120, 121, 122
 
+- [x] P78. [Review the selection](../../../src/components/cockpit/BuildAllReview.jsx) (new) and preserve the order of each code and its source revision. [Browser checks](../../../e2e/build-all-review.spec.js) (new) compare the CLI, hold dependents and reconcile a hand-edited hold, a delayed request and a lost reply. The [receipt](../../../contracts/build-start-receipt.schema.json) (existing) keeps each skip reason.
+- [ ] P78 installed verification. The isolated exercises used existing claims to keep workers offline. Check the supervised run separately. Follow the [hold guidance](../../../README.md#what-a-code-build-uses) when a batch is running.
 - [ ] Verify the [V2.0 release additions](../COMP-ROOM-ACCEPTANCE/v21-build.md#v20-release-additions) with separate evidence for merging and discarding a retained private build, Build all and the cost ceiling. Exercise each failure and recovery in P76–P79. Use disposable copies for destructive cases.
 - [ ] Extend the existing checks in `test/build-work-actions.test.js`, `test/build-all-gsd-routes.test.js`, `test/feature-budget-routes.test.js` and `test/feature-budget-stop.test.js`.
 

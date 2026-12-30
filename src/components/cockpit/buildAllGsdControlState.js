@@ -125,3 +125,20 @@ export function gsdPayload(raw) {
   if (!featureCode) return null;
   return { featureCode, mode: 'gsd' };
 }
+
+/**
+ * Narrow a preview in the service's order, never adding a feature. Only an open prerequisite in this
+ * preview needs selecting. The server already checked completed and external dependencies, and checks again on start.
+ * Rows from a legacy table are sequential by convention and do not declare hard links.
+ */
+export function batchSelection({ order, policy }, wanted) {
+  const available = new Set(order.map(row => row.code));
+  const ranks = new Map(), holds = new Map(), chosen = [];
+  for (const row of order) {
+    const missing = policy === 'declared'
+      ? (row.prerequisites ?? []).filter(code => available.has(code) && !ranks.has(code)) : [];
+    if (missing.length) holds.set(row.code, missing);
+    else if (wanted.has(row.code)) ranks.set(row.code, chosen.push(row));
+  }
+  return { order: chosen, ranks, holds };
+}

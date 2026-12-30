@@ -7,8 +7,8 @@
  * with two actions, both dispatched through the shared `startBuild` helper (the
  * one POST /api/build/start seam) — no new fetch path, no shared launcher.
  *
- *   - Build all → the service says what it would build, one question via useConfirm()
- *     shows that list, then startBuild({ mode: 'all', features }) sends exactly it.
+ *   - Build all → the service says what it would build, one review shows that list,
+ *     then startBuild sends only the chosen rows in the original order with their revisions.
  *   - GSD <CODE>        → the service checks the code, then the same question, then
  *     startBuild({ featureCode, mode: 'gsd' }).
  *
@@ -24,47 +24,16 @@ import { StartCopy } from '../build/StartCopy.jsx';
 import { useStartWindow } from '../build/useStartWindow.js';
 import { StartReceipts } from '../LaunchRecovery.jsx';
 import { notify } from './NotificationBar.jsx';
-import { useConfirm } from '../ui/DialogProvider.jsx';
+import { getPageProject } from '../../lib/pageProject.js';
+import BuildAllReview from './BuildAllReview.jsx';
+import { useConfirm, useReview } from '../ui/DialogProvider.jsx';
 import {
-  buildAllConfirm,
   buildAllPayload,
-  buildAllRemark,
   canSubmitGsd,
   gsdConfirm,
   gsdPayload,
   nothingToBuild,
 } from './buildAllGsdControlState.js';
-
-/** The body of the question: what is built, in which order, and what is left out and why. Long lists scroll. */
-function BuildAllList({ order, leftOut, intro, approvals, start, policy }) {
-  return (
-    <span className="block space-y-2">
-      <span className="block">{intro}</span>
-      {policy === 'legacy-order' && <span className="block">No readable dependencies declared. Builds follow table order. If one fails, later builds stop.</span>}
-      {policy === 'declared' && <span className="block">Prerequisites come first. Independent items can continue if a build fails. A feature section, an empty dependency list or an advisory link also turns off table order. Only required links block a start.</span>}
-      <span className="block max-h-[40vh] overflow-y-auto space-y-2" tabIndex={0} data-testid="build-all-list">
-        <span className="block" role="list" aria-label="Features to build">
-          {order.map((row, i) => (
-            <span key={row.code} role="listitem" className="block text-foreground">
-              {i + 1}. {row.code}{row.title ? ` ${row.title}` : ''}
-              {buildAllRemark(row) ? <span className="text-muted-foreground"> ({buildAllRemark(row)})</span> : null}
-              {policy === 'declared' && !!row.prerequisites?.length &&
-                <span className="block pl-4 text-muted-foreground">Depends on {row.prerequisites.join(', ')}</span>}
-            </span>
-          ))}
-        </span>
-        {leftOut.length > 0 ? (
-          <span className="block" role="list" aria-label="Left out">
-            <span className="block">Left out:</span>
-            {leftOut.map((row) => <span key={row.code} role="listitem" className="block">{row.code}: {row.why}</span>)}
-          </span>
-        ) : null}
-      </span>
-      <span className="block" data-testid="build-all-approvals">{approvals}</span>
-      <StartCopy start={start} each={order.length !== 1} code={order.length === 1 ? order[0].code : null} />
-    </span>
-  );
-}
 
 /** What a start would use now. A reading that fails is said in the question: the start itself checks once more. */
 const readStart = (mode) => fetchWorkStart(mode).catch((error) => {
@@ -74,6 +43,7 @@ const readStart = (mode) => fetchWorkStart(mode).catch((error) => {
 
 export default function BuildAllGsdControl({ inline = false }) {
   const confirm = useConfirm();
+  const review = useReview();
   const { rows, held } = useStartReceipts();
   const [open, setOpen] = useState(false);
   const [featureCode, setFeatureCode] = useState('');
@@ -124,11 +94,16 @@ export default function BuildAllGsdControl({ inline = false }) {
     } catch (e) {
       // Error carries .status (e.g. 409 = a build is already active); surface
       // it and keep the popover open (mirrors StartBuildPopover).
-      refuse(e.message || 'Failed to start build');
+      refuse(e.lost && payload.mode === 'all'
+        ? 'The reply was lost. Check Earlier starts in Past builds. Nothing was sent again.'
+        : e.message || 'Failed to start build');
     }
   }
 
   async function handleBuildAll() {
+    const workspace = getPageProject();
+    const changed = () => workspace !== getPageProject();
+    const moved = 'The project changed. Review Build all again in the current project.';
     setSubmitting(true);
     setErr(null);
     let plan;
@@ -142,16 +117,18 @@ export default function BuildAllGsdControl({ inline = false }) {
       refuse(nothingToBuild(plan));
       return;
     }
+    if (changed()) return refuse(moved);
     const start = await readStart('all');
+    if (changed()) return refuse(moved);
     if (start.state === 'held') {
       refuse(start.why);
       return;
     }
     setSubmitting(false);
-    // Roadmap-wide and expensive → confirm first (COMP-PARITY-8 design).
-    const { title, ...words } = buildAllConfirm(plan);
-    if (!await confirm({ title, body: <BuildAllList {...plan} {...words} start={start} /> })) return;
-    await dispatch(buildAllPayload(plan));
+    const order = await review(finish => <BuildAllReview plan={plan} start={start} finish={finish} />);
+    if (!order?.length) return;
+    if (changed()) return refuse(moved);
+    await dispatch(buildAllPayload({ order }));
   }
 
   async function handleGsd(ev) {

@@ -16,7 +16,7 @@ import { getWorkspaceId, wsFetch } from './wsFetch.js';
 export const REMINDER = 'compose.launch.check.v1.';
 const LOOK_AGAIN_MS = 5000;
 /** The outcome is not known, or the run is not over: no second start. */
-const OPEN = new Set(['sending', 'checking', 'running', 'unavailable', 'unproven']);
+const OPEN = new Set(['sending', 'checking', 'running', 'unavailable', 'unproven', 'awaiting-batch']);
 const KNOWN = new Set(['running', 'unproven', 'unknown', 'ended', 'refused', 'interrupted']);
 
 const nameOf = ({ workspace, request }) => REMINDER + JSON.stringify([workspace, request]);
@@ -103,17 +103,22 @@ export function noteFirst(first) {
 }
 
 /** Ask for the receipt. Reads only. A late answer never overwrites a start that was cleared or belongs to another project. */
-export async function look({ request, workspace }) {
+export async function look({ request, workspace, mode }) {
   if (workspace !== getWorkspaceId()) return;
   let known = { state: 'unavailable' };
   try {
     const res = await wsFetch('/api/build/start-status?request=' + encodeURIComponent(request), { signal: AbortSignal.timeout(15000) });
     const answer = await res.json();
     if (res.ok && answer.request === request && (!workspace || answer.workspace === workspace) && KNOWN.has(answer.state)) {
-      known = { state: answer.state, receipt: answer.receipt };
+      // A batch can be in transit when its first lookup arrives. A missing receipt is not a refusal.
+      known = mode === 'all' && answer.state === 'unknown'
+        ? { state: 'awaiting-batch', receipt: null }
+        : { state: answer.state, receipt: answer.receipt };
     }
   } catch { /* said on the page: it cannot be asked right now */ }
-  change(request, known);
+  // A slower miss must not overwrite a final answer from another lookup.
+  const current = rows.find(row => row.request === request && row.workspace === workspace);
+  if (current && !['ended', 'refused'].includes(current.state)) change(request, known);
 }
 
 /** The start that keeps this one from being offered, or undefined. */
@@ -164,6 +169,7 @@ export function startWords({ state, lost, receipt }, { withDetails = false } = {
     case 'checking': return missed + 'Looking up what became of it…';
     case 'running': return missed + 'It is running. A second start is not possible until it has ended.';
     case 'unproven': return missed + 'It cannot be told yet whether it is still running. A second start is not possible until that is known.';
+    case 'awaiting-batch': return missed + 'No batch receipt yet. The original request may still arrive. Compose will check again without starting a second batch.';
     case 'unknown': return missed + 'Compose has no record of it, so nothing was started. You can start again.';
     case 'interrupted': return missed + 'Compose was closed before this start came to its end. Nothing was started again by itself. You can start again.';
     case 'refused': return missed + 'It was not started. ' + (failureWords(receipt?.reason)?.text ?? 'No reason is recorded.');

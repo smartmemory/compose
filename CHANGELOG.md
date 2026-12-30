@@ -16,6 +16,8 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 - Recover a local feature created or updated as a project opens, even if the system misses the first file notification. You no longer need to save again or reload the project.
 
+- Choose features in Build all, see which dependents need them and check just the selected rows on a long roadmap. After a lost reply, Past builds follows the same request and keeps the reasons for each skipped feature.
+
 - [Build all](README.md#what-a-code-build-uses) names the row, section or heading in a hold reason only when another part of the roadmap disagrees.
 
 - [Build all](README.md#what-a-code-build-uses) continues when only a generated row's wording changes or its label moves from Planned to In Progress during the run. The worker still receives the confirmed instructions.

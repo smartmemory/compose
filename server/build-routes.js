@@ -325,7 +325,7 @@ export function attachBuildRoutes(app, deps = {}) {
       : await start({ ...asked, request }, root);
     const startResult = shown(end);
     receipt.end(startResult);
-    const showResult = asked.mode === 'gsd' || (asked.mode === 'all' && (startResult.skipped?.length || startResult.fileHolds));
+    const showResult = asked.mode === 'gsd' || (asked.mode === 'all' && (Array.isArray(startResult.built) || startResult.skipped?.length || startResult.fileHolds));
     res.status(status).json({ ...shown(body), request, ...(showResult && { startResult }) });
   });
 
