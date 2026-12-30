@@ -1,3 +1,4 @@
+import { availableParallelism } from 'node:os';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
@@ -32,7 +33,8 @@ export default defineConfig({
     // The public Wiki package ships JSX. Apply Vite's transforms to it just like the sibling checkout.
     server: { deps: { inline: ['@smartmemory/wiki-components'] } },
     // Owner rule: at most 4 test workers (the default is every core; 11 workers drove the load to ~30 on 2026-11-03).
-    maxWorkers: 4,
+    // Two cores stay free for Vite itself and for the servers the tests start: with 4 workers on 4 slow cores, waits ran out at random.
+    maxWorkers: Math.min(4, Math.max(1, availableParallelism() - 2)),
     // COMP-UITEST-ISOLATION-1: explicit (already the default) — guard against a
     // future default flip. A fresh per-file environment is what keeps these
     // global-mutating suites (globalThis.fetch/WebSocket/EventSource) from

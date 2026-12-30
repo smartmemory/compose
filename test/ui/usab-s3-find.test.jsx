@@ -114,6 +114,7 @@ describe("the Map's find box searches the whole roadmap (R16)", () => {
     const { container: c } = renderMap();
     typeFind(c, 'CLINICAL');
     await settled(c);
+    await act(async () => {}); // the matches are drawn first, the first one is marked a moment later
     // the arrows walk the drawn order: the unit match is third on screen though second in the server's ranking
     const steps = matchKeys(c).indexOf(`task:${CTP}`);
     expect(steps).toBe(2);

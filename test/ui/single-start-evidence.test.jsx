@@ -91,7 +91,7 @@ for (const stage of ['all-check', 'work-start', 'confirm']) {
     const paths = [];
     globalThis.fetch = async (url, options) => {
       const path = String(url).split('?')[0];
-      paths.push(path);
+      if (path !== '/api/build/state') paths.push(path); // the page may ask at any time whether a build runs: a read, no step of a start
       const response = await send(url, options);
       if (path === '/api/build/' + stage) {
         const read = response.json.bind(response);
