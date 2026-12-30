@@ -42,7 +42,12 @@ async function project(t) {
     criteria: ['private notes'], deliverable: 'private review instructions', input: proof('private-brief'),
     plan: null, routeRevision: 'r', policyRevision: 'v1', workflowRevision: 'w' }, revision);
   const app = express();
-  app.use((req, res, next) => { req.workspace = { root, id: workspace }; next(); });
+  let fallback = false;
+  app.use((req, res, next) => {
+    req.workspace = { root, id: workspace };
+    if (fallback) res.set('X-Compose-Workspace-Fallback', '1');
+    next();
+  });
   attachReader(app);
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -50,9 +55,9 @@ async function project(t) {
     await new Promise(resolve => server.close(resolve));
     rmSync(root, { recursive: true, force: true });
   });
-  const read = async (query = {}, expected = 200, selected = workspace) => {
+  const read = async (query = {}, expected = 200, selected = workspace, headers = {}) => {
     const url = 'http://127.0.0.1:' + server.address().port + '/api/builds/activity/replay?';
-    const res = await fetch(url + new URLSearchParams({ ...period, ...query }), { headers: { 'x-compose-workspace-id': selected } });
+    const res = await fetch(url + new URLSearchParams({ ...period, ...query }), { headers: { 'x-compose-workspace-id': selected, ...headers } });
     assert.equal(res.status, expected, await res.clone().text().then(s => s.slice(0, 140)));
     assert.match(res.headers.get('cache-control'), /no-store/);
     return res.json();
@@ -60,7 +65,8 @@ async function project(t) {
   const recover = min => recoverDue(createWorkController({
     root, policy, actor: 'compose', clock: () => new Date(at(min)),
   }), { now: at(min) });
-  return { read, recover, offer, step, proof, policyFile, journal: join(dir, 'events.jsonl') };
+  return { root, workspace, markFallback: () => { fallback = true; },
+    read, recover, offer, step, proof, policyFile, journal: join(dir, 'events.jsonl') };
 }
 
 test('actual requests expose receipt IDs with no command text and stay pinned across a later acceptance', async t => {
@@ -157,4 +163,49 @@ test('submission stays with the verifier across midnight until the result is ver
   step(4, 'author', { op: 'verify', result, verification: proof('test-check'), reason: 'checked', decision: 'accept' });
   assert.equal(waiting(await read()), 0);
   assert.deepEqual((await read({ from: at(5) })).events, []);
+});
+
+test('only a local read in the selected workspace can reuse a saved page', async t => {
+  const { read, offer, step, markFallback } = await project(t);
+  offer(0);
+  step(1, 'compose', { op: 'delivered', transportReceipt: 'test-delivery' });
+  const { revision, next } = await read({ limit: 1 });
+  const page = { revision, next };
+  assert.equal((await read(page)).events[0].kind, 'delivered');
+  const remote = await read(page, 409, undefined, { origin: 'https://example.invalid' });
+  assert.equal(remote.status, 'denied');
+  assert.deepEqual(remote.events, []);
+  markFallback();
+  const fallback = await read(page, 409);
+  assert.equal(fallback.status, 'denied');
+  assert.deepEqual(fallback.events, []);
+});
+
+test('mismatched work and launch readers each deny the whole reading', async t => {
+  const { observedActivity } = await import('../lib/activity-sources.js');
+  const { root, workspace, offer } = await project(t);
+  offer(0);
+  const read = (selected, catalog) => observedActivity(root, { ...period, workspace: selected, catalog }, Date.parse(at(31)));
+  assert.equal(read(workspace).events[0].kind, 'sent');
+  const work = read('another');
+  assert.equal(work.status, 'denied');
+  assert.deepEqual(work.events, []);
+  writeFileSync(join(root, '.compose/data/feature-events.jsonl'), '');
+  const launch = read(workspace, { workspace: 'another', features: [] });
+  assert.equal(launch.status, 'denied');
+  assert.deepEqual(launch.events, []);
+});
+
+test('a receipt matching the command still needs the named recipient to accept', async t => {
+  const { assignmentActivity } = await import('../lib/activity-handovers.js');
+  const { offer, step, journal } = await project(t);
+  offer(0);
+  step(1, 'reader', { op: 'accept', firstStep: 'check', firstEvidenceBy: at(5) });
+  const rows = readFileSync(journal, 'utf8').trim().split('\n').map(JSON.parse);
+  assert.deepEqual(assignmentActivity(rows).events.map(e => e.kind), ['sent', 'accepted']);
+  // Test the projection independently of the writer. Never edit the saved journal.
+  rows[1].receipt.actor = rows[1].command.context.actor = 'author';
+  const reading = assignmentActivity(rows);
+  assert.equal(reading.unverified, 1);
+  assert.deepEqual(reading.events.map(e => e.kind), ['sent']);
 });

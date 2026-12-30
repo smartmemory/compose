@@ -46,6 +46,7 @@
         "sequence": { "type": "integer", "minimum": 1 },
         "carried": { "const": true },
         "job": { "$ref": "#/definitions/id" },
+        "queueUntil": { "$ref": "#/definitions/instant" },
         "step": { "$ref": "#/definitions/id" },
         "feature": { "$ref": "#/definitions/id" },
         "retry": { "type": "integer", "minimum": 0 },

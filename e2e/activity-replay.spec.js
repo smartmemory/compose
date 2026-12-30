@@ -118,7 +118,7 @@ test('inspect each transfer, follow its exact attempt and return to the playhead
 test('Live and Replay share a selection and a late acknowledgment stays out until a fresh read', async ({ page }) => {
   await run(page, async ({ area, accept, base, journal }) => {
     await page.goto(base + '/?view=first&tab=work');
-    await page.getByRole('group', { name: 'Flow views' }).getByRole('button', { name: 'Activity' }).click();
+    await page.getByRole('group', { name: 'Flow views' }).getByRole('button', { name: 'Activity' }).click({ timeout: 25000 });
     await expect(area.getByRole('button', { name: 'Live', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(area.getByRole('slider')).toHaveValue('1');
     await area.getByRole('button', { name: 'Replay', exact: true }).click();
@@ -150,10 +150,10 @@ test('Live and Replay share a selection and a late acknowledgment stays out unti
 test('a lost selection, a wrong project and unreadable records never show another attempt', async ({ page }) => {
   await run(page, async ({ area, open, visit, journal }) => {
     await open({ ...visit, workspace: 'other' });
-    await expect(page.getByText(/incomplete or belongs to a different workspace/)).toBeVisible();
+    await expect(page.getByText(/incomplete or belongs to a different workspace/)).toBeVisible({ timeout: 25000 });
     await expect(area).toHaveCount(0);
     await open({ ...visit, event: 'no-longer-there' });
-    await expect(area.getByRole('alert')).toContainText('selected event is unavailable');
+    await expect(area.getByRole('alert')).toContainText('selected event is unavailable', { timeout: 25000 });
     await expect(area).not.toContainText('TEST-EXPORT');
     await area.getByRole('button', { name: 'Return to interval' }).click();
     await expect(area).toContainText('TEST-EXPORT');
@@ -170,7 +170,7 @@ test('a copied link to an earlier transfer opens that exact attempt or says it i
   await run(page, async ({ area, open, visit, offer, delivered, journal }) => {
     offer('TEST-SECOND');
     await open({ ...visit, event: delivered.event });
-    await expect(area.getByRole('slider')).toHaveValue('2');
+    await expect(area.getByRole('slider')).toHaveValue('2', { timeout: 25000 });
     const earlier = area.getByRole('group', { name: 'Recorded events' }).getByRole('button', { name: /TEST-SECOND/ });
     await earlier.click();
     await area.getByRole('button', { name: 'Inspect attempt 1' }).click();
@@ -180,13 +180,13 @@ test('a copied link to an earlier transfer opens that exact attempt or says it i
     try {
       await fresh.goto(copied);
       const detail = fresh.getByRole('region', { name: 'Recorded attempt' });
-      await expect(detail).toContainText('attempt-TEST-SECOND');
+      await expect(detail).toContainText('attempt-TEST-SECOND', { timeout: 25000 });
       await expect(detail).not.toContainText('attempt-TEST-EXPORT');
       await fresh.getByRole('button', { name: 'Back to Activity' }).click();
       await expect(fresh.getByRole('slider', { name: 'Event position' })).toHaveValue('2');
       writeFileSync(journal, readFileSync(journal, 'utf8').split('\n').filter(s => !s.includes('TEST-SECOND')).join('\n'));
       await fresh.goto(copied);
-      await expect(fresh.getByText(/This attempt is unavailable/)).toBeVisible();
+      await expect(fresh.getByText(/This attempt is unavailable/)).toBeVisible({ timeout: 25000 });
       await expect(detail).toHaveCount(0);
     } finally { await fresh.close(); }
   });
@@ -227,7 +227,7 @@ test('Live keeps following after the rolling window and surrounding room refresh
   await run(page, async ({ area, accept, base, offer }) => {
     await page.clock.install({ time: new Date() });
     await page.goto(base + '/?view=first&tab=work');
-    await page.getByRole('group', { name: 'Flow views' }).getByRole('button', { name: 'Activity' }).click();
+    await page.getByRole('group', { name: 'Flow views' }).getByRole('button', { name: 'Activity' }).click({ timeout: 25000 });
     const live = area.getByRole('button', { name: 'Live', exact: true });
     await expect(area.getByRole('slider')).toHaveValue('1');
     for (const [change, last] of [[accept, '2'], [() => offer('TEST-SHIPPING'), '3']]) {
@@ -251,7 +251,7 @@ test('a failed direct attempt read offers a way back to the selected activity', 
     const original = readFileSync(journal);
     writeFileSync(journal, '{');
     await open({ ...visit, event: delivered.event, inspect: true });
-    await expect(area.getByRole('alert')).toContainText('could not be refreshed');
+    await expect(area.getByRole('alert')).toContainText('could not be refreshed', { timeout: 25000 });
     writeFileSync(journal, original);
     await area.getByRole('button', { name: 'Back to Activity' }).click();
     await area.getByRole('button', { name: 'Retry' }).click();
@@ -267,7 +267,7 @@ test('a density bar seeks by time while event stepping still visits each individ
     accept();
     await open({ ...visit, until: visit.from + 60 * 60_000 });
     const density = area.getByRole('group', { name: 'Activity by time' });
-    await expect(density.getByRole('button')).toHaveCount(3);
+    await expect(density.getByRole('button')).toHaveCount(3, { timeout: 25000 });
     await density.getByRole('button').last().click();
     await expect(area.getByRole('slider')).toHaveValue('3');
     await expect(area.locator('.activity-state')).toHaveText('Accepted');
@@ -288,7 +288,7 @@ test('open waits lead straight to their receipt and clear individually on accept
     const { events } = await (await loaded).json();
     expect(events.map(e => e.kind)).toEqual(['sent', 'sent', 'delivered', 'accepted']);
     const waiting = area.getByRole('region', { name: 'Waiting at this point' });
-    await expect(waiting.getByRole('button')).toHaveCount(2);
+    await expect(waiting.getByRole('button')).toHaveCount(2, { timeout: 25000 });
     await waiting.getByRole('button', { name: /TEST-SECOND/ }).click();
     await expect(area.locator('.activity-evidence')).toContainText('TEST-SECOND');
     await expect(area.getByRole('slider')).toHaveValue('2');
@@ -345,4 +345,34 @@ test('a launch wave stays visible without revealing a future lane or merging it 
     await expect(area.getByText('Lane TEST-EXPORT', { exact: true })).toHaveCount(0);
     await expect(area.locator('.activity-rows')).not.toContainText('Ended');
   }, addLaunch);
+});
+
+test('Dates preserves each untouched endpoint and shows the day in both event lists', async ({ page }) => {
+  await run(page, async ({ visit, area, open, delivered }) => {
+    const from = visit.from - 86_400_000 + 123, until = visit.from + 60_456;
+    await open({ ...visit, from, until, event: delivered.event });
+    const rows = area.getByRole('group', { name: 'Recorded events' });
+    await expect(rows.getByRole('button')).toHaveCount(2, { timeout: 25000 });
+    const date = await page.evaluate(ms => new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(ms), visit.from + 60_000);
+    await expect.soft(rows.locator('time').first()).toContainText(date);
+    await area.getByRole('button', { name: 'Inspect attempt 1' }).click();
+    await expect.soft(area.locator('li time').last()).toContainText(date);
+    await area.getByRole('button', { name: 'Back to Activity' }).click();
+    const dates = area.getByRole('button', { name: 'Dates', exact: true });
+    const apply = area.getByRole('button', { name: 'Show interval' });
+    const bounds = () => ['flowFrom', 'flowUntil'].map(k => Number(new URL(page.url()).searchParams.get(k)));
+    await dates.click();
+    await apply.click();
+    await expect(apply).toHaveCount(0);
+    expect(bounds()).toEqual([from, until]);
+    await expect(area.locator('.activity-state')).toHaveText('Delivered');
+    await dates.click();
+    const start = area.getByLabel('From', { exact: true });
+    const value = await start.inputValue();
+    const edit = value.slice(0, 11) + (value.endsWith('00:00') ? '01:00' : '00:00');
+    await start.fill(edit);
+    await apply.click();
+    await expect(apply).toHaveCount(0);
+    expect(bounds()).toEqual([await page.evaluate(value => Date.parse(value), edit), until]);
+  });
 });

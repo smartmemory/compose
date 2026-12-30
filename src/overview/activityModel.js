@@ -1,6 +1,6 @@
 // Build immutable lookup tables once per reading. Reveal only the prefix at
 // the playhead, even when a later event shares the same clock reading.
-import { updateWaits, waitKey } from '../../lib/activity-waits.js';
+import { waitingAt, waitKey } from '../../lib/activity-waits.js';
 
 const workKey = ({ workspace, project, work }) => JSON.stringify([workspace, project, work]);
 export const attemptKey = ({ source, work, attempt, step, retry }) =>
@@ -75,9 +75,9 @@ function connect(people, groups, row, placement) {
   }
 }
 
-export function activityAt(index, position, filter = '') {
+export function activityAt(index, position, filter = '', asOf) {
   const events = index.events.slice(0, position + 1);
-  const groups = new Map(), people = new Map(), transfers = new Map(), waits = new Map();
+  const groups = new Map(), people = new Map(), transfers = new Map();
   const term = filter.trim().toLowerCase();
   const matches = term ? new Set(events.filter(r => r.text.includes(term)).map(r => r.wait)) : null;
   // The map locates each attempt once using its latest evidence through
@@ -91,9 +91,11 @@ export function activityAt(index, position, filter = '') {
     visible.push(row);
     connect(people, groups, row, place);
     if (row.handoff) recordTransfer(transfers, row);
-    updateWaits(waits, row, row.wait);
   }
-  const waiting = Array.from(waits.values(), receipts => receipts.at(-1));
+  // Search may hide the relaunch. It cannot put the original job back in the queue.
+  const time = asOf ?? Math.max(index.from, events.at(-1)?.time ?? index.from);
+  const waiting = waitingAt(events, time).map(receipts => receipts.at(-1))
+    .filter(row => !matches || matches.has(row.wait));
   return { events: visible, groups: [...groups.values()], people: [...people.values()],
     transfers: [...transfers.values()], waiting, waits: waiting.length };
 }

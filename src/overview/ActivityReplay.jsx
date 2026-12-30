@@ -65,7 +65,7 @@ function ActivityBody({ index, visit, search, filter, visible, live, freeze, dat
       </div>
       <div className="activity-side">
         <Evidence row={selected} inspect={inspect} transfer={transfer} />
-        <EventList events={frame.events} chosen={selected} choose={select} />
+        <EventList index={index} events={frame.events} chosen={selected} choose={select} />
       </div>
     </div>}
   </>;

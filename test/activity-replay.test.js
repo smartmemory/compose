@@ -115,3 +115,54 @@ test('a verified wave does not become a lane, and later evidence cannot name an 
   assert.deepEqual(rows([request, { ...run, lane: 'billing' }], { ...proof, at: at(1) }).map(r => r.lane),
     [undefined, undefined, 'billing']);
 });
+
+test('a relaunch retires only its own earlier launch wait, including under a search or across days', async () => {
+  const { launchActivity } = await import('../lib/activity-sources.js');
+  const { activityAt, indexActivity } = await import('../src/overview/activityModel.js');
+  const row = (tool, mark, minute, revision, step = 'build') => {
+    const job = { label: revision === 1 ? 'a' : 'a-W1', session: 'worker-' + mark, mark };
+    const scope = { workspace: 'shop', project: 'app', run: 'r1', step, attempt: revision, responsible: 'lead', code: 'TEST-1' };
+    const id = mark + '-' + tool;
+    return launchActivity([{ ...job, tool: 'launch.' + tool, at: at(minute), scope, unit: 'TEST-1', attempt: 0,
+      evidence_id: 'ev:' + id, idempotency_key: id }], { job, ended: tool === 'running', at: at(minute + 1) });
+  };
+  const refused = row('refused', 'old', -4, 1);
+  const queued = row('queued', 'old', -3, 1);
+  const neighbor = row('queued', 'other', -2, 1, 'review');
+  const retry = [...row('requested', 'new', 1, 2), ...row('running', 'new', 2, 2)];
+  const rows = [...refused, ...queued, ...neighbor, ...retry];
+  const visible = page(window(rows)).events;
+  const index = indexActivity(visible, Date.parse(at(0)), Date.parse(at(10)));
+  assert.deepEqual(activityAt(index, 1).waiting.map(e => e.job), ['old', 'other']);
+  assert.deepEqual(activityAt(index, 2).waiting.map(e => e.job), ['other']);
+  assert.equal(activityAt(index, 4, 'worker-old').waits, 0);
+  assert.deepEqual(page(window(rows, 4)).events.map(e => e.job), ['other']);
+  for (const earlier of [refused, queued]) {
+    const full = [...earlier, ...retry];
+    assert.deepEqual(page(window(full, -5)).events.map(e => e.kind), [earlier[0].kind, 'requested', 'started', 'ended']);
+    const late = page(projectWindow({ ...source(full), readAt: at(2880) }, at(2820), at(2880)));
+    assert.equal(late.status, 'empty');
+    assert.deepEqual(late.events, []);
+  }
+});
+
+test('only a queued launch waits, through the retry queue deadline at the selected instant', async () => {
+  const { launchActivity } = await import('../lib/activity-sources.js');
+  const { retryQueue } = await import('../lib/launch-events.js');
+  const { activityAt, indexActivity } = await import('../src/overview/activityModel.js');
+  const job = { label: 'job', session: 'worker', mark: 'old' };
+  const scope = { workspace: 'shop', project: 'app', run: 'r', step: 'build', attempt: 1, responsible: 'lead', code: 'TEST-1' };
+  const base = { ...job, scope, unit: 'TEST-1', attempt: 0, at: at(0), idempotency_key: 'launch' };
+  for (const observation of [{ ...base, tool: 'launch.refused' }, { ...base, tool: 'launch.queued', frees_at: null },
+    { ...base, tool: 'launch.queued', frees_at: at(60) }]) {
+    const rows = launchActivity([observation], { job });
+    const index = indexActivity(rows, Date.parse(at(0)), Date.parse(at(600)));
+    for (const min of [1, 360, 361, 420, 421]) {
+      const point = Date.parse(at(min));
+      const count = retryQueue([observation], point).count;
+      const data = page(projectWindow({ ...source(rows), readAt: at(600) }, at(min), at(600)));
+      assert.equal(data.events.length, count, observation.tool + ' carried at ' + min);
+      assert.equal(activityAt(index, 0, '', point).waits, count, observation.tool + ' live at ' + min);
+    }
+  }
+});

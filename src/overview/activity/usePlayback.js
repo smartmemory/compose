@@ -18,7 +18,7 @@ export function usePlayback({ index, visit, visible, live, freeze, search }) {
     if (previousSearch.current !== search) choose(null);
     previousSearch.current = search;
   }, [search]);
-  const frame = useMemo(() => activityAt(index, position, search), [index, position, search]);
+  const frame = useMemo(() => activityAt(index, position, search, live ? index.until : undefined), [index, position, search, live]);
   const wanted = visit.inspect ? visit.selection || visit.event : inspectId;
   const selected = wanted ? frame.events.find(e => e.id === wanted) : frame.events.at(-1);
   const missing = wanted && !selected;

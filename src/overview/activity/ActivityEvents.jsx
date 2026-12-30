@@ -61,9 +61,17 @@ export function Waiting({ rows, chosen, choose }) {
   </section>;
 }
 
+const day = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+function ReceiptTime({ index: { from, until }, row, icon }) {
+  const first = new Date(from).toDateString();
+  const showDay = until - from > 86_400_000 || first !== new Date(until - 1).toDateString() ||
+    (row.carried && first !== new Date(row.at).toDateString());
+  return <time dateTime={row.at}>{icon}{showDay && <small>{day.format(row.time)}</small>} {shortTime(row.at)}</time>;
+}
+
 // Window the visible list independently of map size. An older event can be
 // inspected without changing which outcomes are visible at the playhead.
-export function EventList({ events, chosen, choose }) {
+export function EventList({ index, events, chosen, choose }) {
   const [limit, show] = useState(20);
   const end = events.length;
   const visible = events.slice(-limit).reverse();
@@ -71,7 +79,7 @@ export function EventList({ events, chosen, choose }) {
     <div className="activity-line"><strong>Events</strong><span>{end} shown through this point</span></div>
     <div className="activity-rows" aria-label="Recorded events" role="group">
       {visible.map(e => <button key={e.id} aria-pressed={chosen?.id === e.id} onClick={() => choose(e.id)}>
-        <time>{shortTime(e.at)}</time>
+        <ReceiptTime index={index} row={e} />
         <span data-kind={e.kind}>{action[e.kind]}</span>
         <span>{e.work.work}<small>{e.sender ? e.sender + ' → ' + e.recipient : e.actor}</small></span>
         <ChevronRight />
@@ -99,7 +107,7 @@ export function AttemptLane({ row, index, position, close, show, handoffs }) {
     <div className="activity-attempt-grid">
       <ol>
         {records.map(e => <li key={e.id} data-kind={e.kind}>
-          <time dateTime={e.at}><Clock3 /> {shortTime(e.at)}</time>
+          <ReceiptTime index={index} row={e} icon={<Clock3 />} />
           <strong>{action[e.kind]}{e.carried && ' · carried'}</strong>
           <span>{e.sender ? e.sender + ' → ' + e.recipient : e.actor}</span>
           <small>Receipt · {e.evidence}</small>

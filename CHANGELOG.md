@@ -54,6 +54,8 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 - In Decisions, compare what applied at a particular time with the earlier reason. Search project history, follow replacement records and reopen the version that was approved. Entries without verified scope stay in History. Keep unaffected decisions visible when a known topic needs review. Back returns to the open question and draft.
 
+- Monitor shows blocked tasks first, followed by the activity charts, handoffs and latest change. [Replay](docs/features/COMP-ROOM-ACCEPTANCE/activity.md) clears earlier waits when a step relaunches, keeps exact interval boundaries and shows dates across midnight. Finished launches no longer cause stale warnings.
+
 - Keep waves separate from lanes in [Activity Replay](docs/features/COMP-V21-REPLAY/plan.md). Find either by name. A later lane assignment cannot appear on a receipt from before the job started.
 
 - Explore the same time interval across Monitor’s Skyline, Trend, Calendar, Board and lanes. Open the work behind a count and return from Flow to the same selection. Small screens open at the latest reading or your selected interval.

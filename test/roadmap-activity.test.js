@@ -271,3 +271,24 @@ test('the replay reader publishes verified launch IDs and exact attempts only af
   unlinkSync(flow);
   assert.deepEqual(project(), []);
 });
+
+test('Replay warns only about an old, open launch inside the current window', async t => {
+  const { root, event, events, flow, receipts } = setup(t);
+  const { observedActivity } = await import('../lib/activity-sources.js');
+  const e = event(1);
+  const running = { ...e, tool: 'launch.running', pid: 123, receipt: {}, evidence_id: 'ev:checked' };
+  writeFileSync(events, JSON.stringify(running) + '\n');
+  write(flow, { id: e.scope.run, status: 'running', input: { roadmap: { ...e.scope, jobMark: e.mark, unit: e.unit } },
+    steps: { review: { status: 'ready', attempts: [] } } });
+  const read = (when, start, end) => observedActivity(root, { workspace: data.workspace, catalog: data,
+    from: new Date(start).toISOString(), until: new Date(end).toISOString() }, when);
+  const later = now + 600_000, start = now - 60_000;
+  assert.equal(read(now, start, now).status, 'ok');
+  assert.equal(read(later, start, later).status, 'stale');
+  assert.equal(read(later, start, now).status, 'ok');
+  assert.equal(read(later, now, later).status, 'empty');
+  receipts([e]);
+  const ended = read(later, start, later);
+  assert.equal(ended.status, 'ok');
+  assert.deepEqual(ended.events.map(r => r.kind), ['started', 'ended']);
+});
