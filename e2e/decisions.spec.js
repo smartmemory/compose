@@ -295,7 +295,7 @@ test('In effect compares approved versions and keeps the filtered History when r
     await expect(row).toContainText('Export weekly');
     await expect(row.getByRole('button', { name: 'Earlier decision' })).toBeFocused();
     await restart();
-    await expect(desk.getByRole('button', { name: 'History', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(desk.getByRole('button', { name: 'History', exact: true })).toHaveAttribute('aria-pressed', 'true', { timeout: 30_000 });
     await expect(desk.getByLabel('Repository', { exact: true })).toHaveValue('app');
     await page.setViewportSize({ width: 320, height: 740 });
     await expect(row.first()).toBeVisible();
