@@ -394,6 +394,8 @@ The header includes the project switch, search (Cmd-K), alerts and the Launch, N
 
 When **Waiting on a decision** appears on Monitor, open a task and select its question. Choose an option and confirm it, or type a reply and send it. **Return to task** shows which question was answered, the recorded task status and anything else still waiting. Answering a question leaves the task under the workflow’s control. If an approval document changes, review the new version in Decisions before approving.
 
+After an approval, **View result** opens the reviewed version in History. Editing the original file later leaves the saved copy unchanged. If a reply is interrupted, Decisions checks the recorded outcome. An unconfirmed result means you need to reload and check before deciding again.
+
 A revised question shows the latest wording and choices. If the same unit appears in multiple tasks, open its question directly. Compose leaves the attempt unspecified. If part of the question list cannot be read, replies pause until a complete reading. Choose **Retry** after the source is available.
 
 In **Decisions → In effect**, select a project and repository. Choose a date or the time of the selected attempt to see what applied then. Compare earlier decisions and open the approved document. **History** keeps project records, unverified instructions and the operations ledger accessible. From a task question, Back returns from the evidence to your draft. A reply to a question does not set a standing rule. The full Decisions workspace is available on the local server. See [how Compose verifies a decision](docs/features/COMP-V21-DECISIONS/plan.md#what-counts-as-evidence).

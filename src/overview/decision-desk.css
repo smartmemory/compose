@@ -64,6 +64,7 @@
   border: 1px solid var(--rule);
 }
 .ov .decision-scope {
+  overflow-wrap: anywhere;
   border: 1px solid var(--rule);
   border-radius: 9px;
   background: var(--surface);
@@ -88,6 +89,7 @@
   overflow: auto;
 }
 .ov .decision-scope .decision-facts { gap: 6px; }
+.ov .decision-context > .decision-links strong { overflow-wrap: anywhere; min-width: 0; }
 .ov .decision-scope .decision-facts > :is(button, span) {
   padding: 3px 7px;
   font-size: 12px;
@@ -120,4 +122,26 @@
   .ov .decision-desk .decision-filters label.decision-select { flex: 1 1 42%; }
   .ov .decision-desk .decision-filters label:has(input) { flex: 1 1 100%; }
   .ov .decision-desk .decision-filters input { padding-inline: 4px; }
+}
+.ov .approval-receipt {
+  display: grid;
+  gap: 5px 14px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.ov .approval-receipt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ov .approval-receipt > div { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ov .approval-receipt > div:last-child { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
+.ov .approval-receipt :is(code, small, time) { color: var(--muted); font-size: 12px; }
+.ov .approval-receipt svg { width: 16px; height: 16px; }
+.ov .approval-receipt :is(strong, button) { color: var(--accent); }
+@media (max-width: 610px) {
+  .ov .approval-receipt { grid-template-columns: minmax(0, 1fr); }
+  .ov .approval-receipt > div:last-child { grid-column: 1; grid-row: auto; justify-content: space-between; }
+  .ov .approval-receipt button { min-height: 44px; min-width: 44px; }
 }

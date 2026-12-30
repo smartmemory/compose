@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { normalizeGateOutcome } from '../../../lib/gate-state.js';
+import { gateReadback } from '../../lib/gateReceipt.js';
 import YAML from 'yaml';
 import { handleVisionMessage } from './visionMessageHandler.js';
 import { receiveBuild, refreshBuilds } from './buildReadings.js';
@@ -331,8 +332,11 @@ export const useVisionStore = create((set, get) => {
     });
   }
   async function reconcileGate(ref) {
-    const fresh = await apiCall(`/api/vision/gates/${encodeURIComponent(ref.gateId)}`, undefined, { silent: true });
-    if (fresh && !fresh.error && fresh.id === ref.gateId) markGate(ref, fresh);
+    if (getWorkspaceId() !== ref.workspaceId) return null;
+    const fresh = await apiCall(`/api/vision/gates/${encodeURIComponent(ref.gateId)}`, { cache: 'no-store' }, { silent: true });
+    const checked = gateReadback(ref, fresh, getWorkspaceId(), get().snapshotWorkspace);
+    if (checked) markGate(ref, fresh);
+    return checked;
   }
 
   // ── WebSocket connection ─────────────────────────────────────────────────
@@ -1478,9 +1482,7 @@ export const useVisionStore = create((set, get) => {
     // (the drawer row's), else the workspace whose records the store holds (`snapshotWorkspace`, the server's stamp). It
     // is refused here, before any request, when the records are not placed yet, are another project's than the one named,
     // or are not the open project's; the server refuses the same (409) for a body that names no or another workspace.
-    // Fix r3 (delta 2 H1): the caller MUST name the workspace of the gate it showed when the decision was opened (the
-    // opener captures it, `gateDecision.js`); a missing one is refused, never defaulted to whatever records are loaded by
-    // the time a deferred confirmation comes back (that default killed B's gate with A's reason).
+    // Refuse a missing workspace. Never substitute the active project for the one that opened a confirmation.
     gateDecisionRefusal: (ref) => gateDecisionRefusal(ref, get().snapshotWorkspace, getWorkspaceId()),
 
     resolveGate: async (gateId, outcome, comment, { workspaceId, reviewVersion, unread } = {}) => {
@@ -1506,19 +1508,16 @@ export const useVisionStore = create((set, get) => {
         if (evidence && !data.error && !data.alreadyResolved &&
             (data.gateId !== gateId || normalizeGateOutcome(data.gateOutcome) !== decision || data.reviewedVersion !== evidence || !Number.isFinite(Date.parse(data.resolvedAt)))) {
           refs.pendingResolveIds.delete(gateId);
-          await reconcileGate(ref);
-          return { error: 'Decision receipt unconfirmed. Check the gate before trying again.' };
+          return { error: 'Decision receipt unconfirmed. Check the gate before trying again.', checkedGate: await reconcileGate(ref) };
         }
         if (data.error || data.alreadyResolved) refs.pendingResolveIds.delete(gateId);
-        // M1 / M2 (r2): the gate's record is brought up to date BEFORE the guard is released: a decision made now marks it
-        // decided at once (a delayed broadcast no longer leaves it clickable), and a refusal (lazily expired, decided
-        // elsewhere) re-reads the server's record, so a dead gate stops being offered.
+        // Mark or re-read the gate before releasing its guard, even when a broadcast is late.
         if (!data.error && !data.alreadyResolved) markGate(ref, { status: 'resolved', outcome: decision, resolvedAt: data.resolvedAt ?? new Date().toISOString(), reviewedVersion: data.reviewedVersion });
-        else await reconcileGate(ref);
+        else return { ...data, checkedGate: await reconcileGate(ref) };
         return data;
       } catch {
         refs.pendingResolveIds.delete(gateId);
-        return { error: 'Network error' };
+        return { error: 'Network error', checkedGate: await reconcileGate(ref) };
       } finally {
         refs.resolvingIds.delete(key);
       }

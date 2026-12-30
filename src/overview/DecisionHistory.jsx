@@ -25,7 +25,7 @@ export default function DecisionHistory({ workspaceId, review, decision, browse,
     return typeof value === 'string' ? value.slice(0, 200) : '';
   });
   const nav = useNavigation();
-  const { mode, record, source } = review;
+  const { mode, record, source, approval } = review;
   const cursor = Math.max(0, Number.parseInt(review.cursor, 10) || 0);
   const isHistory = mode === 'history';
   const ledger = isHistory && source === 'ledger';
@@ -38,8 +38,9 @@ export default function DecisionHistory({ workspaceId, review, decision, browse,
   }, [place, reading.loading, reading.error]);
   const task = taskAt(data, decision, workspaceId);
   const attempt = task?.p.recorded;
-  const update = (changes, replace = false) => browse({ ...review, cursor: null, record: null, ...changes }, replace);
-  const visit = id => browse({ ...review, mode: 'history', workspace: workspaceId, record: id });
+  const list = { ...review, record: null, approval: null, version: null };
+  const update = (changes, replace = false) => browse({ ...list, cursor: null, ...changes }, replace);
+  const visit = id => browse({ ...list, mode: 'history', workspace: workspaceId, record: id });
   const props = { workspaceId, data, open, visit };
   const reset = () => {
     saveDraft(slot, '');
@@ -60,8 +61,8 @@ export default function DecisionHistory({ workspaceId, review, decision, browse,
           <button type="button" className="decision-unverified" onClick={() => update({ scope: null, state: null })}>
             Showing unverified decisions · Show all
           </button>}
-        {record ? <div className="decision-links">
-          <strong>{record}</strong><button type="button" onClick={() => browse({ ...review, record: null })}>Show filtered history</button>
+        {record || approval ? <div className="decision-links">
+          <strong>{approval || record}</strong><button type="button" onClick={() => browse(list)}>Show filtered history</button>
         </div> : <Filters {...{ review, isHistory, q, setQuery, slot, cursor, update, attempt, reset }} body={reading.body} />}
         <Results {...{ isHistory, reading, update, props, cursor }} at={review.at}
           clearAndShow={open => {

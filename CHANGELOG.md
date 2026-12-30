@@ -6,6 +6,8 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 - [Record completed work](docs/features/COMP-ROOM-ROADMAP/model.md#record-previously-landed-work) for a task, with the same landed commits and approval as a feature. Its parent and the other tasks stay as they are.
 
+- Open the exact saved approval from Decisions after approving, requesting a revision or stopping work. If a reply is lost, check the recorded result before offering another response.
+
 - In Decisions, keep other projects visible when a review refused a different revision or a verified approval identifies the affected topic. Only an exact match can carry the review outcome.
 
 - Keep the browser flow servers and their restarts from calling an installed Claude, Codex or Gemini command. Summary requests stop inside the temporary project.

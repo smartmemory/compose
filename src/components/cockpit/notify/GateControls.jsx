@@ -19,6 +19,7 @@ import ArtifactDiff from '../../shared/ArtifactDiff.jsx';
 import GateChange from '../../shared/GateChange.jsx';
 import { gateFileNote, gateText } from '../../../lib/gateFile.js';
 import { answeredFirstLine } from '../../../lib/gateAnswered.js';
+import { approvalResult } from '../../../lib/gateReceipt.js';
 import { notify } from '../NotificationBar.jsx';
 import { gateCommentSlot, pendingGateDrafts, readDraft, saveDraft } from '../../../lib/formDraft.js';
 
@@ -35,7 +36,7 @@ export function notAppliedLine(res, outcome) {
   return null;
 }
 
-export default function GateControls({ gateId, scope, confirmApproval = false }) {
+export default function GateControls({ gateId, scope, confirmApproval = false, onResult, unconfirmed = false }) {
   const nav = useNavigation();
   const resolveGate = typeof nav?.resolveGate === 'function' ? nav.resolveGate : null;
   const state = typeof nav?.gateOf === 'function' ? nav.gateOf(gateId, scope) : null;
@@ -60,7 +61,7 @@ export default function GateControls({ gateId, scope, confirmApproval = false })
   // 1. Send one resolution; the row leaves the drawer when the store's gate stops being pending. A reply that did not
   //    apply this decision keeps the form and the typed comment, and says so.
   const send = async (outcome, text) => {
-    if (changed || sending.current || !state?.actionable || (needsDocument && !sameDocument)) return;
+    if (unconfirmed || changed || sending.current || !state?.actionable || (needsDocument && !sameDocument)) return;
     sending.current = true;
     const clearSent = pendingGateDrafts(scope, gateId);
     setBusy(true);
@@ -68,6 +69,10 @@ export default function GateControls({ gateId, scope, confirmApproval = false })
     const res = await resolveGate(gateId, outcome, text, { workspaceId: scope, ...(reviewed && { reviewVersion: reviewed }) });
     sending.current = false;
     setBusy(false);
+    if (onResult) {
+      const receipt = approvalResult(res, gateId, reviewed, outcome);
+      if (receipt) onResult({ ...receipt, workspace: scope, title: gate?.summary || gate?.stepId || gateId });
+    }
     const line = notAppliedLine(res, outcome === 'approved' ? 'approval' : outcome === 'revised' ? 'revise' : 'kill');
     // The row goes away with an approval that was answered elsewhere: these words must outlive it.
     if (res?.alreadyResolved) notify(answeredFirstLine(res), 'warn', 12_000);
@@ -89,7 +94,7 @@ export default function GateControls({ gateId, scope, confirmApproval = false })
   };
 
   if (!resolveGate) return null;
-  const off = busy || changed || !state?.actionable || (confirmApproval && !reviewed) || (needsDocument && !sameDocument);
+  const off = unconfirmed || busy || changed || !state?.actionable || (confirmApproval && !reviewed) || (needsDocument && !sameDocument);
   const prior = state?.prior;
   // A linked file outside the design folder has no embedded snapshot.
   // Show only the text returned for the exact version under review.

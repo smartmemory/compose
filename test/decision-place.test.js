@@ -49,6 +49,11 @@ test('decision history deep links keep scope and selection but never transport s
   const url = decisionSearch('?view=first&tab=review', null, { ...review, q: 'sensitive', answer: 'private' });
   assert.doesNotMatch(url, /sensitive|private/);
   assert.deepEqual(readReview(url), review);
+  const approval = { mode: 'history', workspace: 'test-app', approval: 'test:report:2', version: 'test-version' };
+  const proof = decisionSearch(url, null, { ...approval, reason: 'private' });
+  assert.deepEqual(readReview(proof), approval);
+  assert.doesNotMatch(proof, /private|reviewRecord/);
+  assert.doesNotMatch(buildUrl({ view: 'sessions' }, proof), /reviewApproval|reviewVersion/);
   assert.equal(readReview(decisionSearch(url, null)), null);
   assert.equal(readReview('?reviewMode=unknown'), null);
 });

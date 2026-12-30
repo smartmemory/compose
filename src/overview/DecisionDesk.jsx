@@ -15,7 +15,7 @@ const tabs = [
 export function DecisionDesk(props) {
   const { decision, review, browse, workspaceId, children } = props;
   const mode = review?.mode || 'pending';
-  const wrong = review?.workspace && review.workspace !== workspaceId;
+  const wrong = (review?.workspace || review?.approval || review?.version) && review.workspace !== workspaceId;
   const choose = name => {
     if (name === mode && !wrong) return;
     const { repo, project } = !wrong && review || {};

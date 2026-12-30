@@ -361,7 +361,7 @@ function Content(props) {
         ) : (
           <div className="ov-plain">{renderPage?.('review')}</div>
         ))}
-        <Approvals approvals={props.approvals} onNavigate={props.onNavigate} workspaceId={props.workspaceId} />
+        <Approvals key={props.workspaceId} approvals={props.approvals} onNavigate={props.onNavigate} workspaceId={props.workspaceId} browse={props.browse} />
     </DecisionDesk>
   );
   return null;

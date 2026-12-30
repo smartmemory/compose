@@ -9,10 +9,11 @@ export function useDecisionRead(workspace, review, search, busy) {
     const params = new URLSearchParams({ workspace });
     const history = review.mode === 'history';
     if (history && review.source === 'ledger') return null;
-    const values = review.record && history ? ['record'] :
+    const receipt = history && (review.approval || review.version);
+    const values = receipt ? ['approval', 'version', 'record'] : review.record && history ? ['record'] :
       history ? ['project', 'repo', 'state', 'cursor', 'scope'] : ['project', 'repo', 'at'];
     for (const k of values) if (review[k]) params.set(k, review[k]);
-    if (history && !review.record && search) params.set('q', search);
+    if (history && !receipt && !review.record && search) params.set('q', search);
     return '/api/decisions/context?' + params;
   }, [workspace, review, search]);
   useEffect(() => {

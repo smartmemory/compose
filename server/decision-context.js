@@ -6,6 +6,7 @@ import { contextAt, instant } from '../lib/decision-context.js';
 import { gateVersion } from './gate-change.js';
 import { decisionProof } from './decision-scope.js';
 import { isLoopbackRequest } from './loopback-guard.js';
+import { fromPhone } from './auth-middleware.js';
 
 const text = v => typeof v === 'string' ? v : '';
 const asTime = row => instant(row.at) ?? 0;
@@ -25,9 +26,10 @@ function historicalRow(r, proof) {
   };
 }
 
-function approvalRow(g, store, root) {
+function approvalRow(g, store, root, forPhone) {
   const hash = g.artifactVersions?.answered;
-  const saved = hash && gateVersion(store, g, root, hash, true);
+  // A history link follows the same device policy as the saved version it opens.
+  const saved = hash && gateVersion(store, g, root, hash, forPhone);
   return { id: g.id, kind: 'approval', state: g.outcome || g.status, at: g.resolvedAt || g.createdAt,
     title: text(g.summary) || text(g.stepId) || g.id, reason: text(g.comment), by: text(g.resolvedBy),
     version: g.reviewedVersion, gateId: g.id, file: saved?.file, document: saved?.version };
@@ -35,7 +37,12 @@ function approvalRow(g, store, root) {
 
 // Do not drop one file's history if the other source fails. Never report a
 // single winner if its possible replacement cannot be checked.
-export function readDecisionContext({ store, workspace, root }, query, now) {
+export function readDecisionContext({ store, workspace, root, forPhone = true }, query, now) {
+  if (query.approval !== undefined || query.version !== undefined) {
+    if (!text(query.approval).trim() || !text(query.version).trim() || query.record !== undefined) {
+      return { error: 'Open one approval with its exact reviewed version.' };
+    }
+  }
   const at = query.at ? instant(query.at) : now;
   if (at == null || at > now) return { error: 'Choose a date and time no later than now.' };
   const sourceErrors = {};
@@ -56,7 +63,7 @@ export function readDecisionContext({ store, workspace, root }, query, now) {
     }
   } catch { sourceErrors.records = issue; }
   if (store) for (const gate of store.getAllGates()) {
-    if (gate.status !== 'pending' && !seenGates.has(gate.id)) all.push(approvalRow(gate, store, root));
+    if (gate.status !== 'pending' && !seenGates.has(gate.id)) all.push(approvalRow(gate, store, root, forPhone));
   }
   linkHistory(all, now);
   const { project, repo } = query;
@@ -124,6 +131,12 @@ function pageHistory(all, query) {
   const search = text(query.q).toLowerCase().trim().slice(0, 200);
   const cursor = Math.max(0, Number.parseInt(query.cursor, 10) || 0);
   const rows = all.filter(r => {
+    // Only one historical row represents an approved decision. Once linked,
+    // keep the original receipt pointing to that row and its saved document.
+    if (query.approval) {
+      const proof = r.kind === 'decision' ? r.scope : r;
+      if (proof?.gateId !== query.approval || proof.version !== query.version) return false;
+    }
     if (query.scope === 'unverified' && !unverified(r)) return false;
     if (query.record && (r.kind !== 'decision' || r.id !== query.record)) return false;
     if (query.project && (r.scope || r.affected)?.project !== query.project) return false;
@@ -148,7 +161,8 @@ export function attachDecisionContext(app, { storeFor, now }) {
       return res.status(409).json({ message: 'Reopen the original project to review its decisions.' });
     }
     try {
-      const body = readDecisionContext({ store: storeFor?.(root), workspace: id, root }, req.query, now());
+      const context = { store: storeFor?.(root), workspace: id, root, forPhone: fromPhone(req) };
+      const body = readDecisionContext(context, req.query, now());
       return body.error ? res.status(400).json({ message: body.error }) : res.json(body);
     } catch { return res.status(503).json({ message: issue }); }
   });

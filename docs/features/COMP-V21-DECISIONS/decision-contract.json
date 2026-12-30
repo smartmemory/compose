@@ -17,6 +17,7 @@
     "pending": "GET /api/efforts",
     "mirror": "A project ask marked queue_kind ask with the open posting ID records the original request. The current queue posting supplies the text, version, unit and choices. An unrelated record with the same ID remains separate.",
     "context": "GET /api/decisions/context?at={instant}&project={project}&repo={repository}&q={search}&cursor={offset} in the selected workspace",
+    "approvalReceipt": "GET /api/decisions/context?workspace={workspace}&approval={gateId}&version={reviewedVersion} opens only the recorded result for that gate and version, including a decision that carries the approved evidence. Both identifiers are required together. A missing match is not a success. Do not fall back to a similar title, the editable document or another project.",
     "approval": "Existing gate and review evidence at the displayed revision",
     "history": "GET /api/decisions",
     "receipt": "GET /api/decisions/queue-entry?id={id}&version={version}&unit={unit}",
@@ -27,7 +28,8 @@
     "reply": { "source": "owner-queue", "field": "text", "confirm": false, "limit": 1000 },
     "resolve": { "source": "owner-queue", "field": "text", "resolve": true, "confirm": true, "limit": 300 },
     "inspect": { "source": "displayed record", "confirm": false, "write": false },
-    "gate": { "source": "existing gate operation", "confirm": true, "compare": "exact reviewed revision" }
+    "gate": { "source": "existing gate operation", "confirm": true, "compare": "exact reviewed revision",
+      "receipt": "Use the scoped reply with its recorded time. If it is lost, check the same gate before retry. A recorded outcome after a lost reply does not establish who submitted it. A different version or action cannot confirm the attempted action. Never retry a write automatically." }
   },
   "writes": {
     "owner-queue": "POST /api/fleet/owner-answer with the displayed id and version, only when allowed by the source",

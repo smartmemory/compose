@@ -1,6 +1,7 @@
 // End to end through the local approvals, decision record and context readers.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,10 +9,13 @@ import express from 'express';
 import { openRecord, transitionRecord } from '../lib/records.js';
 import { deriveId } from '../lib/discover-workspaces.js';
 import { attachDecisionContext } from '../server/decision-context.js';
+import { createAuthGate } from '../server/auth-middleware.js';
+import { createAuthStore } from '../server/auth-store.js';
 import { attachVisionRoutes } from '../server/vision-routes.js';
 import { VisionStore } from '../server/vision-store.js';
+import { approvalResult, gateReadback } from '../src/lib/gateReceipt.js';
 
-async function fixture(t, { fallback = false } = {}) {
+async function fixture(t, { fallback = false, paired = false } = {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'test-compose-decision-history-')));
   const data = join(root, '.compose', 'data');
   mkdirSync(data, { recursive: true });
@@ -21,6 +25,7 @@ async function fixture(t, { fallback = false } = {}) {
   const store = new VisionStore(data);
   const app = express();
   app.use(express.json());
+  const access = paired ? addPhone(t, app, root) : {};
   app.use((req, res, next) => { req.workspace = { root, id: workspace };
     if (fallback) res.set('X-Compose-Workspace-Fallback', 'true');
     next(); });
@@ -34,7 +39,7 @@ async function fixture(t, { fallback = false } = {}) {
   });
   const http = async (path, body, expected = 200, headers) => {
     const res = await fetch('http://127.0.0.1:' + server.address().port + '/api/' + path, {
-      method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', ...headers }, body: body && JSON.stringify(body),
+      method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', ...(headers ?? access.desktop) }, body: body && JSON.stringify(body),
     });
     const result = await res.json();
     assert.equal(res.status, expected, JSON.stringify(result).slice(0, 250));
@@ -58,9 +63,47 @@ async function fixture(t, { fallback = false } = {}) {
     writeFileSync(join(root, artifact), 'An unapproved edit');
     return gate;
   }
-  return { data, store, file, gateTime, read: (params = {}, expected, headers) =>
+  return { root, data, store, file, gateTime, http, workspace, phone: access.phone, read: (params = {}, expected, headers) =>
     http('decisions/context?' + new URLSearchParams(params), undefined, expected, headers) };
 }
+
+// Exercise both readers against the same approval with the real device middleware.
+function addPhone(t, app, root) {
+  const previous = process.env.COMPOSE_API_TOKEN;
+  process.env.COMPOSE_API_TOKEN = 'test-decision-desktop';
+  t.after(() => {
+    if (previous === undefined) delete process.env.COMPOSE_API_TOKEN;
+    else process.env.COMPOSE_API_TOKEN = previous;
+  });
+  const dir = join(root, 'test-pairing');
+  mkdirSync(dir);
+  const store = createAuthStore(dir);
+  const device = store.consumePairingCode(store.createPairingCode().code, { name: 'test-phone', user_agent: 'test' });
+  app.use(createAuthGate({ store }));
+  return { desktop: { 'x-compose-token': process.env.COMPOSE_API_TOKEN }, phone: { authorization: 'Bearer ' + device.access_token } };
+}
+
+test('desktop History opens only the saved report outside docs while the phone keeps its usual limits', async t => {
+  const { root, http, workspace, read, phone } = await fixture(t, { paired: true });
+  const artifact = 'test-report.md';
+  const original = 'Reviewed in March';
+  writeFileSync(join(root, artifact), original);
+  const gate = await http('vision/gates', { flowId: 'test-report', artifact, stepId: 'report', summary: 'Monthly totals' }, 201);
+  const path = 'vision/gates/' + encodeURIComponent(gate.id);
+  await http(path + '/resolve', { workspaceId: workspace, outcome: 'approve', reviewVersion: gate.reviewVersion });
+  writeFileSync(join(root, artifact), 'Unreviewed draft for April');
+  const selected = { approval: gate.id, version: gate.reviewVersion };
+  const [row] = (await read(selected)).rows;
+  assert.equal(row.file, artifact);
+  assert.equal(row.document, createHash('sha256').update(original).digest('hex'));
+  const address = path + '/versions/' + row.document;
+  assert.equal((await http(address)).text, original);
+  const [limited] = (await read(selected, 200, phone)).rows;
+  assert.equal(limited.id, gate.id);
+  assert.equal(limited.document, undefined);
+  assert.equal(limited.file, undefined);
+  await http(address, undefined, 404, phone);
+});
 
 test('approved, dated scope uses the reviewed snapshot across two projects, even when the current file differs', async t => {
   const { file, read, gateTime, data } = await fixture(t);
@@ -165,6 +208,42 @@ test('migrated records preserve actual decision time, distinguish text citations
   assert.equal((await read({ q: 'ledger.md:21' })).total, 1);
   assert.deepEqual((await read({ scope: 'unverified', state: 'open' })).rows.map(r => r.id), [other.id]);
   assert.deepEqual(snap, readFileSync(join(data, 'records.json')));
+});
+
+test('a saved approval opens only its exact result, even after a decision links its evidence', async t => {
+  const { file, read, http, workspace } = await fixture(t);
+  const first = await file('test-first', 'Report');
+  const second = await file('test-second', 'Report', { project: 'pictures' }, { outcome: 'revise' });
+  const selected = { approval: second.id, version: second.reviewVersion };
+  const answer = await read(selected);
+  assert.deepEqual(answer.rows.map(r => [r.kind, r.id, r.state]), [['approval', second.id, 'revise']]);
+  assert.equal(answer.rows[0].version, second.reviewVersion);
+  const linked = await read({ approval: first.id, version: first.reviewVersion });
+  assert.deepEqual(linked.rows.map(r => [r.kind, r.scope.gateId]), [['decision', first.id]]);
+  assert.deepEqual(linked.effective, answer.effective);
+  assert.equal((await read({ ...selected, version: 'other' })).total, 0);
+  assert.equal((await read({ ...selected, approval: 'other' })).total, 0);
+  await read({ approval: second.id }, 400);
+  await read({ version: second.reviewVersion }, 400);
+  await read({ ...selected, record: 'test-first' }, 400);
+  await read({ ...selected, workspace: 'another' }, 409);
+
+  const ref = { workspaceId: workspace, gateId: second.id };
+  const gate = await http('vision/gates/' + encodeURIComponent(second.id));
+  const checked = gateReadback(ref, gate, workspace, workspace);
+  assert.equal(gateReadback(ref, gate, workspace, 'another'), null);
+  assert.equal(gateReadback(ref, gate, 'another', workspace), null);
+  const duplicate = await http('vision/gates/' + encodeURIComponent(second.id) + '/resolve', {
+    workspaceId: workspace, outcome: 'approve', reviewVersion: second.reviewVersion,
+  });
+  assert.ok(duplicate.alreadyResolved);
+  const reply = { ...duplicate, checkedGate: checked };
+  const actual = approvalResult(reply, second.id, second.reviewVersion, 'approved');
+  assert.equal(actual.label, 'Revision requested');
+  assert.match(actual.note, /not applied/);
+  assert.ok(approvalResult(reply, second.id, 'other', 'approved').uncertain);
+  assert.ok(approvalResult(reply, first.id, first.reviewVersion, 'approved').uncertain);
+  assert.ok(approvalResult({ error: 'Disconnected' }, second.id, second.reviewVersion, 'revised').uncertain);
 });
 
 test('only a local request to the selected workspace can read decision context', async t => {
