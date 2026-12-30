@@ -126,8 +126,10 @@ test('C6-D-8: documents of an enrolled project never outvote the shared record, 
   runtime = new WorkspaceRuntime(express());
   context = runtime.switch(root);
   assert.deepEqual([status(context, 'HD-1'), status(context, 'HD-3')], ['complete', 'review']);
-  record(root, 'HD-3', { status: 'PARKED' });
-  await pollUntil(() => status(context, 'HD-3') === 'parked', 'the open project follows the record');
+  // macOS can lose a change made right after a watch starts, so make the same change again until it is told.
+  const park = () => record(root, 'HD-3', { status: 'PARKED' });
+  park();
+  await pollUntil(() => status(context, 'HD-3') === 'parked', 'the open project follows the record', { again: park });
 });
 
 // Keep the real watchers, workspace, records and store. Drop the native change

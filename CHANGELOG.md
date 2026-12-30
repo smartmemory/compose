@@ -98,6 +98,8 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 ## [2.0.2] - 2026-12-30
 
+- Tests no longer share a home folder, wait for a late file message and give started programs more time.
+
 - Quick builds leave the roadmap to Compose. Older projects receive the corrected documentation instruction at run time. Custom instructions stay in place, and unexpected edits to project records still stop delivery.
 
 ## [2.0.1] - 2026-12-29
