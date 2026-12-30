@@ -1,10 +1,60 @@
 /** Reporter boundaries for delivery. The companion build-merge-tests suite executes real projects. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import { classify } from '../lib/build-work/test-result.js';
+import { projectTests } from '../lib/build-work/test-command.js';
+import { project, put } from './helpers/build-work.js';
 
 const classifyRun = (framework, output, failure) =>
   classify({ framework, command: 'project tests', runner: framework ?? 'run-tests' }, output, failure, 120000);
+
+// Captured with Vitest 4.1.12 and pytest 9.0.3. Remove terminal color, normalize only the local paths and spacing.
+const reports = JSON.parse(readFileSync(new URL('./fixtures/reporter-output.json', import.meta.url), 'utf8'));
+for (const [name, runner, status] of [['vit-empty', 'vitest', 1], ['py-empty', 'pytest', 5]]) {
+  test(runner + ' recognizes a full empty run and does not grant a pass', () => {
+    const output = reports[name].join('\n');
+    const result = classifyRun(runner, output, { status });
+    assert.equal(result.testsAttested, 'no-signal');
+    assert.equal(result.condition, 'zero');
+    assert.equal(classifyRun(null, output, { status }).testsAttested, 'failed');
+    assert.equal(classifyRun(runner, output + '\nTests: 1 failed', { status }).testsAttested, 'failed');
+  });
+}
+
+test('a real Vitest summary distinguishes application logging from failed tests', () => {
+  const output = reports['vit-log'].join('\n');
+  const result = classifyRun('vitest', output);
+  assert.equal(result.testsAttested, 'passed');
+  assert.equal(result.testSummary.test_count, 1);
+  assert.equal(classifyRun('vitest', output, { status: 1 }).testsAttested, 'failed');
+  assert.equal(classifyRun(null, output).testsAttested, 'failed');
+});
+
+for (const [framework, output] of [
+  ['pytest', '1 error while parsing row 3, skipped\n===== 12 passed in 0.31s ====='],
+  ['jest', '1 failed job requeued\nTests:       12 passed, 12 total'],
+  ['node', 'not ok 1 - inner fixture\n2 failing checks were retried\n# pass 12\n# fail 0\n# cancelled 0'],
+  ['mocha', '2 failing checks were retried\n  12 passing (34ms)'],
+]) test(framework + ' uses the runner verdict when a test prints an error message', () => {
+  const result = classifyRun(framework, output);
+  assert.equal(result.testsAttested, 'passed');
+  assert.equal(result.testSummary.test_count, 12);
+  assert.equal(classifyRun(null, output).testsAttested, 'failed');
+});
+
+test('only a single test command can distinguish its own output from logs', t => {
+  const root = project(t);
+  const outcome = scripts => {
+    put(root, 'package.json', JSON.stringify({ scripts }));
+    return classify(projectTests(root), reports['vit-log'].join('\n'), undefined, 120000).testsAttested;
+  };
+  assert.equal(outcome({ test: 'vitest run' }), 'passed');
+  for (const scripts of [{ test: 'vitest run && npm test --workspaces' }, { test: 'vitest run', pretest: 'node check' },
+    { test: 'vitest run', posttest: 'node check' }, { test: 'vitest run\nnode check' }, { test: 'node vitest-helper.js' }]) {
+    assert.equal(outcome(scripts), 'failed', JSON.stringify(scripts));
+  }
+});
 
 for (const [name, framework, text] of [
   ['two Jest projects', 'jest', 'Tests: 2 passed, 2 total\nTests: 1 failed, 1 total'],

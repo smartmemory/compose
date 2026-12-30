@@ -215,6 +215,22 @@ for (const [outcome, suffix] of [
   assert.equal(head(work.project), work.base);
 });
 
+test('npm workspaces with an empty package and a real failing suite cannot be approved', async t => {
+  const work = build(t, { files: {
+    'package.json': JSON.stringify({ private: true, workspaces: ['packages/*'], scripts: { test: 'npm test --workspaces' } }),
+    'packages/empty/package.json': JSON.stringify({ name: 'empty', scripts: { test: 'node -e "console.log(\'No tests found\')"' } }),
+    'packages/sum/package.json': JSON.stringify({ name: 'sum', scripts: { test: command } }),
+    'packages/sum/sum.test.cjs': check,
+    'packages/sum/other': 'wrong',
+  } });
+  settings(work.project).update(setting);
+  const kept = await held(work, { confirm: () => assert.fail('a workspace failed') }, /reported failures/i);
+  assert.equal(kept.hold.kind, 'checks');
+  assert.equal(kept.testProof.testsAttested, 'failed');
+  await assert.rejects(mergeSaved(kept, { recheck: true, approve: kept.seal.commit }), /reported failures/i);
+  assert.equal(head(work.project), work.base);
+});
+
 test('a detected but absent package runner is identified locally, without installing it', async t => {
   const work = build(t, { files: { 'vitest.config.js': 'export default {}' } });
   const kept = await held(work);
