@@ -97,12 +97,20 @@ test('reopening the proposal names each verified receipt and the outstanding own
   const saved = await p.save(weekly);
   const path = '/proposals/' + encodeURIComponent(saved.id) + '?revision=' + saved.revision;
   const project = { id: workspace, root: p.root, dataDir: resolve(p.root, '.compose/data') };
-  const reopen = async () => {
+  const reopen = async (partial = false) => {
     const host = await serve(project);
     try {
       const response = await host.get(path);
       assert.equal(response.status, 200);
       assert.equal(response.body.selected.revision, saved.revision);
+      const { selected, remaining, filing } = response.body;
+      assert.equal(Object.hasOwn(filing, 'remaining'), false);
+      if (partial) {
+        const { content } = selected;
+        assert.deepEqual(remaining, { ...content, items: [content.items[0]] });
+        assert.deepEqual(remaining.items[0].needs, [weekly.items[1].id]);
+        assert.doesNotMatch(JSON.stringify(remaining), /feature\.json|fingerprint|"before":/);
+      } else assert.equal(Object.hasOwn(response.body, 'remaining'), false);
       return response.body.filing;
     } finally { host.close(); }
   };
@@ -112,7 +120,7 @@ test('reopening the proposal names each verified receipt and the outstanding own
   assert.deepEqual(start.receipts, []);
   const data = filing(saved, 'data'), app = filing(saved, 'app');
   const first = p.apply(data, p.preview(data).digest);
-  const partial = await reopen();
+  const partial = await reopen(true);
   assert.deepEqual(partial.receipts, [first.receipt]);
   assert.deepEqual(partial.pending, ['app']);
   assert.doesNotMatch(JSON.stringify(partial), /feature\.json|fingerprint|Weekly totals|before|Count a repeated/);

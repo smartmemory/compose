@@ -68,7 +68,7 @@ export function ProposalReview({ record, go, edit, restore, decide, disabled, ch
         <div className="rr-line">
           <button data-rm="proposal-waves" onClick={() => go({ ...address(id, revision, comparison?.against), forecast: 'waves' })}>Simulate saved waves</button>
           {latest && <button disabled={locked} onClick={changeState}>{record.aside ? 'Reopen proposal' : 'Set aside'}</button>}
-          {latest ? !record.aside && !record.filing?.remaining && <button className="rr-primary" disabled={disabled} onClick={edit}>Edit proposal</button> : <>
+          {latest ? !record.aside && !record.remaining && <button className="rr-primary" disabled={disabled} onClick={edit}>Edit proposal</button> : <>
           <button onClick={() => go(address(id, current, revision))}>Compare with latest</button>
           <button className="rr-primary" disabled={disabled} onClick={restore}>Restore as new revision</button>
         </>}</div>

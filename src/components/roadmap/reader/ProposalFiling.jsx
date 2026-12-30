@@ -23,7 +23,7 @@ function approved(answer, command, target, exact) {
 }
 
 export function ProposalFiling({ record, workspace, writable, go, reload, disabled, graph, continueRemaining }) {
-  const { id, selected, current, aside, filing } = record;
+  const { id, selected, current, aside, filing, remaining } = record;
   const { content: { target }, revision, source } = selected;
   const [state, run, clear] = useCommand();
   const mounted = useRef(false);
@@ -43,14 +43,14 @@ export function ProposalFiling({ record, workspace, writable, go, reload, disabl
   useEffect(() => {
     // Recheck a partial reading on return from another window. Do not discard
     // work in the editor or replay a submission while checking a receipt.
-    if (!filing?.remaining || hold || disabled || state.busy || state.error || state.uncertain) return;
+    if (!remaining || hold || disabled || state.busy || state.error || state.uncertain) return;
     let active = true, checking = false;
     async function checkPartial() {
       if (checking || document.hidden) return;
       checking = true;
       try {
         const next = await filingStatus(workspace, id, revision);
-        if (active && (next.hold || !next.remaining || JSON.stringify(next.receipts) !== JSON.stringify(receipts))) reload();
+        if (active && (next.filing.hold || !next.remaining || JSON.stringify(next.filing.receipts) !== JSON.stringify(receipts))) reload();
       } catch { if (active) reload(); }
       finally { checking = false; }
     }
@@ -61,7 +61,7 @@ export function ProposalFiling({ record, workspace, writable, go, reload, disabl
       window.removeEventListener('focus', checkPartial);
       document.removeEventListener('visibilitychange', checkPartial);
     };
-  }, [filing, hold, disabled, state, workspace, id, revision, receipts, reload]);
+  }, [remaining, hold, disabled, state, workspace, id, revision, receipts, reload]);
   if (earlier && !receipts.length && !recovery && !interrupted) return null;
   const check = () => {
     if (mounted.current) reload();
@@ -119,7 +119,7 @@ export function ProposalFiling({ record, workspace, writable, go, reload, disabl
           {receipt ? <Receipt {...{ receipt, go }} /> :
             <small>{recoverable ? 'Approved · Recovery needed' :
               waits.length ? 'Waiting for ' + waits.map(row => qualified(row.project, row.work)).join(', ') :
-              filing?.remaining && hold ? 'On hold · Review the changed roadmap' :
+              remaining && hold ? 'On hold · Review the changed roadmap' :
               canWrite == null && hold ? 'Waiting for a complete roadmap' :
               !canWrite ? 'Write access required for ' + project : 'Awaiting review'}</small>}
         </div>
@@ -128,7 +128,7 @@ export function ProposalFiling({ record, workspace, writable, go, reload, disabl
             onClick={() => review(owner)}>Review changes for {project} <ChevronRight aria-hidden="true" /></button>}
       </li>;
     })}</ol>}
-    {filing?.remaining && !earlier && !state.review && !retry &&
+    {remaining && !earlier && !state.review && !retry &&
       <div className="rr-line"><button className={hold ? 'rr-primary' : ''} disabled={disabled || state.busy}
         onClick={continueRemaining}>Continue with remaining work</button>
         <small>Prepare an editable draft. You decide when to save it and what to file.</small>

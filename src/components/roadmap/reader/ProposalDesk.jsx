@@ -103,16 +103,16 @@ function Proposal({ workspace, route, go, cut, record, source, onRefresh, titles
       ...(id && { id, of: editing ? base : current }), ...(review && { review }), ...(restoring && { restoredFrom: selected.revision }) });
   }
   async function continueRemaining() {
-    if (locked || editing || !record.filing?.remaining) return;
+    if (locked || editing || !record.remaining || !record.filing) return;
     setPending(true);
     setError(null);
     try {
-      const [fresh, filing] = await Promise.all([freshGraph(workspace), filingStatus(workspace, id, selected.revision)]);
+      const [fresh, { filing, remaining }] = await Promise.all([freshGraph(workspace), filingStatus(workspace, id, selected.revision)]);
       if (!mounted.current) return;
-      if (!filing.remaining || JSON.stringify(filing.receipts) !== JSON.stringify(record.filing.receipts))
+      if (!remaining || JSON.stringify(filing.receipts) !== JSON.stringify(record.filing.receipts))
         throw Error('The filing receipts changed. Check them again before continuing.');
       onRefresh(fresh);
-      update(filing.remaining);
+      update(remaining);
       edit(true);
     } catch (reason) { if (mounted.current) setError(reason); }
     finally { if (mounted.current) setPending(false); }
@@ -160,7 +160,7 @@ function Proposal({ workspace, route, go, cut, record, source, onRefresh, titles
     </div>}
     {editing && latest && <ConcurrentChanges latest={latest} reviewed={reviewed} onReview={setReviewed} />}
     {editing && restored && !latest && !behind && <p role="status">Unsaved edits restored in this tab.</p>}
-    {editing && record?.filing?.remaining && <p role="status">
+    {editing && record?.remaining && <p role="status">
       Draft of remaining work. Already filed features stay on the roadmap. Check their links and required outputs before saving.
     </p>}
     {unknown && <div className="rr-line">
