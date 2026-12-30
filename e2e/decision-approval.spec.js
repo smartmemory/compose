@@ -79,3 +79,49 @@ test('a lost revise reply shows the recorded outcome without a second write or a
     } finally { await network.detach(); }
   });
 });
+
+test('a late approval receipt preserves the rest of a comment on another request', async ({ page }) => {
+  await project(page, async env => {
+    for (const name of ['totals', 'invoices']) {
+      const artifact = 'test-' + name + '.md';
+      writeFileSync(join(env.ws, artifact), '# Review ' + name + '\n');
+      await env.openGate({ flowId: 'test-' + name, stepId: 'report', artifact,
+        summary: 'Check ' + name, fromPhase: 'draft', toPhase: 'review' });
+    }
+    await env.drawer.getByRole('button', { name: 'Close', exact: true }).click();
+    await page.getByTestId('overview-nav-review').first().click();
+    const panel = page.getByTestId('overview-approvals');
+    const rows = panel.getByRole('article');
+    await expect(rows).toHaveCount(2);
+    // Delay a real request until the user has started typing elsewhere.
+    const route = '**/api/vision/gates/*/resolve';
+    let release;
+    const paused = new Promise(resolve => { release = resolve; });
+    let posts = 0;
+    const hold = async request => {
+      posts++;
+      await paused;
+      await request.continue();
+    };
+    await page.route(route, hold);
+    try {
+      await rows.first().getByTestId('gate-approve').click();
+      await rows.first().getByRole('button', { name: 'Confirm approval' }).click();
+      await expect.poll(() => posts).toBe(1);
+      await rows.last().getByTestId('gate-revise').click();
+      const comment = panel.getByTestId('gate-comment');
+      await comment.fill('Check the invoice count');
+      await expect(comment).toBeFocused();
+      release();
+      await expect(page.getByTestId('approval-receipt')).toContainText('Approved');
+      await expect(comment).toBeFocused();
+      await page.keyboard.type(' and the totals for March');
+      await expect(comment).toHaveValue('Check the invoice count and the totals for March');
+      await expect(rows).toHaveCount(1);
+      expect(posts).toBe(1);
+    } finally {
+      release();
+      await page.unroute(route, hold);
+    }
+  });
+});

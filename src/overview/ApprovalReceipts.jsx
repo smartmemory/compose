@@ -9,6 +9,9 @@ export default function ApprovalReceipts({ receipts, browse, dismiss }) {
   const first = receipts[0];
   useEffect(() => {
     if (!first || latest.current?.closest('[hidden]')) return;
+    // A delayed reply can arrive during a comment on a different approval.
+    const active = document.activeElement;
+    if (active?.matches('input, textarea, [role="textbox"], [role="searchbox"]') || active?.isContentEditable) return;
     latest.current?.focus();
   }, [first]);
   return receipts.map(entry => {
