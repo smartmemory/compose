@@ -13,6 +13,7 @@ const ws = vi.hoisted(() => ({ current: null }));
 vi.mock('../../src/contexts/WorkspaceContext.jsx', () => ({ useWorkspace: () => ws.current }));
 import { wsFetch } from '../../src/lib/wsFetch.js';
 import WhatLine from '../../src/components/cockpit/what/WhatLine.jsx';
+import ProjectNews from '../../src/components/cockpit/what/ProjectNews.jsx';
 import DayView from '../../src/components/ribbon/DayView.jsx';
 import { resetFleetPoller } from '../../src/lib/fleetPoller.js';
 import { readBoundary, saveLastVisit, readLastVisit } from '../../src/components/cockpit/what/whatRules.js';
@@ -62,6 +63,26 @@ async function visit(Page = Home, { until = 'what-line' } = {}) {
 const NEVER = 'landed since your last visit: no earlier visit recorded';
 
 describe('no landing is skipped (A02-N1)', () => {
+  it('a visit to Projects cannot clear a landing only Day shows', async () => {
+    const first = ago(90);
+    index = async () => ok(answer(first, [], { projectLanes: ['f'] }));
+    await visit(Day);
+    const visitProjects = async () => {
+      resetUnitIndex();
+      const view = render(<ProjectNews />);
+      await screen.findByTestId('what-count-landed');
+      await settle();
+      const text = landed();
+      view.unmount();
+      return text;
+    };
+    expect(await visitProjects()).toContain('no earlier visit recorded');
+    const both = [landing('INSIDE', ago(40)), { ...landing('OUTSIDE', ago(30)), lane: 'g' }];
+    index = async () => ok(answer(Date.now(), both, { projectLanes: ['f'] }));
+    expect(await visitProjects()).toBe('1 landed since your last visit');
+    expect(readLastVisit('/w/a')).toBe(first);
+    expect(await visit(Day)).toBe('2 landed since your last visit');
+  });
   for (const [name, Page] of [['Project home', Home], ['Day', Day]]) {
     it(`${name}: a landing the kept answer did not cover is announced by the next answer`, async () => {
       index = async () => ok(answer(ago(90)));

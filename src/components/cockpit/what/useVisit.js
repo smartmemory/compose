@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { readLastVisit, saveLastVisit } from './whatRules.js';
 
 /**
- * `project`: the project's folder, null while it is not known. `again`: coming back to a hidden page starts a new visit
+ * `project`: the visit identity for this folder and view, null while unknown. `again`: tab return starts a new visit
  * (Day); without it the page keeps its count until it is loaded again. Returns `{after, shown}`: the mark, and the
  * function the line calls with the time (epoch ms) covered by the count it draws.
  */

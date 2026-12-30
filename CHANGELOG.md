@@ -57,7 +57,7 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 - Inspect a task in Monitor to see the attempts Compose can still verify, including duration, agent, session and checkout history. Lane and machine appear when recorded. An older observation shows the last known state. Refresh keeps your selection. A new recorded result closes the inspector. A retry can replace an earlier claim and leave that attempt unavailable.
 
-- See what landed since your last visit in [Projects](docs/features/COMP-V21-2/plan.md), even with an empty tracker. Browse by title, unit or lane and open the exact record. A failed reading keeps your place.
+- See what landed since your last visit in [Projects](docs/features/COMP-V21-2/plan.md), even with an empty tracker. Switching tabs keeps the count and list open. Projects and Day remember visits separately. A failed reading offers Retry without advancing the visit time.
 
 - Pick up a shared roadmap edit made just as a project opens or its file watch restarts. The open page catches up without another edit or a manual refresh.
 

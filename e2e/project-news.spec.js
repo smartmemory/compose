@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { makeSandbox, startServer, startCockpit, stopAll } from '../scripts/flows/flow-env.mjs';
-import { lastVisitKey } from '../src/components/cockpit/what/whatRules.js';
+import { lastVisitKey, projectVisit } from '../src/components/cockpit/what/whatRules.js';
 
 async function visitHome(page, body, initial = {}) {
   const sb = makeSandbox('test-project-news');
@@ -21,7 +21,7 @@ async function visitHome(page, body, initial = {}) {
     if (process.env.COMPOSE_PACKAGED_UI !== '1') ui = await startCockpit(sb, server, taken);
     const base = ui?.base ?? server.base;
     const project = await (await fetch(server.base + '/api/workspace')).json();
-    const key = lastVisitKey(project.root);
+    const key = lastVisitKey(projectVisit(project.root));
     const mark = () => page.evaluate(k => Number(localStorage.getItem(k)), key);
     const open = () => page.goto(base + '/?view=dashboard');
     const leave = () => page.goto(base + '/api/workspace');
@@ -40,7 +40,7 @@ async function visitHome(page, body, initial = {}) {
     await leave();
     const first = await mark();
     expect(first).toBeGreaterThan(0);
-    await body({ open, leave, home, news, count, mark, first, write, path });
+    await body({ open, leave, home, news, count, mark, first, write, path, base, dayKey: lastVisitKey(project.root) });
     expect(errors).toEqual([]);
   } finally {
     if (previous === undefined) delete process.env.COMPOSE_PROCESS_QUEUES_DIR;
@@ -51,6 +51,53 @@ async function visitHome(page, body, initial = {}) {
 }
 
 const landed = (title, at = Date.now()) => ({ title, state: 'landed', landed_at: new Date(at).toISOString() });
+
+test('returning to the Projects tab keeps the same visit and expanded rows', async ({ page }) => {
+  await visitHome(page, async ({ open, count, news, first, write, mark }) => {
+    write('build', { 'TEST-1': landed('Import invoices', first), 'TEST-2': landed('Export totals', first) });
+    await open();
+    await expect(count).toHaveText('2 landed since your last visit');
+    await news.getByRole('button', { name: 'Show 1 more' }).click();
+    const rows = news.getByRole('listitem');
+    await expect(rows).toHaveCount(2);
+    // Headless browser tabs may both be visible. Drive the same document event as a tab change.
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await expect.poll(mark).toBeGreaterThan(first);
+    const refreshed = page.waitForResponse(res => new URL(res.url()).pathname === '/api/units/index');
+    await page.evaluate(() => {
+      delete document.visibilityState;
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await refreshed;
+    await expect(count).toHaveText('2 landed since your last visit');
+    await expect(rows).toHaveText([/Import invoices/, /Export totals/]);
+    await expect(news.getByRole('button', { name: '2 landed since your last visit' })).toHaveAttribute('aria-expanded', 'true');
+  });
+});
+
+test('Projects and Day leave each other’s visit time alone', async ({ page }) => {
+  await visitHome(page, async ({ open, leave, mark, first, count, write, base, dayKey }) => {
+    const dayMark = () => page.evaluate(k => localStorage.getItem(k), dayKey);
+    expect(await dayMark()).toBeNull();
+    await page.goto(base + '/?view=day');
+    await expect(page.getByTestId('what-count-landed').first()).toContainText('no earlier visit recorded');
+    await leave();
+    const day = await dayMark();
+    expect(Number(day)).toBeGreaterThan(0);
+    expect(await mark()).toBe(first);
+    write('build', { 'TEST-1': landed('Report invoice totals') });
+    await open();
+    await expect(count).toHaveText('1 landed since your last visit');
+    await leave();
+    expect(await dayMark()).toBe(day);
+    expect(await mark()).toBeGreaterThan(first);
+    await page.goto(base + '/?view=day');
+    await expect(page.getByTestId('what-count-landed').first()).toHaveText('1 landed since your last visit');
+  });
+});
 
 test('Project home names a fresh landing once across refresh and return', async ({ page }) => {
   await visitHome(page, async ({ open, leave, news, count, first, mark, write }) => {

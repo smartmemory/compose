@@ -121,6 +121,10 @@ export function whatCounts(raw) {
  */
 export const lastVisitKey = (project) => `${LAST_VISIT_KEY}:${project}`;
 
+// Day counts all lanes. Projects only counts the lanes owned by this folder.
+// Scope both the timestamp and same-second receipts, retaining Day's original key.
+export const projectVisit = root => root ? 'projects:' + root : null;
+
 /** The stored mark of one project; null when absent or storage throws. One far ahead of the clock is no mark: it would hide every landing until then. */
 export function readLastVisit(project, storage) {
   if (!project) return null;
@@ -143,7 +147,7 @@ export function saveLastVisit(project, coversTo, storage, boundary) {
 }
 
 // Only remember exact lane, ID and timestamp triples in the final second.
-// The numeric visit key remains compatible with Day, Monitor and older clients.
+// The timestamp and its boundary always use the same visit identity.
 const boundaryKey = project => 'compose:seenLandings:' + project;
 export function readBoundary(project, after, storage) {
   if (project && Number.isFinite(after)) {

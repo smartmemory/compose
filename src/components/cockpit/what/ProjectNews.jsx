@@ -5,7 +5,7 @@ import { useWorkspace } from '../../../contexts/WorkspaceContext.jsx';
 import { refreshUnitIndex, useUnitIndex } from '../../../lib/useUnitIndex.js';
 import EntityLink from '../../shared/EntityLink.jsx';
 import { useVisit } from './useVisit.js';
-import { readBoundary } from './whatRules.js';
+import { projectVisit, readBoundary } from './whatRules.js';
 import { projectNews } from './landingReport.js';
 import './project-news.css';
 
@@ -22,8 +22,9 @@ export default function ProjectNews({ onNavigate }) {
 
 function ProjectRead({ id, root, onNavigate }) {
   const source = useUnitIndex(id);
-  const { after, shown } = useVisit(root, { again: true });
-  const seen = useMemo(() => readBoundary(root, after), [root, after]);
+  const visit = projectVisit(root);
+  const { after, shown } = useVisit(visit);
+  const seen = useMemo(() => readBoundary(visit, after), [visit, after]);
   const news = useMemo(() => projectNews(source, id, after, seen), [source, id, after, seen]);
 
   useEffect(() => {
