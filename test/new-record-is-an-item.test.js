@@ -7,9 +7,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
+import { once } from 'node:events';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
 import express from 'express';
+import { WebSocket } from 'ws';
 import { WorkspaceRuntime } from '../server/workspace-runtime.js';
 import { getTargetRoot, switchProject } from '../server/project-root.js';
 import { pollUntil } from './helpers/poll-until.js';
@@ -48,7 +50,16 @@ async function open(t, { empty = false } = {}) {
     method, headers: { 'content-type': 'application/json', 'X-Compose-Workspace-Id': id }, body: body && JSON.stringify(body),
   })).json();
   const codes = async (id) => (await call('/api/vision/items', { id })).items.map((item) => item.lifecycle?.featureCode ?? item.featureCode).sort();
-  return { dir, roots, runtime, context, call, codes, held: () => [...context.store.items.values()].map((item) => item.lifecycle?.featureCode).sort() };
+  /** An open page of the project on screen: everything it is told on one of its two connections. */
+  const page = async (channel) => {
+    server.once('upgrade', (req, socket, head) => channel.wss.handleUpgrade(req, socket, head, (ws) => channel.wss.emit('connection', ws, req)));
+    const told = [], ws = new WebSocket('ws://127.0.0.1:' + server.address().port);
+    t.after(() => ws.terminate());
+    ws.on('message', (text) => told.push(JSON.parse(text)));
+    await once(ws, 'open');
+    return told;
+  };
+  return { dir, roots, runtime, context, call, codes, page, held: () => [...context.store.items.values()].map((item) => item.lifecycle?.featureCode).sort() };
 }
 
 test('a promoted idea is an item at once and once', async (t) => {
@@ -120,6 +131,18 @@ test('switching projects cancels the first local check and starts one for the ne
   assert.equal(current.store.getItemByFeatureCode('OLD-1').status, 'review', 'the live edit stays');
   assert.equal(at.runtime.switch(at.roots.a), at.context);
   assert.deepEqual(at.held(), ['OLD-1', 'TEST-LEFT-1'], 'the former project catches up on return');
+});
+
+test('after switching projects one record write reaches the open page, also if the OS misses it', async (t) => {
+  const at = await open(t);
+  const current = at.runtime.switch(at.roots.b);
+  missChanges(current);
+  const told = await at.page(current.visionServer);
+  const has = (frame) => (frame.items ?? []).some((item) => item.lifecycle?.featureCode === 'TEST-TOLD-1');
+  await pollUntil(() => told.some((frame) => frame.type === 'hydrate'), 'the page has its first list');
+  assert.equal(told.some(has), false);
+  write(path.join(at.roots.b, 'docs/features/TEST-TOLD-1/feature.json'), record('TEST-TOLD-1'));
+  await pollUntil(() => told.some((frame) => frame.type === 'visionState' && has(frame)), 'the page is told without another save or read', { timeoutMs: 8000 });
 });
 
 test('taking a record in leaves the others alone: what a person set, a removed item, an item not started yet', async (t) => {
