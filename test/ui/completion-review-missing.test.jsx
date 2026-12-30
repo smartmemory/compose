@@ -16,3 +16,13 @@ it('names what is missing instead of offering a completion that cannot be stored
   view.rerender(<CompletionReview row={row} data={data()} refresh={() => {}} />);
   expect(screen.getByRole('button', { name: 'Review completion' })).toBeTruthy();
 });
+
+it('offers a completion for an open task, and none for an initiative or finished work', () => {
+  const show = (extra) => <CompletionReview row={{ ...row, ...extra }} data={data()} refresh={() => {}} />;
+  const view = render(show({ itemLevel: 'task' }));
+  expect(screen.getByRole('button', { name: 'Review completion' })).toBeTruthy();
+  for (const extra of [{ itemLevel: 'initiative' }, { itemLevel: 'task', status: 'COMPLETE' }]) {
+    view.rerender(show(extra));
+    expect(screen.queryByText('Record completed work')).toBeNull();
+  }
+});

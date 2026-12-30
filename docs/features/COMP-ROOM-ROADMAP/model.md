@@ -138,7 +138,7 @@ The [journal](../../../lib/roadmap-journal.js) stores before and after images un
 
 ### Record previously landed work
 
-Use **Work → Control → Record completed work** for one open feature in the enrolled, Git-managed project. This action is for a reviewer who has checked the whole delivery. Use the normal lifecycle for guarded projects and resolve pending completion intents first. Ordinary edits still reject `COMPLETE`.
+Use **Work → Control → Record completed work** for one open feature or task in the enrolled, Git-managed project. Completing a task leaves its parent and the other tasks as they are. An initiative cannot be completed this way. This action is for a reviewer who has checked the whole delivery. Use the normal lifecycle for guarded projects and resolve pending completion intents first. Ordinary edits still reject `COMPLETE`.
 
 The trusted host policy may add this field under the specific project in `projects`. Keep repository paths and exact origin URLs in the local policy. Leave approval disabled for preview-only hosts.
 
@@ -146,7 +146,7 @@ The trusted host policy may add this field under the specific project in `projec
 {"completion":{"approve":false,"repositories":{"client":{"path":"/example/client","origin":"git@example.com:team/client.git"}}}}
 ```
 
-Fetch the latest main branch in each configured checkout first. Compose checks the local tracking ref `refs/remotes/origin/main`. It does not contact the remote. Enter one repository ID and full lowercase SHA per line, primary commit first. Each commit must change files and be reachable from the fetched tip. For each repository at least one message must name the feature code or a recorded alias. Include every repository declared by the feature. A reviewer must still establish that the changes delivered the entire feature. Ancestry alone cannot establish tests, deployment or whether later work reverted a change.
+Fetch the latest main branch in each configured checkout first. Compose checks the local tracking ref `refs/remotes/origin/main`. It does not contact the remote. Enter one repository ID and full lowercase SHA per line, primary commit first. Each commit must change files and be reachable from the fetched tip. For each repository at least one message must name the code of the feature or task, or a recorded alias. Include every repository declared by the record. A reviewer must still establish that the changes delivered all of the work. Ancestry alone cannot establish tests, deployment or whether later work reverted a change.
 
 Use the same [preview and apply](#controlled-changes) sequence for HTTP and MCP. The CLI reads JSON from standard input with `compose roadmap preview` and `compose roadmap apply`. For example, replace the sample identifiers, revision and commit before previewing.
 

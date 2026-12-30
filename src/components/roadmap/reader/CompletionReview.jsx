@@ -6,7 +6,8 @@ export default function CompletionReview({ row, data, refresh }) {
   const [reason, setReason] = useState('');
   const [lines, setLines] = useState('');
   const [state, run, clear] = useCommand();
-  if (!data.enrollment || row.project !== data.enrollment.project || (row.itemLevel ?? row.level) !== 'feature' ||
+  const level = row.itemLevel ?? row.level;
+  if (!data.enrollment || row.project !== data.enrollment.project || !['feature', 'task'].includes(level) ||
       row.ownershipHold || row.invalidRecord || row.ambiguous || !data.writableProjects?.includes(row.project) ||
       !['PLANNED', 'IN_PROGRESS', 'PARTIAL'].includes(row.status)) return null;
   const policy = data.completionReview;
@@ -45,7 +46,7 @@ export default function CompletionReview({ row, data, refresh }) {
           <strong>{c.repository}</strong> · {new Date(c.committedAt).toLocaleString('en-US')}<br/>
           <code>{c.commit}</code><br/>Verified against fetched origin/main <code>{c.tip}</code>
         </li>)}</ul>
-        <p>Confirm the full feature was delivered. Commit ancestry alone cannot establish test results or deployment.</p>
+        <p>Confirm the full {level} was delivered. Commit ancestry alone cannot establish test results or deployment.</p>
         <small>Request {state.approved.request}</small>
         <div className="rr-line">
           <button onClick={clear} disabled={state.busy}>Back to evidence</button>

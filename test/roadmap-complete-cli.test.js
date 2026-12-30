@@ -10,7 +10,7 @@ import { capture } from '../lib/roadmap-reader/snapshot.js';
 import { prepareEnrollment, enroll } from '../lib/roadmap-enrollment.js';
 import { gitRules } from '../lib/roadmap-git.js';
 import { durability } from '../lib/roadmap-durability.js';
-import { completionReview } from '../lib/roadmap-service.js';
+import { completionReview, roadmapService } from '../lib/roadmap-service.js';
 import { getCompletions, recordCompletion } from '../lib/completion-writer.js';
 
 const BIN = join(dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'compose.js');
@@ -164,4 +164,37 @@ test('set-status COMPLETE points at the complete command', (t) => {
   const r = cli(['set-status', 'FIX-1', 'COMPLETE']);
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /compose roadmap complete FIX-1 --commit/);
+});
+
+test('an open task is completed on the same proof; its parent and siblings stay as they were', (t) => {
+  const { root, land, cli, policy, record } = fixture(t);
+  process.env.COMPOSE_ROADMAP_POLICY = policy();
+  t.after(() => delete process.env.COMPOSE_ROADMAP_POLICY);
+  const add = (code, values) => {
+    const command = { workspace: 'sample', project: 'sample', code, operation: 'create', request: 'add-' + code, reason: 'Sample work', values };
+    roadmapService(root, 'apply', { ...command, digest: roadmapService(root, 'preview', command).digest });
+  };
+  add('GOAL-1', { description: 'A goal', level: 'initiative' });
+  for (const code of ['STEP-1', 'STEP-2']) add(code, { description: 'A step', level: 'task', parent: 'FIX-2' });
+  const others = () => ['FIX-1', 'FIX-2', 'GOAL-1', 'STEP-2'].map(record);
+  const before = others();
+  const unnamed = land('a.txt', 'fix(app): only its parent FIX-2');
+  const complete = (code, sha, env) => cli(['complete', code, '--commit', 'app=' + sha, '--owner-said', 'yes ok'], env);
+  assert.match(complete('STEP-1', unnamed).stderr, /must name this task/);
+  const sha = land('b.txt', 'fix(app): the step (STEP-1)');
+  assert.match(complete('STEP-1', sha, policy(false)).stderr, /approval authority/);
+  assert.equal(record('STEP-1').status, 'PLANNED');
+  const run = complete('STEP-1', sha);
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(record('STEP-1').status, 'COMPLETE');
+  assert.equal(record('STEP-1').level, 'task');
+  assert.equal(record('STEP-1').parent, 'FIX-2');
+  assert.equal(record('STEP-1').completions[0].commit_sha, sha);
+  assert.deepEqual(others(), before);
+  assert.equal(getCompletions(root, { feature_code: 'STEP-1' }).count, 1);
+  assert.equal(capture(root).data.features.find((f) => f.code === 'STEP-1').status, 'COMPLETE');
+  // Once is enough, and an initiative is finished by its features, not by a commit.
+  assert.match(complete('STEP-1', sha).stderr, /Expected an open feature or task/);
+  assert.match(complete('GOAL-1', land('c.txt', 'names GOAL-1')).stderr, /Expected an open feature or task/);
+  assert.deepEqual(others(), before);
 });

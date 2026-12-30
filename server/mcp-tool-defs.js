@@ -29,7 +29,7 @@ const roadmapChange = (apply) => ({
   effect: apply ? 'mutating' : 'read',
   ...(apply ? { writes: ['feature-json'] } : {}),
   description: (apply ? 'Commit the exact reviewed roadmap_preview command and digest. ' : 'Preview one project-scoped change and return before, after and digest. ') +
-    'Requires host policy. Use a unique request per edit. For import include sourceId. For historical complete send values.evidence [{repository,commit}] with full lowercase SHAs. Applying requires explicit host completion approval authority. To undo, reference the last request for the record.',
+    'Requires host policy. Use a unique request per edit. For import include sourceId. For historical complete of an open feature or task send values.evidence [{repository,commit}] with full lowercase SHAs. Applying requires explicit host completion approval authority. To undo, reference the last request for the record.',
   inputSchema: {
     type: 'object', additionalProperties: false,
     required: ['workspace', 'project', 'code', 'operation', 'reason', 'request', ...(apply ? ['digest'] : [])],
