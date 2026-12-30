@@ -132,7 +132,7 @@ test('resolveGateCommands falls back to defaults when compose.json lacks gateCom
       JSON.stringify({ version: 2, capabilities: {} }),
     );
     const out = resolveGateCommands(subCwd);
-    assert.deepEqual(out, ['pnpm lint', 'pnpm build', 'pnpm test']);
+    assert.deepEqual(out, ['pnpm --dir=. lint', 'pnpm --dir=. build', 'pnpm --dir=. test']);
   } finally {
     rmSync(subCwd, { recursive: true, force: true });
   }
@@ -142,7 +142,7 @@ test('resolveGateCommands falls back to defaults when compose.json is absent', (
   const subCwd = mkdtempSync(join(tmpdir(), 'gsd-cfg-'));
   try {
     const out = resolveGateCommands(subCwd);
-    assert.deepEqual(out, ['pnpm lint', 'pnpm build', 'pnpm test']);
+    assert.deepEqual(out, ['pnpm --dir=. lint', 'pnpm --dir=. build', 'pnpm --dir=. test']);
   } finally {
     rmSync(subCwd, { recursive: true, force: true });
   }

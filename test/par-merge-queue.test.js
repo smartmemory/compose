@@ -57,7 +57,7 @@ describe('resolvePreMergeGate', () => {
   function tempProject() { return mkdtempSync(join(tmpdir(), 'consumer-gate-config-')); }
 
   it('defaults to lint and build', () => {
-    assert.deepEqual(resolvePreMergeGate(project(), undefined), ['pnpm lint', 'pnpm build']);
+    assert.deepEqual(resolvePreMergeGate(project(), undefined), ['pnpm --dir=. lint', 'pnpm --dir=. build']);
   });
 
   it('honors an override or project configuration', () => {
