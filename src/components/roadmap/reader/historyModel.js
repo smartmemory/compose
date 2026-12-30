@@ -63,7 +63,7 @@ export function timeline(history) {
         ...(said.saved.has(receiptKey(e)) && { saved: said.saved.get(receiptKey(e)) }),
         ...(said.maybe.has(receiptKey(e)) && { overlap: 'maybe' }),
         key: 'change-' + e.sequence + (e.batch ? '-' + e.id : ''),
-        source: 'Compose · ' + e.operation,
+        source: 'Compose · ' + (e.operation === 'file-proposal' ? 'Proposal filed' : e.operation),
       };
     const field =
       {

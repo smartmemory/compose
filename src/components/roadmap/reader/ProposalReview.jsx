@@ -1,5 +1,6 @@
 import React from 'react';
 import { LinkSummary, ProposalLinks } from './ProposalLinks.jsx';
+import { ProposalFiling } from './ProposalFiling.jsx';
 import { FactorSummary } from './PlanningFactors.jsx';
 import { stamp } from './model.js';
 import { address, workName } from './proposalApi.js';
@@ -54,7 +55,7 @@ export function Comparison({ comparison, selected }) {
   </section>;
 }
 
-export function ProposalReview({ record, go, edit, restore, decide, disabled, changeState, locked }) {
+export function ProposalReview({ record, go, edit, restore, decide, disabled, changeState, locked, workspace, writable, graph, reload }) {
   const { id, selected, history, current, comparison } = record;
   const { content, scope, revision, fromDraft } = selected;
   const latest = current === revision;
@@ -89,6 +90,7 @@ export function ProposalReview({ record, go, edit, restore, decide, disabled, ch
         {fromDraft && <p>Research draft version {fromDraft.mark}</p>}
       </details>
     </div>
+    <ProposalFiling key={revision} {...{ record, workspace, writable, go, reload, disabled, graph }} />
     <ProposalLinks {...{ selected, disabled }} decide={latest && !record.aside ? decide : null} />
     {comparison && <Comparison {...{ comparison, selected }} />}
     <div className="rp-grid">

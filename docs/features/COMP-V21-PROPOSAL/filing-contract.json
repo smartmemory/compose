@@ -1,0 +1,100 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:compose:proposal-filing:1",
+  "title": "G2 project filing",
+  "description": "Preview accepts only the command. Apply also requires the identical preview digest. A receipt describes one project. None of these objects authorizes a start or accepts an output.",
+  "oneOf": [
+    { "$ref": "#/definitions/command" },
+    { "$ref": "#/definitions/preview" },
+    { "$ref": "#/definitions/result" }
+  ],
+  "definitions": {
+    "text": { "type": "string", "pattern": "\\S" },
+    "revision": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "proposal": { "type": "string", "pattern": "^discussion:[a-fA-F0-9-]{36}$" },
+    "request": { "type": "string", "pattern": "^[a-zA-Z0-9._-]{1,128}$" },
+    "target": { "$ref": "urn:compose:assignment:1#/definitions/work" },
+    "pending": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/definitions/text" } },
+    "command": {
+      "type": "object", "additionalProperties": false,
+      "required": ["operation", "workspace", "project", "code", "request", "reason", "revision", "values"],
+      "properties": {
+        "operation": { "const": "file-proposal" },
+        "workspace": { "$ref": "#/definitions/text" },
+        "project": { "$ref": "#/definitions/text" },
+        "code": { "$ref": "#/definitions/text" },
+        "revision": { "$ref": "#/definitions/revision" },
+        "request": { "$ref": "#/definitions/request" },
+        "reason": { "type": "string", "pattern": "\\S", "maxLength": 800 },
+        "values": {
+          "type": "object", "additionalProperties": false, "required": ["proposal"],
+          "properties": { "proposal": { "$ref": "#/definitions/proposal" } }
+        }
+      }
+    },
+    "preview": {
+      "type": "object", "additionalProperties": false,
+      "required": ["operation", "workspace", "project", "request", "reason", "digest", "proposal", "revision", "target", "outputs", "changes", "pending", "skipped"],
+      "properties": {
+        "operation": { "const": "file-proposal" },
+        "workspace": { "$ref": "#/definitions/text" },
+        "project": { "$ref": "#/definitions/text" },
+        "request": { "$ref": "#/definitions/request" },
+        "reason": { "$ref": "#/definitions/text" },
+        "digest": { "$ref": "#/definitions/revision" },
+        "proposal": { "$ref": "#/definitions/proposal" },
+        "revision": { "$ref": "#/definitions/revision" },
+        "target": { "$ref": "#/definitions/target" },
+        "pending": { "$ref": "#/definitions/pending" },
+        "skipped": { "type": "array", "maxItems": 0 },
+        "outputs": {
+          "type": "array", "items": {
+            "type": "object", "additionalProperties": false, "required": ["producer", "consumer", "name", "check"],
+            "properties": {
+              "producer": { "$ref": "#/definitions/target" }, "consumer": { "$ref": "#/definitions/target" },
+              "name": { "$ref": "#/definitions/text" }, "check": { "$ref": "#/definitions/text" }
+            }
+          }
+        },
+        "changes": {
+          "type": "array", "minItems": 1, "items": {
+            "type": "object", "additionalProperties": false, "required": ["code", "before", "after"],
+            "properties": {
+              "code": { "$ref": "#/definitions/text" },
+              "before": { "anyOf": [{ "type": "null" }, { "type": "object" }] },
+              "after": { "type": "object", "required": ["title", "status", "commitment", "links"],
+                "properties": { "title": { "$ref": "#/definitions/text" }, "status": { "const": "PLANNED" },
+                  "commitment": { "const": "backlog" }, "links": { "type": "array" } } },
+              "planningFactors": { "type": "object" }
+            }
+          }
+        }
+      }
+    },
+    "result": {
+      "type": "object", "additionalProperties": false, "required": ["receipt", "pending", "committed"],
+      "properties": {
+        "committed": { "const": true },
+        "pending": { "$ref": "#/definitions/pending" },
+        "receipt": {
+          "type": "object", "additionalProperties": false,
+          "required": ["operation", "workspace", "project", "request", "sequence", "ts", "count", "codes", "checksum", "proposal", "revision", "target"],
+          "properties": {
+            "operation": { "const": "file-proposal" },
+            "workspace": { "$ref": "#/definitions/text" },
+            "project": { "$ref": "#/definitions/text" },
+            "request": { "$ref": "#/definitions/request" },
+            "sequence": { "type": "integer", "minimum": 1 },
+            "ts": { "type": "string", "format": "date-time" },
+            "count": { "type": "integer", "minimum": 1 },
+            "codes": { "type": "array", "uniqueItems": true, "minItems": 1, "items": { "$ref": "#/definitions/text" } },
+            "checksum": { "$ref": "#/definitions/revision" },
+            "proposal": { "$ref": "#/definitions/proposal" },
+            "revision": { "$ref": "#/definitions/revision" },
+            "target": { "$ref": "#/definitions/target" }
+          }
+        }
+      }
+    }
+  }
+}

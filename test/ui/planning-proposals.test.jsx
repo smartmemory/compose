@@ -1,6 +1,8 @@
 // Real roadmap and proposal routes. Discard a real reply after persistence to exercise recovery.
 import React from 'react';
 import { spawn } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
 import { expect, it } from 'vitest';
@@ -21,12 +23,14 @@ const wait = name => waitFor(() => {
   return found;
 }, { timeout: 5000 });
 
-async function open(t, lose = false) {
+async function open(t, lose = false, writable = false) {
   const sent = [];
   const files = waveProject({ enrolled: true });
   const prior = getWorkspaceId(), token = getSensitiveToken(), original = globalThis.fetch, url = location.href;
+  const policy = JSON.stringify({ root: files.root, workspace, actor: 'reviewer',
+    projects: writable ? { app: { records: 'docs/features' } } : {} });
   const server = spawn(process.execPath, ['test/helpers/proposal-server.js', files.root], {
-    env: { ...process.env, COMPOSE_API_TOKEN: 'test-only' }, stdio: ['pipe', 'pipe', 'inherit'],
+    env: { ...process.env, COMPOSE_API_TOKEN: 'test-only', COMPOSE_ROADMAP_POLICY: policy }, stdio: ['pipe', 'pipe', 'inherit'],
   });
   const stopped = once(server, 'exit');
   t.onTestFinished(async () => {
@@ -48,7 +52,7 @@ async function open(t, lose = false) {
     if (options?.method === 'POST') sent.push([address.pathname, JSON.parse(options.body)]);
     const reply = await original(address.href, options);
     if (options?.method === 'POST') {
-      if (lose) {
+      if (lose === true || lose === address.pathname) {
         lose = false;
         await reply.text();
         throw Error('Reply lost');
@@ -387,3 +391,94 @@ it('makes an earlier draft reachable after another editor sets the proposal asid
   expect(sent.at(-1)[1].content.brief).toBe('Keep me when the proposal returns');
   expect(screen.queryByText('Resume unsaved edits')).toBeNull();
 }, 25000);
+
+async function savedFiling(t, { lose = false, writable = true } = {}) {
+  const opened = await open(t, lose && '/api/roadmap/apply', writable);
+  const { files, sent } = opened;
+  click('Add feature');
+  type('Code 1', 'TOTAL-1');
+  type('Title 1', 'Count totals');
+  type('Remaining minutes 1', '0');
+  type('Add prerequisite for TOTAL-1', 'test-waves/app/BASE-1');
+  click('Add output');
+  type('Output 1', 'Weekly totals');
+  type('Producer 1', 'test-waves/app/TOTAL-1');
+  type('Consumer 1', 'test-waves/app/SHIP-1');
+  type('Acceptance check 1', 'Include all seven days');
+  click('Save proposal');
+  await wait('Edit proposal');
+  const file = join(files.root, 'docs/features/TOTAL-1/feature.json');
+  const history = join(files.root, '.compose/roadmap-changes');
+  return { ...opened, file, events: () => existsSync(history) ? readdirSync(history).filter(name => name.endsWith('.json')) : [],
+    applies: () => sent.filter(([path]) => path === '/api/roadmap/apply') };
+}
+
+it('previews a saved proposal, cancels, explicitly files once and returns to a receipt with History', async t => {
+  const { sent, reader, file, events, applies } = await savedFiling(t);
+  expect(events()).toEqual([]);
+  expect(existsSync(file)).toBe(false);
+  click('Review changes for app');
+  const confirm = 'File 2 changes in app';
+  await wait(confirm);
+  const preview = by('Changes in app');
+  expect(preview.textContent).toContain('Count totals');
+  expect(preview.textContent).toContain('0 min');
+  expect(preview.textContent).toContain('Include all seven days');
+  expect(preview.textContent).toContain('app/BASE-1');
+  expect(preview.textContent).toContain('app/TOTAL-1');
+  click('Cancel filing');
+  expect(applies()).toHaveLength(0);
+  expect(events()).toEqual([]);
+  click('Review changes for app');
+  fireEvent.click(await wait(confirm));
+  await wait('History for app/TOTAL-1');
+  expect(by('File in backlog').textContent).toContain('1 of 1 projects filed');
+  expect(screen.queryByRole('button', { name: 'Review changes for app' })).toBeNull();
+  expect(events()).toHaveLength(1);
+  expect(applies()).toHaveLength(1);
+  const { digest, ...command } = applies()[0][1];
+  expect(command).toEqual(sent.filter(([path]) => path === '/api/roadmap/preview').at(-1)[1]);
+  expect(digest).toMatch(/^[a-f0-9]{64}$/);
+  expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ commitment: 'backlog', status: 'PLANNED' });
+  cleanup();
+  reader();
+  fireEvent.click(await wait('History for app/TOTAL-1'));
+  const params = new URLSearchParams(location.search);
+  expect(params.get('rm_event')).toEqual('change-1-app:TOTAL-1');
+  expect(params.get('rm_proposal')).toBeNull();
+  expect(applies()).toHaveLength(1);
+  expect(sent.map(([path]) => path)).not.toContain('/api/build/start');
+}, 20000);
+
+it('checks receipts after a lost filing reply without another approval or second write', async t => {
+  const { applies, events } = await savedFiling(t, { lose: true });
+  click('Review changes for app');
+  fireEvent.click(await wait('File 2 changes in app'));
+  fireEvent.click(await wait('Check filing receipts'));
+  await wait('History for app/SHIP-1');
+  expect(applies()).toHaveLength(1);
+  expect(events()).toHaveLength(1);
+}, 15000);
+
+it('refuses a changed roadmap after preview, preserves the draft and starts nothing', async t => {
+  const { files, applies, events, file } = await savedFiling(t);
+  click('Review changes for app');
+  await wait('File 2 changes in app');
+  files.change('BASE-1', { remainingMinutes: 91 });
+  click('File 2 changes in app');
+  await waitFor(() => expect(by('File in backlog').textContent).toMatch(/roadmap changed/i), { timeout: 5000 });
+  expect(events()).toEqual([]);
+  expect(applies()).toHaveLength(1);
+  expect(existsSync(file)).toBe(false);
+  expect(screen.queryByRole('button', { name: 'Retry same filing' })).toBeNull();
+  await wait('Edit proposal');
+}, 15000);
+
+it('explains read-only access without offering to file, while keeping the draft and simulation available', async t => {
+  const { events, sent } = await savedFiling(t, { writable: false });
+  expect(by('File in backlog').textContent).toContain('Write access required');
+  expect(screen.queryByRole('button', { name: 'Review changes for app' })).toBeNull();
+  expect(button('Simulate saved waves').disabled).toBe(false);
+  expect(events()).toEqual([]);
+  expect(sent.map(([path]) => path)).toEqual(['/api/research/proposals']);
+}, 15000);

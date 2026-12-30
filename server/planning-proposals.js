@@ -29,7 +29,15 @@ export function attachProposals(app, forProject, uncertain) {
   const path = '/api/research/proposals';
   const missing = 'The proposals cannot be read right now.';
   app.get(path, forProject(missing, (root, req) => proposalList(root, req.query)));
-  app.get(path + '/:id', forProject(missing, (root, req) => readProposal(root, req.params.id, req.query)));
+  app.get(path + '/:id', forProject(missing, async (root, req) => {
+    const record = readProposal(root, req.params.id, req.query);
+    // Keep portfolio scans and Git history off the UI event loop. A source
+    // failure must not hide the verified draft or a lost save's receipt.
+    const { id, selected, current, aside } = record;
+    const filing = await run({ root, workspace: req.workspace.id, filing: { id, selected, current, aside } })
+      .catch(() => ({ hold: 'The filing records could not be read. Reload before continuing.' }));
+    return { ...record, filing };
+  }));
   app.post(path, requireSensitiveToken, forProject(uncertain, (root, req) =>
     saveProposal(root, req.body, personName(), () => fresh(req.app, root))));
 }

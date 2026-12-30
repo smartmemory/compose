@@ -67,5 +67,6 @@ Use [feature records](../../../contracts/feature-json.schema.json), [roadmap rec
 ## 4 · Planning writes and final acceptance
 
 - [x] Build reversible scenarios, dependency editing and priority changes on the same service. Separate layout changes from semantic changes. Reject invalid links and stale submissions. Preserve before and after, effective time when known, actor and recorded rationale when available.
-- [ ] Connect research promotion to validated roadmap creation and retain the original evidence.
+- [x] A [reviewed proposal](../COMP-V21-PROPOSAL/plan.md#file-in-backlog) (new) can create backlog items through the shared service. Each writing project approves its own changes. Keep receipts for completed projects and recover interrupted writes only from the original approval. Filing leaves plan selection, work starts and deliverable acceptance separate.
+- [ ] Verify the installed journey from research promotion to a saved proposal, the original evidence and each project's filing receipt.
 - [ ] Complete the [118-flow walkthrough](flows.md), including independent sub-app use, return navigation, permissions, saved preferences and connected host checks. Record deployment and live read-back separately from local results.

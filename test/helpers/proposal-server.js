@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import express from 'express';
 import { attachReader } from '../../server/roadmap-reader.js';
 import { attachResearch } from '../../server/research.js';
+import { attachRoadmapChanges } from '../../server/roadmap-changes.js';
 
 const app = express();
 app.use(express.json(), (req, res, next) => {
@@ -10,6 +11,7 @@ app.use(express.json(), (req, res, next) => {
   next();
 });
 attachReader(app);
+attachRoadmapChanges(app);
 const workspace = express.Router();
 attachResearch(workspace);
 app.use(workspace);

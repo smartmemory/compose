@@ -319,7 +319,7 @@ export function UndoBatch({ data, history, route, refresh }) {
     const project = event.id.split(':')[0];
     if ((route.project && project !== route.project) || !data.writableProjects?.includes(project)) continue;
     if (event.operation === 'bulk-undo') batches.delete(event.undo);
-    else batches.set(event.batch, { ...event, project });
+    else if (event.operation === 'bulk-edit') batches.set(event.batch, { ...event, project });
   }
   const options = [...batches.values()].reverse();
   const last = batches.get(chosen) ?? options[0];

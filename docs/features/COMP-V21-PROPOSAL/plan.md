@@ -2,7 +2,7 @@
 
 [Roadmap](../../../ROADMAP.md) · [Record](feature.json) · [Planning sequence and acceptance](../COMP-ROOM-ACCEPTANCE/roadmap-2a.md) · [Implementation guide](../COMP-ROOM-ACCEPTANCE/v21-build.md)
 
-**IN_PROGRESS** · This implementation uses the [G1 consumer contract](../COMP-V21-GRAPH/plan.md#consumer-handoff). No filing, approval or launch authority has been added.
+**IN_PROGRESS** · This implementation uses the [G1 consumer contract](../COMP-V21-GRAPH/plan.md#consumer-handoff). The [filing contract](filing-contract.json) (new) uses existing project write authority. Saving a draft remains separate from filing, plan selection and launch.
 
 ## Implementation and acceptance
 
@@ -36,7 +36,7 @@ All routes use the current workspace header. Writes require the desktop guard. R
 | `POST /api/research/proposals` | Supply a new UUID in `request`, the graph `source` and `content`. To edit, include the proposal `id` and previous head in `of`. To restore, add `restoredFrom` with the exact saved content. The reply identifies the saved revision. |
 | `GET /api/research/proposals/:id` | Latest content and history. Supply `revision` for an exact saved version and `against` for a comparison. Use `request` alone to recover a save. |
 
-The [request examples](../../../test/planning-proposals.test.js) use disposable workspaces. This increment leaves per-owner filing, independent acceptance of frozen outputs, CLI and MCP integration, and [G4 approved replanning](../COMP-V21-REPLAN/plan.md) open. G4 depends on [UI step 2](../COMP-V21-2/plan.md), G2 and G3. Installed and independent acceptance remain open.
+The [request examples](../../../test/planning-proposals.test.js) use disposable workspaces. Use [per-project filing](#file-in-backlog) for a verified revision. Independent acceptance of frozen outputs and [G4 approved replanning](../COMP-V21-REPLAN/plan.md) remain open. G4 depends on [UI step 2](../COMP-V21-2/plan.md), G2 and G3. Installed and independent acceptance remain open.
 
 ## Review a suggested link
 
@@ -48,7 +48,7 @@ A direct statement in a saved brief can suggest one dependency between existing 
 - [x] Keep a rejection while the wording and both owner records still match, including after a restart or restoration of the same wording. Changing either owner's reading can reopen review. Only accepted hard suggestions extend scope. Check for cycles across source dependencies, proposed features and required outputs. Keep the original source links and historical decisions separately inspectable.
 - [x] Add one candidate while preserving all 36 declared links in each [synthetic display order](../COMP-V21-GRAPH/check-order.mjs) (existing). The isolated checks passed 53 distinct Node tests and three [reader journeys](../../../test/ui/planning-proposals.test.jsx) (existing). Local Chromium at 1300 and 390 pixels exercised keyboard review, reloading a rejection, an advisory decision and return to earlier revisions.
 
-[Scope checks](../../../test/planning-proposals.test.js) (existing) exercise draft-only evidence. Filing validation, applying a reviewed graph to an active plan and accepting real deliverables remain separate work.
+[Scope checks](../../../test/planning-proposals.test.js) (existing) exercise draft-only evidence. Filing validates a separate proposal delta. Active plan changes and accepting real deliverables remain separate work.
 
 ## Simulate saved waves
 
@@ -60,4 +60,23 @@ Choose **Simulate saved waves** on a saved revision, then **Compare saved waves 
 - [x] Show dated source revisions, wait reasons, moved items, producer names and acceptance checks in the [comparison](../../../src/components/roadmap/reader/ProposalForecast.jsx) (new). Preserve the address on Back, Forward and reload. Verify [saved evidence](../../../test/proposal-forecast.test.js) (new) and [reader behavior](../../../test/ui/planning-proposals.test.jsx) (existing) with disposable projects.
 - [x] When a [project switch](../../../src/components/roadmap/reader/RoadmapRoom.jsx) (existing) leaves a forecast in history, preserve the proposal ID, selected revision, comparison and forecast mode until the reader chooses the original project or dismisses the link. Check [two disposable projects](../../../e2e/planning-navigation.spec.js) (new) with identical feature codes and no selected roadmap item.
 
-Owner-bound filing receipts, independent deliverable checks, installed acceptance and [integrated approvals](../COMP-V21-REPLAN/plan.md) remain open.
+Independent deliverable checks, installed acceptance and [integrated approvals](../COMP-V21-REPLAN/plan.md) remain open.
+
+
+## File in backlog
+
+A saved revision is a proposal. **Review changes** shows each writing project's new work, effort, added links and required outputs. **File** confirms just those changes for that project. The host identifies the person and the writable project. No launch, active commitment, work assignment or output acceptance follows from filing.
+
+- [x] Exercise [the service](../../../lib/roadmap-proposal.js) and [project ordering](../../../lib/proposal-delta.js) (new) through [roadmap commands](../../../lib/roadmap-service.js) and [the batch writer](../../../lib/roadmap-bulk.js) (existing). Match the latest verified proposal and target. Require an accepted suggestion before adding its link. Keep unreviewed and rejected suggestions out. Refuse held or active consumers, altered sources, conflicting strengths and project cycles. File new producers first.
+- [x] Review the [backlog panel](../../../src/components/roadmap/reader/ProposalFiling.jsx) (new) on [a saved revision](../../../src/components/roadmap/reader/ProposalReview.jsx) (existing). Test changing scope, declining to file, inspecting History, reopening, losing the reply and checking the receipt. See the [reader journey](../../../test/ui/planning-proposals.test.jsx) (existing) and [two-project browser check](../../../e2e/proposal-filing.spec.js) (new).
+- [x] Verify [receipt projection](../../../lib/proposal-receipts.js) (new) on the [existing desktop route](../../../server/planning-proposals.js). A reload reads the existing [journal](../../../lib/roadmap-journal.js) (existing). A write interrupted between records stays unconfirmed. Read-only lookup never settles it. Explicit recovery requires the original approved command and current permissions. A third value stops recovery.
+- [x] Confirm one receipt per owner despite duplicate sends. Validate [the proposal checks](../../../test/proposal-filing.test.js), [HTTP, CLI and MCP](../../../test/proposal-filing-interfaces.test.js) and [a Git-owned project and clone](../../../test/proposal-filing-git.test.js) (new). Corrupt receipts must leave the draft readable. Check the filing contract and runtime files inside a locally packed archive.
+- [ ] Independently review the integration and verify the installed application. Confirm that approved backlog records survive reopening and that no work starts.
+
+### Service and storage
+
+Pass one [command](filing-contract.json) (new) to `POST /api/roadmap/preview`, `compose roadmap preview` on standard input, or `roadmap_preview`. Use `operation=file-proposal`, the current `workspace`, writing `project`, target work code in `code`, a unique `request`, `reason`, exact saved `revision` and `values.proposal` set to the saved proposal ID. The target project may differ from the writing project. The revision binds its full identity. Review the server-derived changes. Apply only that command plus the returned `digest` through the corresponding apply operation. One apply can add new features and extend links on existing unstarted consumers. The shared project policy is checked again at application.
+
+`GET /api/research/proposals/:id?revision=…` returns `filing` with projects, pending project IDs and checked receipts where available. A hold explains when progress cannot be established. A listed owner without a receipt still needs approval. The same request and digest return the same durable change. If another write altered the evidence, keep all existing receipts and review the outstanding changes against a fresh source. A joined portfolio cannot write into its child workspaces.
+
+A numbered journal receipt identifies the reviewed revision, changed records, request and target. Private checks stay in the saved proposal. The journal stores a digest of those checks. Git-managed projects checkpoint the records and numbered receipt together. A private draft is not reconstructed from a Git receipt. Review [backup and recovery](../../../README.md) separately. Use the existing active-plan and start controls when ready.

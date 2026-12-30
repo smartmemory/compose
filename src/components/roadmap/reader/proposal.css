@@ -21,3 +21,25 @@
 .rr .rp-desk .rp-review input { width:auto; }
 .rr .rp-desk :is(select,input,textarea) { max-width:100%; }
 .rr .rp-fields :is(p,button,small) { overflow-wrap:anywhere; }
+.rr .rp-progress { display:flex; gap:9px; align-items:center; font-weight:600; }
+.rr .rp-progress > span { display:flex; gap:2px; inline-size:76px; }
+.rr .rp-progress i { height:6px; flex:1 1 0; background:var(--line); border-radius:3px; }
+.rr .rp-progress i[data-done=true] { background:var(--good); }
+.rr .rp-stages { list-style:none; margin:0; padding:0; }
+.rr .rp-stages li, .rr .rp-change {
+  display:grid; grid-template-columns:18px minmax(0,1fr) auto; align-items:start; column-gap:10px; row-gap:6px;
+  padding-block:10px; border-top:1px solid var(--line);
+}
+.rr .rp-stages li:last-child { padding-bottom:0; }
+.rr .rp-stages li > svg, .rr .rp-change > svg { margin-top:2px; color:var(--link); }
+.rr .rp-stages li[data-done=true] > svg, .rr .rp-change p { color:var(--good); }
+.rr .rp-filing button { overflow-wrap:anywhere; }
+.rr .rp-filing .rr-line button svg { pointer-events:none; }
+.rr .rp-stages .rr-line > button { padding:4px 6px 4px 0; }
+.rr .rp-filing summary { font-size:12px; }
+.rr .rp-filing [tabindex="-1"] { scroll-margin-block:48px; }
+@container (max-width:620px) {
+  .rr .rp-stages li, .rr .rp-change { grid-template-columns:18px minmax(0,1fr); }
+  .rr .rp-stages li > button { grid-column:2; justify-self:start; }
+  .rr .rp-filing { padding:12px; }
+}

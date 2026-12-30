@@ -12,7 +12,7 @@ export async function post(workspace, path, body) {
   });
   if (data.detail) console.error('[roadmap] ' + path + ':', data.detail);
   if (!response.ok) throw Object.assign(Error(data.error || 'Could not confirm the operation. Check history before retrying.'),
-    { notSubmitted: data.notSubmitted === true });
+    { notSubmitted: data.notSubmitted === true, status: response.status });
   return data;
 }
 

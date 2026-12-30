@@ -29,13 +29,13 @@ const roadmapChange = (apply) => ({
   effect: apply ? 'mutating' : 'read',
   ...(apply ? { writes: ['feature-json'] } : {}),
   description: (apply ? 'Commit the exact reviewed roadmap_preview command and digest. ' : 'Preview one project-scoped change and return before, after and digest. ') +
-    'Requires host policy. Use a unique request per edit. For import include sourceId. For historical complete of an open feature or task send values.evidence [{repository,commit}] with full lowercase SHAs. Applying requires explicit host completion approval authority. To undo, reference the last request for the record.',
+    'Requires host policy. Use a unique request per edit. For import include sourceId. To file one project of a saved proposal, use file-proposal with its exact revision, target work code and values.proposal (saved discussion ID). Check pending projects in the receipt. This only files backlog work. For historical complete of an open feature or task send values.evidence [{repository,commit}] with full lowercase SHAs. Applying requires explicit host completion approval authority. To undo, reference the last request for the record.',
   inputSchema: {
     type: 'object', additionalProperties: false,
     required: ['workspace', 'project', 'code', 'operation', 'reason', 'request', ...(apply ? ['digest'] : [])],
     properties: {
       workspace: { type: 'string' }, project: { type: 'string' }, code: { type: 'string' },
-      operation: { enum: ['create', 'edit', 'import', 'undo', 'complete'] }, reason: { type: 'string' }, request: { type: 'string' },
+      operation: { enum: ['create', 'edit', 'import', 'undo', 'complete', 'file-proposal'] }, reason: { type: 'string' }, request: { type: 'string' },
       revision: { type: 'string' }, undo: { type: 'string' }, sourceId: { type: 'string' },
       values: { type: 'object', description: 'description, priority, planningFactors (full version 1 object: estimateMinutes, remainingMinutes, people and files arrays, risk low/medium/high, release hold/clear, start/end YYYY-MM-DD. Omit unknown fields. Use null to clear on edit), commitment (active or backlog), level, parent, status, dependencies [{to_code,to_project?,strength?,note?}], dependencyEdit {action: add or remove, project, code}, build_requirements, aliases (import only).' },
       ...(apply ? { digest: { type: 'string' } } : {}),

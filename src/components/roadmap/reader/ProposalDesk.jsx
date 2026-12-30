@@ -9,7 +9,7 @@ import { draftSlot, dropDraft, readDraft, saveDraft } from '../../../lib/formDra
 import { ConcurrentChanges, mergedEdits, ProposalList, ResumeEdits, workTitles } from './ProposalChanges.jsx';
 import './proposal.css';
 
-export function ProposalDesk({ workspace, route, go, data }) {
+export function ProposalDesk({ workspace, route, go, data, refresh }) {
   const path = readPath(route);
   const titles = useMemo(() => workTitles(data), [data]);
   const [fresh, keepFresh] = useState(null);
@@ -28,7 +28,7 @@ export function ProposalDesk({ workspace, route, go, data }) {
       </div>
       {list && data?.cut && <button className="rr-primary" data-rm="new-proposal" onClick={() => go(address('new'))}>New proposal</button>}
     </div>
-    <small>Draft only. Saving a proposal leaves the roadmap, approvals and running work unchanged.</small>
+    <small>Saving a proposal keeps a draft. Filing changes the backlog only after you review each project.</small>
     {failed ? <div role="alert" className="rr-warn">
       <p>{result.error || 'This proposal or revision is unavailable in this workspace.'}</p>
       {path && <button type="button" onClick={() => retry(n => n + 1)}>Read it again</button>}
@@ -38,11 +38,12 @@ export function ProposalDesk({ workspace, route, go, data }) {
           : route.forecast === 'waves' && result.data?.selected
           ? <ProposalForecast {...{ workspace, route, go }} record={result.data} />
           : <Proposal key={JSON.stringify([workspace, path, route.target])} {...{ workspace, route, go, titles }} cut={data?.cut} record={result.data} source={source}
+          writable={data?.writableProjects} reload={refresh ?? (() => retry(n => n + 1))}
           onRefresh={graph => keepFresh({ workspace, cut: data?.cut, graph })} />}
   </section>;
 }
 
-function Proposal({ workspace, route, go, cut, record, source, onRefresh, titles }) {
+function Proposal({ workspace, route, go, cut, record, source, onRefresh, titles, writable, reload }) {
   const { selected, current, id, seed } = record ?? {};
   const initial = useRead(workspace, !source && cut ? '/plan?cut=' + encodeURIComponent(cut) : null);
   const [refreshed, setRefreshed] = useState(false);
@@ -127,7 +128,8 @@ function Proposal({ workspace, route, go, cut, record, source, onRefresh, titles
     <div className="rr-line rr-between">
       {graph ? <small title={graph.revision}>Roadmap source {graph.revision.slice(0, 10)} · {graph.records.length} records</small>
         : <small>{noSource ? 'Source unavailable. Saved revisions remain readable.' : 'Checking the source…'}</small>}
-      {selected && graph && selected.source !== graph.revision && <p className="rr-warn">The source changed since this revision. Save a new revision to check the current evidence.</p>}
+      {selected && graph && selected.source !== graph.revision && !record.filing?.receipts?.length &&
+        <p className="rr-warn">The source changed since this revision. Save a new revision to check the current evidence.</p>}
       {refreshed && <p role="status">Review the refreshed source before saving. Your edits are still here.</p>}
     </div>
     {!!record?.damagedRevisions?.length && <p role="alert" className="rr-warn">
@@ -150,7 +152,7 @@ function Proposal({ workspace, route, go, cut, record, source, onRefresh, titles
     {pending && <p role="status">Checking proposal…</p>}
     {editing && graph && <ProposalEditor {...{ graph, route, workspace, seed, selected, submit, locked,
       draft, update, canSave, titles, cancel }} />}
-    {!editing && <ProposalReview {...{ record, go, locked }} disabled={locked || !graph || record.aside} edit={() => edit(true)}
+    {!editing && <ProposalReview {...{ record, go, locked, workspace, writable, graph, reload }} disabled={locked || !graph || record.aside} edit={() => edit(true)}
       changeState={() => send({ request: crypto.randomUUID(), id, of: current, action: record.aside ? 'reopen' : 'set-aside' })}
       decide={graph?.revision === selected.source ? review => submit(selected.content, false, review) : null}
       restore={() => submit(selected.content, true)} />}
