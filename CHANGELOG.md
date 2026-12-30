@@ -6,7 +6,7 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 - The default checks of a guided build (`pnpm` lint, build and test) use only the `package.json` of the project folder. Before, a project without one ran the scripts of a `package.json` in a folder above it, and the checks counted as passed. If yours lies higher in the repository, set `preMergeGate` and `gateCommands` in `.compose/compose.json`.
 
-- A build that tests your project with pytest now ignores a `pytest.ini`, `setup.py` or `conftest.py` in the folders above your repository. Before, such a file could turn failed tests into passed ones.
+- A build that tests your project with pytest or mocha now ignores their settings (`pytest.ini`, `conftest.py`, `.mocharc` and the like) in the folders above your repository. Before, such a file could turn failed tests into passed ones.
 
 - The quick check before a push now always runs the tests that read whole folders of the repository, ask Git or npm for its files, or ask every server route. Before, it skipped them because they do not name the changed file. A new test of this kind without its mark (`tree-wide: <what it reads>`) fails the tests. The check also runs its page and tracker tests after a failed first part, and says how each part ended. A test that is too slow for a push is named when it is left out.
 
