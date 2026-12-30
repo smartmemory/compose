@@ -23,7 +23,7 @@ import { withProjectContext } from '../server/project-root.js';
 import { createWriteAuthority, keepDigest, OPEN } from '../server/write-authority.js';
 import { fixtureWork, project, put } from './helpers/build-work.js';
 import { resolveStratumUiDir } from '../lib/stratum-ui-link.js';
-import { CLOSED_AGAIN, IN_FRONT, MOUNTS, NOT_REACHED, OPEN_WRITES, PAGES, READ_CHANGES, READ_PATHS } from './helpers/every-route.js';
+import { CLOSED_AGAIN, IN_FRONT, MOUNTS, NOT_REACHED, OPEN_WRITES, PAGES, QUEUE_READS, READ_CHANGES, READ_PATHS } from './helpers/every-route.js';
 import { CODE, everyRouteServer } from './helpers/every-route-server.js';
 
 const compose = fileURLToPath(new URL('..', import.meta.url));
@@ -118,8 +118,8 @@ test('a caller that only reaches this computer decides, starts and writes nothin
 const pathOf = (route, names = {}) => route.slice(route.indexOf(' ') + 1).replace(/:[a-z]\w*/gi, CODE).replace(/\{(\w+)\}/g, (_, name) => names[name]);
 const filled = (body, names) => body && JSON.parse(JSON.stringify(body).replace(/\{(\w+)\}/g, (_, name) => names[name]));
 
-test('every mounted route: without authority nothing is written, started or decided', async t => {
-  const server = await everyRouteServer(t, { withProposal: true });
+for (const withCadence of [false, true]) test(`every mounted route, ${withCadence ? 'with' : 'without'} Cadence: without authority nothing is written, started or decided`, async t => {
+  const server = await everyRouteServer(t, { withProposal: true, withCadence });
   const routes = [...new Set(server.routes)].filter(route => !route.startsWith('USE '));
   const reads = routes.filter(route => route.startsWith('GET '));
   const writes = routes.filter(route => !route.startsWith('GET '));
@@ -137,7 +137,12 @@ test('every mounted route: without authority nothing is written, started or deci
   for (const open of OPEN) assert.ok(Object.keys(OPEN_WRITES).some(route => open.test(pathOf(route))), `${open} is open and not in OPEN_WRITES`);
 
   const wrong = [];
+  let queueReads = 0;
   const look = (route, { status, text, changed }, wanted, allowed) => {
+    if (QUEUE_READS.includes(route)) {
+      queueReads += changed.filter(what => what === server.queueRead).length;
+      changed = changed.filter(what => what !== server.queueRead);
+    }
     if (!wanted(status)) wrong.push(`${route} answered ${status}: ${text.slice(0, 120)}`);
     wrong.push(...changed.filter(what => !allowed?.test(what)).map(what => route + ' ' + what));
   };
@@ -160,6 +165,7 @@ test('every mounted route: without authority nothing is written, started or deci
   }
   wrong.push(...(await server.changes(2000)).map(what => 'afterwards ' + what)); // what one of them left running
   assert.deepEqual(wrong, []);
+  assert.equal(queueReads > 0, withCadence, `${queueReads} reads of the owner's queue`); // or the exception above is never tried
   t.diagnostic(`${reads.length} reads, ${Object.keys(NOT_REACHED).length} of them without an answer to look at, and ${writes.length} writes, ${Object.keys(OPEN_WRITES).length} of them open`);
 });
 

@@ -42,6 +42,9 @@ export const READ_CHANGES = {
   'GET /api/decisions': [/^started git .*fetch/, 'takes in the newest records of the team'],
 };
 
+/** The addresses that may read the owner's queue (`queueRead` of the server, word for word), and only where Cadence is there. */
+export const QUEUE_READS = ['GET /api/fleet', 'GET /api/cadence-ui/belt'];
+
 const cut = '?cut={cut}';
 /** Reads that need more than their path. Every other GET is asked as it is. */
 export const READ_PATHS = {

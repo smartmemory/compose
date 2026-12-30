@@ -94,7 +94,22 @@ async function neighbour(t) {
   return server.address().port;
 }
 
-async function start(stops, base, agentPort, openAgain) {
+/** A stand-in for the Cadence checkout: its two screens' addresses start the one program the real one starts for them. */
+function standInCadence(base) {
+  const ui = join(base, 'cadence', 'ui');
+  put(ui, 'src/index.ts', '');
+  put(ui, 'server/handler.mjs', `import { execFile } from 'node:child_process';
+export const runCommand = () => {};
+export const createHandler = ({ scriptsDir }) => (req, res) => {
+  const answer = body => { res.setHeader('content-type', 'application/json'); res.end(body); };
+  if (!['/api/belt', '/api/fleet'].includes(req.url.split('?')[0])) return answer('{}');
+  execFile('python3', [scriptsDir + '/owner_queue.py', 'list', '--json'], () => answer('{"units":[]}'));
+};
+`);
+  return ui;
+}
+
+async function start(stops, base, agentPort, openAgain, cadence) {
   const probe = createServer().listen(0, '127.0.0.1');
   await once(probe, 'listening');
   const { port } = probe.address();
@@ -102,7 +117,8 @@ async function start(stops, base, agentPort, openAgain) {
   const at = name => join(base, name);
   const child = spawn(process.execPath, ['--import', './test/helpers/every-route-preload.mjs', 'server/index.js'], { cwd: compose, stdio: ['ignore', 'pipe', 'pipe'],
     env: { PATH: at('bin') + ':/usr/bin:/bin', HOME: at('home'), TMPDIR: at('tmp'), NODE_OPTIONS: process.env.NODE_OPTIONS ?? '', COMPOSE_TARGET: at('project'), PORT: String(port), COMPOSE_PORT: String(port),
-      AGENT_PORT: String(agentPort), COMPOSE_PACKAGED_UI: '1', MADE_UP_WIKI_TOKEN: 'made-up', COMPOSE_HOST: '127.0.0.1', COMPOSE_API_TOKEN: KEY, CC_PROJECTS_ROOT: at('home/records'), COMPOSE_TEST_ROUTES: at('routes.json'), COMPOSE_TEST_STARTED: at('started'), COMPOSE_TEST_OPEN_AGAIN: openAgain ?? '' } });
+      AGENT_PORT: String(agentPort), COMPOSE_PACKAGED_UI: '1', MADE_UP_WIKI_TOKEN: 'made-up', COMPOSE_HOST: '127.0.0.1', COMPOSE_API_TOKEN: KEY, CC_PROJECTS_ROOT: at('home/records'), COMPOSE_TEST_ROUTES: at('routes.json'), COMPOSE_TEST_STARTED: at('started'), COMPOSE_TEST_OPEN_AGAIN: openAgain ?? '',
+      COMPOSE_CADENCE_UI_DIR: cadence } });
   let said = '';
   for (const out of [child.stdout, child.stderr]) out.on('data', chunk => { said += chunk; });
   stops.push(async () => { if (child.exitCode === null && child.signalCode === null) { child.kill('SIGTERM'); await once(child, 'exit'); } });
@@ -124,8 +140,11 @@ async function request(url, method, path, body, headers) {
   } finally { clearTimeout(late); stop.abort(); }
 }
 
-/** A running server with work, an open approval, a build folder and a session that has enough in it for a journal entry. */
-export async function everyRouteServer(t, { openAgain, withProposal = false } = {}) {
+/**
+ * A running server with work, an open approval, a build folder and a session that has enough in it for a journal entry.
+ * Whether Cadence is there is said here, never found out from the folder Compose lies in.
+ */
+export async function everyRouteServer(t, { openAgain, withProposal = false, withCadence = false } = {}) {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'every-route-')));
   // Clean-up runs in the order it was registered: the server stops first, or it still writes while its folder goes.
   const stops = [];
@@ -136,7 +155,7 @@ export async function everyRouteServer(t, { openAgain, withProposal = false } = 
   const agentPort = await neighbour(t);
   fillProject(root, home, 'http://127.0.0.1:' + agentPort);
   const work = buildFolder(root, home);
-  const { url, said } = await start(stops, base, agentPort, openAgain);
+  const { url, said } = await start(stops, base, agentPort, openAgain, withCadence ? standInCadence(base) : 'none');
   let named = {};
   const asPerson = async (method, path, body) => {
     const { status, text } = await request(url, method, path, body, { ...named, 'x-compose-token': KEY });
@@ -189,6 +208,7 @@ export async function everyRouteServer(t, { openAgain, withProposal = false } = 
   }
   return {
     routes: JSON.parse(readFileSync(join(base, 'routes.json'), 'utf8')), changes, said, asPerson, root, home, url,
+    queueRead: withCadence ? `started python3 ${home}/.claude/scripts/owner_queue.py list --json` : null,
     environmentNames: () => readFileSync(join(base, 'started-env'), 'utf8').split(' '),
     names: { item: known.id, gate: gate.id, work, code, cut, proposal },
     ask: async (method, path, body, { wait, headers } = {}) => ({ ...await request(url, method, path, body, { ...named, ...headers }), changed: await changes(wait) }),
