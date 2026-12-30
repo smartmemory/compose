@@ -107,7 +107,8 @@ for (const width of [1280, 390, 320]) {
       await expect(btn(page, 'Resume placement')).toBeFocused();
       expect(placements).toHaveLength(0);
       expect({ features: plan(), file: file() }).toEqual(before);
-      await btn(page, 'Resume placement').click();
+      await expect(page.getByRole('heading', { name: 'Placement choices cleared' })).toBeVisible();
+      await page.keyboard.press('Enter');
       await expect(placement.getByLabel('Required for')).toBeFocused();
       await expect(placement.getByLabel('Required for')).toHaveValue('');
       await expect(placement.getByRole('checkbox', { name: /RD-4/ })).not.toBeChecked();

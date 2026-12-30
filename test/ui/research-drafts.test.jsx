@@ -111,6 +111,28 @@ it('chooses a target and a prerequisite, adds one item after a lost answer, and 
   expect(screen.queryByRole('button', { name: 'Edit the draft' })).toBeNull();
 });
 
+it('clearing local choices after a lost reply makes no claim about the earlier write', async () => {
+  const id = await drafted();
+  openPlan({ rm_tab: 'drafts', rm_draft: id });
+  await form();
+  type('Required for', 'RD-5');
+  page.drop = true;
+  save('Place in plan');
+  await screen.findByRole('alert', {}, wait);
+  const afterWrite = await features();
+  const created = afterWrite.filter(row => row.promotedFrom === project.ideas[0]);
+  expect(created).toHaveLength(1);
+  expect(afterWrite.find(row => row.id === 'RD-5').depends_on).toContain(created[0].id);
+  press('Edit the draft');
+  press('Cancel', within(screen.getByRole('form', { name: 'Edit the draft' })));
+  await form();
+  press('Cancel placement');
+  expect(screen.getByText('Your draft is still here.')).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Placement choices cleared' })).toBeTruthy();
+  expect(screen.queryByText(/roadmap is unchanged|draft saved/i)).toBeNull();
+  expect(await features()).toEqual(afterWrite);
+});
+
 it('is set aside and opened again without an item, then left unlinked on purpose', async () => {
   openPlan({ rm_tab: 'drafts', rm_draft: await drafted() });
   await form();

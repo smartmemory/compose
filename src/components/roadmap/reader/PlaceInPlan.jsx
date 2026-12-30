@@ -102,8 +102,8 @@ export function PlaceInPlan({ workspace, draft, read, refresh }) {
     else again();
   }
   if (cancelled) return <div className="space-y-2">
-    <h2>Draft saved</h2>
-    <p role="status">Placement canceled. Your draft is still here. The roadmap is unchanged.</p>
+    <h2>Placement choices cleared</h2>
+    <p role="status">Your draft is still here.</p>
     <button type="button" ref={resume} onClick={() => { moveFocus.current = true; cancel(false); again(); }}>Resume placement</button>
   </div>;
   return <form aria-label="Place in plan" className="space-y-3" onSubmit={add}>
