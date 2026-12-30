@@ -77,6 +77,13 @@ test('the files that package.json lists are the repository', () => {
   assert.deepEqual(found(HERE + "const to = mkdtempSync('/tmp/x'); for (const from of [join(ROOT, 'lib/x.js'), to]) cpSync(from, to, { recursive: true });"), [], 'one named file, or a folder of its own');
 });
 
+test('git -C says where Git looks', () => {
+  const git = (folder) => found(HERE + "import { execFileSync } from 'node:child_process'; const own = mkdtempSync('/tmp/x'); execFileSync('git', ['-C', " + folder + ", 'status']);");
+  assert.deepEqual(git('own'), []);
+  assert.equal(git('ROOT').length, 1);
+  assert.equal(git("join(ROOT, 'lib')").length, 1);
+});
+
 test('a file function under another name is the same function', () => {
   const lists = ['lists grove'];
   for (const start of [

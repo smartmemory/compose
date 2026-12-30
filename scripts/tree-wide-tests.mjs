@@ -344,14 +344,20 @@ export function treeWide(file, files, readText, parsed = new Map()) {
   // Of a helper: what runs when it is loaded. A function or a value of it counts when somebody uses its name.
   const runs = (mod) => { for (const top of mod.ast.body) if (top.source) bring(top, mod); else if (top.type.endsWith('Statement')) use(top); };
   use(load(file).ast);
-  for (let n = -1; n !== used.size;) { n = used.size; for (const m of [...mods.values()]) if (m.file !== file && HELPER.test(m.file)) runs(m); }
+  const size = () => used.size + mods.size;
+  for (let n = -1; n !== size();) { n = size(); for (const m of [...mods.values()]) if (m.file !== file && HELPER.test(m.file)) runs(m); }
 
   const ROLES = [LISTS, COPIES, READS, STARTS];
   const telling = calls.filter((c) => c.arguments.length && ROLES.some((set) => set.has(nameOf(c.callee))));
   // The program's own functions are not read, so a folder of ours that is handed to one counts as listed there.
   const handed = calls.filter((c) => c.arguments.length && !telling.includes(c) && isProgram(c.callee));
   const recursive = (o) => !!o && (o.type !== 'ObjectExpression' || o.properties.some((p) => p.type === 'SpreadElement' || (p.key.name === 'recursive' && p.value.value !== false)));
-  const cwdOf = (c) => c.arguments.at(-1).type === 'ObjectExpression' ? c.arguments.at(-1).properties.find((p) => p.key?.name === 'cwd')?.value : null;
+  // Where a started program runs: `git -C <folder>`, else the `cwd` option
+  const cwdOf = (c) => {
+    const args = c.arguments[1]?.type === 'ArrayExpression' ? c.arguments[1].elements : [], at = args.findIndex((a) => a?.value === '-C');
+    if (c.arguments[0].value === 'git' && at >= 0 && args[at + 1] && args[at + 1].type !== 'SpreadElement') return args[at + 1];
+    return c.arguments.at(-1).type === 'ObjectExpression' ? c.arguments.at(-1).properties.find((p) => p.key?.name === 'cwd')?.value : null;
+  };
   settle([...telling.flatMap((c) => [...c.arguments.slice(0, 2), cwdOf(c)]), ...handed.flatMap((c) => c.arguments)].filter(Boolean));
   for (const c of handed) for (const v of c.arguments.map(value)) {
     const dirs = v.repo ? at({ strs: [...v.strs].filter((s) => plain(s).startsWith(REPO + '/')) }).filter((p) => p !== '.' && !files.has(p) && [...files].some((f) => f.startsWith(p + '/'))) : [];

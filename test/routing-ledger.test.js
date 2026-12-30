@@ -1,4 +1,3 @@
-// not tree-wide: asks Git only in a repository it makes itself
 import { tier } from './helpers/model-catalog.js';
 import { assertOutsideRealRepo, removeWorktree } from './helpers/git-sandbox.js';
 /** Routing start/plan/continuation persistence over disposable Git repositories. */

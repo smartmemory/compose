@@ -20,7 +20,7 @@ test('positive control on the real tree: lib/status-projection.js selects its te
   assert.ok(!sel.node.includes('test/package-start.test.js'));
   // The tests marked tree-wide come with every push; they are what a push that touches nothing known gets.
   const always = select([], files, (f) => readFileSync(join(ROOT, f), 'utf8'));
-  for (const name of ['compose-readiness', 'test-discovery', 'write-authority', 'tree-wide-marks']) assert.ok(always.node.includes('test/' + name + '.test.js'), name);
+  for (const name of ['compose-readiness', 'test-discovery', 'write-authority', 'tree-wide-marks', 'work-execution-service']) assert.ok(always.node.includes('test/' + name + '.test.js'), name);
   assert.deepEqual(always.left, ['test/package-start.test.js']);
   assert.ok(always.node.length < 60, 'tree-wide tests, not the suite: ' + always.node.length);
   const more = sel.node.filter((f) => !always.node.includes(f));
