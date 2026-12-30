@@ -187,6 +187,17 @@ export function LaunchRecovery({ recovery, onDismiss, settled = [], outcomes = {
   </section>;
 }
 
+function BatchResults({ receipt }) {
+  if (!receipt || !['built', 'failed', 'skipped'].some(key => receipt[key]?.length)) return null;
+  const { built = [], failed = [], skipped = [], skippedReasons } = receipt;
+  return <ul aria-label="Batch results" className="max-h-60 overflow-y-auto divide-y divide-border" tabIndex={0}>
+    {built.map(code => <li key={code} className="py-1"><strong>{code}</strong> · Built</li>)}
+    {failed.map(code => <li key={code} className="py-1"><strong>{code}</strong> · Failed</li>)}
+    {skipped.map(code => <li key={code} className="py-1"><strong>{code}</strong> · Skipped
+      {skippedReasons && Object.hasOwn(skippedReasons, code) && ' · ' + skippedReasons[code]}</li>)}
+  </ul>;
+}
+
 /** The starts of builds that have no clear answer yet, a lost one or the first attempt that a second one met. Reads only. */
 export function StartReceipts({ rows, className = '' }) {
   if (!rows.length) return null;
@@ -200,7 +211,8 @@ export function StartReceipts({ rows, className = '' }) {
           <strong className="min-w-0">{whatStarted(row)}</strong>
         </div>
         {row.at && <p className="text-muted-foreground">Started {new Date(row.at).toLocaleString()}</p>}
-        <p role="status">{startWords(row)}</p>
+        <p role="status">{startWords(row, { withDetails: row.mode === 'all' })}</p>
+        {row.mode === 'all' && <BatchResults receipt={row.receipt} />}
         {done
           ? <button type="button" className="underline min-h-8" onClick={() => forgetStart(row.request)}>Dismiss</button>
           : row.state !== 'sending' && <button type="button" className="border border-border rounded-md min-h-8 px-2 bg-background hover:bg-muted" onClick={() => look(row)}>Check again</button>}

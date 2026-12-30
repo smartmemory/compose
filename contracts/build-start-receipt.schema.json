@@ -47,6 +47,11 @@
         "built": { "type": "array" },
         "failed": { "type": "array" },
         "skipped": { "type": "array" },
+        "skippedReasons": {
+          "type": "object",
+          "description": "Build all. The reason for each omitted start, keyed by the selected feature code. Older receipts may have only the short reason.",
+          "additionalProperties": { "type": "string" }
+        },
         "busy": { "type": "array" }
       }
     }

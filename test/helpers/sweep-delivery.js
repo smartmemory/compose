@@ -11,13 +11,13 @@ export function runBuild(code, { cwd }) {
     const job = jobs.get(cwd);
     if (!job || !startIsClaimed(cwd, SWEEP)) throw Error('Expected the confirmed project under its sweep claim');
     job.started.push(code);
-    if (code === job.when) {
+    if (job.edit && code === job.when) {
       const before = read(cwd, 'ROADMAP.md');
       const after = job.edit(before);
       if (after === before) throw Error('The edit did not change this layout');
       put(cwd, 'ROADMAP.md', after);
-      job.during?.();
     }
+    if (code === job.when) job.during?.();
     const result = await completionGate({ workspaceRoot: cwd, featureCode: code, testsPass: true });
     if (!result.ok || result.partial) throw Error(JSON.stringify(result));
     return { ok: true };

@@ -150,12 +150,14 @@ function endWords({ outcome, reason, built, failed, skipped }) {
     stuck: 'The run paused because it stopped making progress. Review the last task before resuming.',
     aborted: 'It was stopped.', cancelled: 'It was stopped.', killed: 'It has ended. The work was turned down.' }[outcome]
     ?? 'It has ended. How it ended is not recorded.';
-  const why = STOPPED.has(outcome) ? null : failureWords(reason)?.text; // a stop is no failure, its raw reason says nothing more
+  // A batch summary names work, even when an ID looks like an error code (EVENT-1).
+  const why = STOPPED.has(outcome) ? null : skipped?.length && typeof reason === 'string' && reason.startsWith('Skipped ')
+    ? reason : failureWords(reason)?.text;
   return [how, parts.length ? parts.join(', ') + '.' : null, why].filter(Boolean).join(' ');
 }
 
 /** What the page says about one start. */
-export function startWords({ state, lost, receipt }) {
+export function startWords({ state, lost, receipt }, { withDetails = false } = {}) {
   const missed = lost ? 'The answer to this start was lost. ' : '';
   switch (state) {
     case 'sending': return 'Sent. The answer comes when the run has ended.';
@@ -165,7 +167,8 @@ export function startWords({ state, lost, receipt }) {
     case 'unknown': return missed + 'Compose has no record of it, so nothing was started. You can start again.';
     case 'interrupted': return missed + 'Compose was closed before this start came to its end. Nothing was started again by itself. You can start again.';
     case 'refused': return missed + 'It was not started. ' + (failureWords(receipt?.reason)?.text ?? 'No reason is recorded.');
-    case 'ended': return missed + endWords(receipt ?? {});
+    case 'ended': return missed + endWords(withDetails && receipt?.skippedReasons
+      ? { ...receipt, reason: null } : receipt ?? {});
     default: return missed + 'Compose does not answer right now. A second start is not possible until it is known what became of this one.';
   }
 }

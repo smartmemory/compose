@@ -112,9 +112,13 @@ function endOf(mode, result) {
   const end = { state: 'ended', outcome: null };
   if (mode === 'all' && Array.isArray(result?.built)) {
     const { built, failed = [], skipped = [], busy = [] } = result;
-    const reasons = skipped.map(code => result.skippedReasons?.[code] ? `${code} (${result.skippedReasons[code]})` : code);
+    // The short explanation is for older clients. Keep each reason on the same receipt for recovery after a lost reply.
+    const skippedReasons = Object.fromEntries(skipped.map(code => [code,
+      Object.hasOwn(result.skippedReasons ?? {}, code) && result.skippedReasons[code]
+        ? maskSecrets(String(result.skippedReasons[code])) : 'No reason was recorded.']));
+    const reasons = skipped.map(code => `${code} (${skippedReasons[code]})`);
     return { ...end, outcome: failed.length ? 'failed' : skipped.length ? 'partial' : 'complete', built, failed, skipped, busy,
-      ...(reasons.length > 0 && { reason: brief('Skipped ' + reasons.join(', ')) }) };
+      ...(reasons.length > 0 && { reason: brief('Skipped ' + reasons.join(', ')), skippedReasons }) };
   }
   const status = typeof result?.status === 'string' ? result.status : null;
   if (result?.completionHeld === true) end.outcome = 'review';

@@ -281,3 +281,27 @@ describe('every place that starts', () => {
     expect(sent).toHaveLength(1);
   });
 });
+
+it('keeps held EVENT codes readable on both old and detailed batch receipts', async () => {
+  const { StartReceipts } = await import('../../src/components/LaunchRecovery.jsx');
+  const { noteStart, showGuidedResult, useStartReceipts, startWords } = await import('../../src/lib/startReceipts.js');
+  const row = { state: 'ended', mode: 'all', request: 'held-events', receipt: {
+    outcome: 'partial', skipped: ['EVENT-1'], reason: 'Skipped EVENT-1 (parked)',
+  } };
+  expect(startWords(row)).toMatch(/EVENT-1.*parked/);
+  const skipped = Array.from({ length: 36 }, (_, i) => 'EVENT-' + (i + 1));
+  const skippedReasons = Object.fromEntries(skipped.map(code => [code, 'parked']));
+  const request = noteStart({ mode: 'all' });
+  const receipt = receiptOf(request, { ...row.receipt, mode: 'all', state: 'ended', skipped, skippedReasons });
+  expect(conforms({ workspace: getWorkspaceId(), request, state: 'ended', receipt })).toBe(true);
+  showGuidedResult(request, receipt);
+  function Latest() { return <StartReceipts rows={useStartReceipts().rows} />; }
+  render(<Latest />);
+  const list = screen.getByRole('list', { name: 'Batch results' });
+  expect(list.children).toHaveLength(skipped.length);
+  expect(list.lastChild.textContent).toMatch(/EVENT-36.*parked/);
+  expect(screen.getByRole('status').textContent).toMatch(/36 skipped/);
+  expect(screen.queryByText(/technical error/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+  expect(screen.queryByRole('list', { name: 'Batch results' })).toBeNull();
+});

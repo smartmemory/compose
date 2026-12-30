@@ -433,3 +433,33 @@ test('a bad typed declaration stays visible without turning its complete record 
   assert.deepEqual(planBuildAll({ cwd }).order.map(row => row.code), ['JOB-2']);
   assert.match(checkBuildStart({ cwd, code: 'JOB-1', evidence: true }).error, /JOB-4.*invalid/i);
 });
+
+test('a large confirmed batch keeps an individual reason for every skipped feature after a lost reply', async t => {
+  const codes = Array.from({ length: 18 }, (_, i) => 'CHECK-' + (i + 1));
+  const { create } = project(t);
+  const cwd = create('review', 'test-checks', codes.map(code => [code]));
+  const stop = await serve(cwd);
+  const releases = [];
+  let result;
+  try {
+    const preview = await checkBuildAll();
+    assert.equal(preview.order.length, codes.length);
+    for (const code of codes) {
+      releases.push(claimBuildStart(cwd, code, 'feature'));
+      record(cwd, code, 'PLANNED', { depends_on: ['OPEN-' + code] });
+    }
+    result = await startBuild(buildAllPayload(preview));
+    const status = await (await fetch('/api/build/start-status?request=' + result.request)).json();
+    assert.equal(status.state, 'ended');
+    assert.equal(status.receipt.outcome, 'partial');
+    assert.deepEqual(status.receipt.skipped, codes);
+    assert.ok(status.receipt.reason.length <= 500);
+    assert.deepEqual(status.receipt.skippedReasons, result.skippedReasons);
+    assert.deepEqual(status.receipt.skippedReasons, result.startResult.skippedReasons);
+    for (const code of codes) assert.match(status.receipt.skippedReasons[code], new RegExp('OPEN-' + code + ' '));
+  } finally {
+    for (const release of releases) release();
+    if (result) forgetStart(result.request);
+    stop();
+  }
+});

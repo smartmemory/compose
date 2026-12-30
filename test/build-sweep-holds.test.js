@@ -12,7 +12,8 @@ import { execFileSync } from 'node:child_process';
 import { buildAllPayload } from '../src/components/cockpit/buildAllGsdControlState.js';
 import { planBuildAll } from '../lib/build-all-plan.js';
 import { load, save, writerProject } from './helpers/sweep-writers.js';
-import { read } from './helpers/build-work.js';
+import { fileURLToPath } from 'node:url';
+import { put, read } from './helpers/build-work.js';
 import { startWords } from '../src/lib/startReceipts.js';
 import { startIsClaimed, SWEEP } from '../lib/build-start-claim.js';
 
@@ -68,6 +69,7 @@ async function start(t, cwd, confirmation, edit, { when = 'TEST-1', during } = {
 const tableRow = '| 2 | TEST-2 | Work on TEST-2 | PLANNED |';
 const section = '### TEST-2 — Work on TEST-2\n**Status:** PLANNED\nNotes for TEST-2';
 for (const [label, layout, filed, before, status] of [
+  ['park only the named heading', 'named phases', true, '## TEST-2 — Work on TEST-2 (TEST-2) — PLANNED', 'PARKED'],
   ['park a row', 'table', false, tableRow, 'PARKED'],
   ['block a filed section', 'in phase', true, section, 'BLOCKED'],
   ['park a plain section', 'sections', false, section, 'PARKED'],
@@ -124,4 +126,107 @@ test('a row generated after the first completion can be removed during the secon
   const final = read(cwd, 'ROADMAP.md');
   assert.doesNotMatch(final, /\| TEST-3 \|/);
   assert.match(final, /### TEST-3 — Work on TEST-3/);
+});
+
+// A separate command can file work while the worker is still running.
+function fileAnother(cwd) {
+  execFileSync(process.execPath, [fileURLToPath(new URL('../bin/compose.js', import.meta.url)),
+    'roadmap', 'file', 'OTHER-1', '--title', 'Unrelated', '--roadmap', join(cwd, 'ROADMAP.md'),
+    '--features', join(cwd, 'docs/features')], { cwd, timeout: 60000 });
+  assert.match(read(cwd, 'ROADMAP.md'), /\| OTHER-1 \|/);
+}
+
+for (const [label, replacement] of [['parked', tableRow.replace('PLANNED', 'PARKED')], ['removed', '']]) {
+  const change = text => text.replace(tableRow, replacement);
+  const check = (cwd, started, receipt) => {
+    assert.deepEqual(started, ['TEST-1', 'TEST-3']);
+    assert.equal(load(cwd, 'TEST-2').status, 'PLANNED');
+    assert.match(startWords({ state: receipt.state, receipt }), /TEST-2.*(parked|removed|no longer)/i);
+    if (replacement) assert.ok(read(cwd, 'ROADMAP.md').includes(replacement));
+    else assert.doesNotMatch(read(cwd, 'ROADMAP.md'), /\| TEST-2 \|/);
+  };
+
+  test('a separate filing keeps a ' + label + ' row during Build all', async t => {
+    const { cwd, confirmation } = writerProject(t, { layout: 'table' });
+    const { started, receipt } = await start(t, cwd, confirmation, change, { during: () => fileAnother(cwd) });
+    check(cwd, started, receipt);
+    assert.equal(load(cwd, 'OTHER-1').status, 'PLANNED');
+  });
+
+  test('a row ' + label + ' after preview stays out through later completions', async t => {
+    const { cwd } = writerProject(t, { layout: 'table' });
+    // Removing TEST-2 must not also change the dependency policy in this case.
+    save(cwd, 'TEST-1', { ...load(cwd, 'TEST-1'), depends_on: [] });
+    const confirmation = buildAllPayload(planBuildAll({ cwd }));
+    put(cwd, 'ROADMAP.md', change(read(cwd, 'ROADMAP.md')));
+    assert.equal(planBuildAll({ cwd }).policy, 'declared');
+    const { started, receipt } = await start(t, cwd, confirmation);
+    check(cwd, started, receipt);
+  });
+}
+
+test('a completed prerequisite parked by hand stops its dependent and keeps its mark', async t => {
+  const { cwd, confirmation } = writerProject(t, { layout: 'table' });
+  const park = text => text.replace('OLD-1 | Work on OLD-1 | COMPLETE', 'OLD-1 | Work on OLD-1 | PARKED');
+  const { started, receipt } = await start(t, cwd, confirmation, park);
+  assert.deepEqual(started, ['TEST-1', 'TEST-3']);
+  assert.match(startWords({ state: receipt.state, receipt }), /TEST-2.*OLD-1.*parked/i);
+  assert.match(read(cwd, 'ROADMAP.md'), /OLD-1 \| Work on OLD-1 \| PARKED/);
+  assert.equal(load(cwd, 'OLD-1').status, 'COMPLETE');
+});
+
+test('a completed prerequisite removed by hand cannot be replaced by its finished record', async t => {
+  const { cwd, confirmation } = writerProject(t, { layout: 'table' });
+  const drop = text => text.replace(/^\| 4 \| OLD-1 \|.*\n/m, '');
+  const { started, receipt } = await start(t, cwd, confirmation, drop);
+  assert.deepEqual(started, ['TEST-1', 'TEST-3']);
+  assert.match(startWords({ state: receipt.state, receipt }), /TEST-2.*OLD-1.*removed/i);
+  assert.doesNotMatch(read(cwd, 'ROADMAP.md'), /\| OLD-1 \|/);
+});
+
+test('a row first printed by an unrelated filing can be removed before completion', async t => {
+  const { cwd, confirmation } = writerProject(t, { layout: 'in phase', filed: true });
+  const during = () => {
+    fileAnother(cwd);
+    const before = read(cwd, 'ROADMAP.md');
+    const next = before.replace(/^\| [^|]+ \| TEST-2 \|.*\n/m, '');
+    assert.notEqual(before, next, 'the separate writer added a row for TEST-2');
+    put(cwd, 'ROADMAP.md', next);
+  };
+  const { started, receipt } = await start(t, cwd, confirmation, undefined, { during });
+  assert.deepEqual(started, ['TEST-1', 'TEST-3']);
+  assert.match(startWords({ state: receipt.state, receipt }), /TEST-2.*removed/i);
+  const final = read(cwd, 'ROADMAP.md');
+  assert.doesNotMatch(final, /\| TEST-2 \|/);
+  assert.match(final, /### TEST-2 — Work on TEST-2/);
+  assert.match(final, /\| OTHER-1 \|/);
+});
+
+test('a heading can stop a completed prerequisite while an example remains just an example', async t => {
+  const { cwd, confirmation } = writerProject(t, { layout: 'named phases', filed: true });
+  const park = text => text.replace('Work on OLD-1 (OLD-1) — COMPLETE', 'Work on OLD-1 (OLD-1) — BLOCKED (check again)')
+    .replace('# Roadmap', '# Roadmap\n\n~~~md\n## Example (TEST-3) — PARKED\n~~~');
+  const { started, result } = await start(t, cwd, confirmation, park);
+  assert.deepEqual(started, ['TEST-1', 'TEST-3']);
+  assert.match(result.skippedReasons['TEST-2'], /OLD-1.*blocked/i);
+  assert.ok(read(cwd, 'ROADMAP.md').includes('Work on OLD-1 (OLD-1) — BLOCKED (check again)'));
+});
+
+test('the review list keeps a hold in a filed section even when its table is open', t => {
+  const { cwd } = writerProject(t, { layout: 'table plus sections', filed: true });
+  put(cwd, 'ROADMAP.md', read(cwd, 'ROADMAP.md').replace(section, section.replace('PLANNED', 'BLOCKED')));
+  const { order, leftOut } = planBuildAll({ cwd });
+  assert.deepEqual(order.map(row => row.code), ['TEST-1', 'TEST-3']);
+  assert.match(leftOut.find(row => row.code === 'TEST-2').why, /blocked/i);
+});
+
+test('removing the only declaration before confirmation also requires review of the new order', t => {
+  const { cwd, confirmation, plan } = writerProject(t, { layout: 'table' });
+  assert.equal(plan.policy, 'declared');
+  put(cwd, 'ROADMAP.md', read(cwd, 'ROADMAP.md').replace(tableRow, ''));
+  const after = planBuildAll({ cwd, ...confirmation });
+  assert.equal(after.policy, 'legacy-order');
+  assert.deepEqual(after.order, []);
+  assert.deepEqual(after.leftOut.map(r => r.code), ['TEST-1', 'TEST-3']);
+  for (const row of after.leftOut) assert.match(row.why, /source or prerequisites changed/i);
 });
