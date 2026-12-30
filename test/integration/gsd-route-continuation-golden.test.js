@@ -20,6 +20,7 @@ import { readRoutingLedger, latestRoutingOutcome, latestRoutingCall, routingIssu
 import { installAgentHarness } from '../helpers/ts-agent-harness.js';
 import { TS_MCP_BIN } from '../helpers/stratum-test-bin.js';
 import { removeCopies } from '../helpers/commit-project.js';
+import { addFileTest } from '../helpers/build-work.js';
 import { listWork } from '../../lib/build-work/record.js';
 import { frozenRoutingBaseline, serializeGolden, goldenProviderTool, normalizedGoldenCalls } from '../helpers/build-wave-golden-fixture.js';
 
@@ -42,6 +43,7 @@ function fixture(t, ids = ['A', 'B']) {
   writeFileSync(join(f.cwd, 'docs/features', CODE, 'blueprint.md'), `# Routing\n\n## File Plan\n\n| File | Action | Purpose |\n|------|--------|---------|\n${rows}\n\n## Boundary Map\n\n${slices}\n`);
   // Results must participate in actual worktree diffs/merge; only control files are ignored.
   writeFileSync(join(f.cwd, '.gitignore'), '.compose/data/\n.compose/gsd/**\n!.compose/gsd/\n!.compose/gsd/*/\n!.compose/gsd/*/results/\n!.compose/gsd/*/results/*.json\n');
+  addFileTest(f.cwd, ids.at(-1).toLowerCase() + '.txt');
   git(['add', '.']); git(['commit', '-qm', 'base']);
   t.after(() => { removeCopies(f.cwd); rmSync(root, { recursive: true, force: true }); });
   return f;

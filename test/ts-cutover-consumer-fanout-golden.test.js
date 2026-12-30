@@ -27,6 +27,8 @@ import { PassThrough } from 'node:stream';
 import { existsSync } from 'node:fs';
 import { runBuild } from '../lib/build.js';
 import { listWork } from '../lib/build-work/record.js';
+import { addFileTest } from './helpers/build-work.js';
+import { removeCopies } from './helpers/commit-project.js';
 import { ConsumerFanoutArtifacts } from '../lib/consumer-fanout.js';
 import { installAgentHarness } from './helpers/ts-agent-harness.js';
 import { StratumMcpClient } from '../lib/stratum-mcp-client.js';
@@ -529,6 +531,7 @@ async function setupScenario(t, slug, spec = CONSUMER_BUILD_SPEC) {
   const invocationLog = join(evidenceRoot, 'agent-invocations.jsonl');
 
   t.after(async () => {
+    removeCopies(workspace);
     await rm(workspace, { recursive: true, force: true });
     await rm(stateRoot, { recursive: true, force: true });
     await rm(artifactRoot, { recursive: true, force: true });
@@ -551,6 +554,10 @@ async function setupScenario(t, slug, spec = CONSUMER_BUILD_SPEC) {
     JSON.stringify({ policies: { merge: 'skip' } }),
   );
   await writeFile(join(workspace, 'pipelines', 'build.stratum.yaml'), spec);
+  // An empty fanout intentionally has no item files. For all other paths verify a real lane output.
+  const output = spec === CONSUMER_EMPTY_INPUT_SPEC ? 'pipelines/build.stratum.yaml'
+    : spec === CONSUMER_NONE_SPEC ? 'none-items/a.txt' : spec === CONSUMER_MIXED_SPEC ? 'wt-items/a.txt' : 'items/a.txt';
+  addFileTest(workspace, output);
   await writeFile(
     join(workspace, 'docs', 'features', 'TS-CONSUMER', 'description.md'),
     '# TS consumer fanout golden\n',
@@ -1519,6 +1526,10 @@ describe('TS-native consumer fanout journal and merge recovery', () => {
   test('happy path merges one cumulative diff per terminal item through a unique witness chain', async (t) => {
     const scenario = await setupScenario(t, 'happy');
     await runAttempt(scenario);
+    const [work] = listWork(scenario.workspace);
+    assert.equal(work.delivery.testDecision, 'passed');
+    assert.equal(work.testProof.commit, work.delivery.commit);
+    assert.equal(work.testProof.tree, work.delivery.tree);
     const flowId = await flowIdFromActive(scenario);
 
     await assertMergedFiles(scenario);

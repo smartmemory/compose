@@ -26,6 +26,7 @@ const runBuild = (featureCode, options) => runBuildWithAgentFactory(runBuildRunt
 
 import { TS_MCP_BIN } from './helpers/stratum-test-bin.js';
 import { listWork } from '../lib/build-work/record.js';
+import { addFileTest } from './helpers/build-work.js';
 import { commitProject, removeCopies } from './helpers/commit-project.js';
 const stratumAvailable = existsSync(TS_MCP_BIN);
 const stratumStateRoot = mkdtempSync(join(tmpdir(), 'build-integ-stratum-state-'));
@@ -185,6 +186,14 @@ function mockConnectorFactory(contractMap = {}) {
 // Test helpers
 // ---------------------------------------------------------------------------
 
+function checkDeliveredRevision(tmpDir) {
+  const [work] = listWork(tmpDir);
+  assert.equal(work.delivery.testDecision, 'passed');
+  assert.equal(work.testProof.commit, work.delivery.commit);
+  assert.equal(work.testProof.tree, work.delivery.tree);
+  assert.equal(work.testProof.testSummary.test_count, 1);
+}
+
 function setupProject(tmpDir) {
   // .compose/
   const composeDir = join(tmpDir, '.compose');
@@ -203,6 +212,7 @@ function setupProject(tmpDir) {
   const pipeDir = join(tmpDir, 'pipelines');
   mkdirSync(pipeDir, { recursive: true });
   writeFileSync(join(pipeDir, 'build.stratum.yaml'), TWO_STEP_SPEC);
+  addFileTest(tmpDir, 'markers/implement.done');
   commitProject(tmpDir);
 
   return { composeDir, featureDir, pipeDir };
@@ -261,6 +271,7 @@ describe('build integration', { skip: !stratumAvailable && 'TS stratum MCP bin n
     const markerDir = join(tmpDir, 'markers');
     assert.ok(existsSync(join(markerDir, 'design.done')), 'design step should have run');
     assert.ok(existsSync(join(markerDir, 'implement.done')), 'implement step should have run');
+    checkDeliveredRevision(tmpDir);
   });
 });
 
@@ -291,6 +302,7 @@ describe('build integration: sub-flow dispatch', { skip: !stratumAvailable && 'T
     const pipeDir = join(tmpDir, 'pipelines');
     mkdirSync(pipeDir, { recursive: true });
     writeFileSync(join(pipeDir, 'build.stratum.yaml'), SUBFLOW_SPEC);
+    addFileTest(tmpDir, 'markers/finish.done');
     commitProject(tmpDir);
   });
 
@@ -335,6 +347,7 @@ describe('build integration: sub-flow dispatch', { skip: !stratumAvailable && 'T
     // Sub-flow's own steps should also have run
     assert.ok(existsSync(join(markerDir, 'review.done')),
       'review step (inside sub-flow) should have run');
+    checkDeliveredRevision(tmpDir);
 
     // vision-state should show complete
     const visionPath = join(tmpDir, '.compose', 'data', 'vision-state.json');
@@ -441,6 +454,7 @@ describe('build integration: resume', { skip: !stratumAvailable && 'TS stratum M
       assert.ok(existsSync(join(markerDir, 'design.done')), 'the work of the first run is kept');
       assert.ok(existsSync(join(markerDir, 'implement.done')),
         'implement.done marker should exist after resume');
+      checkDeliveredRevision(tmpDir);
 
       // active-build.json retained with terminal status (per STRAT-COMP-4)
       assert.ok(existsSync(activePath),
@@ -488,6 +502,7 @@ describe('build integration: resume', { skip: !stratumAvailable && 'TS stratum M
         'active-build.json should be retained after first build');
       const firstState = JSON.parse(readFileSync(activePath, 'utf-8'));
       assert.equal(firstState.status, 'complete', 'first build should be complete');
+      checkDeliveredRevision(tmpDir);
 
       // Manually write a stale active-build.json with a non-existent flowId
       const dataDir = join(tmpDir, '.compose', 'data');

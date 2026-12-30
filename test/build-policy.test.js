@@ -26,6 +26,9 @@ const runBuild = (featureCode, options) => runBuildWithAgentFactory(runBuildRunt
 
 import { TS_MCP_BIN } from './helpers/stratum-test-bin.js';
 import { commitProject, removeCopies } from './helpers/commit-project.js';
+import { addFileTest, git } from './helpers/build-work.js';
+import { PassThrough } from 'node:stream';
+import { listWork } from '../lib/build-work/record.js';
 const stratumAvailable = existsSync(TS_MCP_BIN);
 const stratumStateRoot = mkdtempSync(join(tmpdir(), 'build-policy-stratum-state-'));
 const previousStateRoot = process.env.STRATUM_STATE_ROOT;
@@ -112,7 +115,7 @@ function mockConnectorFactory() {
 // Helpers
 // ---------------------------------------------------------------------------
 
-function setupProject(dir, settingsOverride) {
+function setupProject(dir, settingsOverride, { tested = true } = {}) {
   const composeDir = join(dir, '.compose');
   const dataDir = join(composeDir, 'data');
   mkdirSync(dataDir, { recursive: true });
@@ -132,6 +135,7 @@ function setupProject(dir, settingsOverride) {
   const pipeDir = join(dir, 'pipelines');
   mkdirSync(pipeDir, { recursive: true });
   writeFileSync(join(pipeDir, 'build.stratum.yaml'), GATED_SPEC);
+  if (tested) addFileTest(dir, 'markers/implement.done');
   commitProject(dir);
 
   return { composeDir, dataDir, featureDir };
@@ -235,7 +239,26 @@ describe('build policy enforcement — flag', { skip: !stratumAvailable && 'TS s
   });
 });
 
-describe('build policy enforcement — missing settings defaults to gate', { skip: 'gate mode blocks for human input — verify manually' }, () => {
+for (const mode of ['flag', 'skip']) {
+  test(mode + ' lets implementation run but cannot approve an untested merge',
+    { skip: !stratumAvailable && 'TS stratum MCP bin not found' }, async t => {
+      const dir = mkdtempSync(join(tmpdir(), 'test_compose_untested_gate_'));
+      t.after(() => { removeCopies(dir); rmSync(dir, { recursive: true, force: true }); });
+      setupProject(dir, { policies: { design_gate: mode, ship_gate: mode } }, { tested: false });
+      const head = git(dir, 'rev-parse', 'HEAD');
+      await assert.rejects(runBuild('TEST-1', {
+        cwd: dir, connectorFactory: mockConnectorFactory(), gateOpts: { nonInteractive: true },
+      }), /no tests ran/i);
+      const [work] = listWork(dir);
+      assert.equal(work.hold.withoutTests, 'no-command');
+      assert.equal(work.hold.commit, work.seal.commit);
+      assert.ok(existsSync(join(work.cwd, 'markers/implement.done')));
+      assert.ok(!existsSync(join(dir, 'markers/implement.done')));
+      assert.equal(git(dir, 'rev-parse', 'HEAD'), head);
+    });
+}
+
+describe('build policy enforcement — missing settings defaults to gate', { skip: !stratumAvailable && 'TS stratum MCP bin not found' }, () => {
   let tmpDir;
 
   before(() => {
@@ -249,15 +272,25 @@ describe('build policy enforcement — missing settings defaults to gate', { ski
     rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  test('missing settings file defaults all gates to gate mode', async () => {
+  test('missing settings file defaults all gates to gate mode', { timeout: 60000 }, async t => {
     const settingsPath = join(tmpDir, '.compose', 'data', 'settings.json');
     assert.ok(!existsSync(settingsPath), 'settings.json should not exist');
 
-    // Build will hang on gate. Use gateOpts.autoApprove to auto-approve for test.
+    // Answer the actual design prompt. The saved revision still has to pass its own test.
+    const input = new PassThrough();
+    const output = new PassThrough();
+    t.after(() => { input.destroy(); output.destroy(); });
+    let replies = 0;
+    output.on('data', text => {
+      if (text.toString().includes('\n> ')) {
+        replies++;
+        queueMicrotask(() => input.write('a\n'));
+      }
+    });
     await runBuild('TEST-1', {
       cwd: tmpDir,
       connectorFactory: mockConnectorFactory(),
-      gateOpts: { nonInteractive: true, autoApprove: true },
+      gateOpts: { input, output },
     });
 
     // Stream should contain build_gate event (not just build_gate_resolved)
@@ -265,5 +298,9 @@ describe('build policy enforcement — missing settings defaults to gate', { ski
     const gateEvent = events.find(e => e.type === 'build_gate' && e.stepId === 'design_gate');
     assert.ok(gateEvent, 'should emit build_gate event for gate mode');
     assert.equal(gateEvent.policyMode, 'gate');
+    assert.equal(replies, 1);
+    const [work] = listWork(tmpDir);
+    assert.equal(work.delivery.testDecision, 'passed');
+    assert.equal(work.testProof.commit, work.delivery.commit);
   });
 });

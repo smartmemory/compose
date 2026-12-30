@@ -45,6 +45,17 @@ test('the shape refuses a phase as a result, an unknown phase and a merge withou
   assert.equal(valid({ ...stored, delivery: { commit: stored.base } }), false);
 });
 
+test('a timeout is a recorded check outcome and cannot be requested as a missing-test exception', () => {
+  const condition = ajv.compile({ $ref: 'build-work.schema.json#/properties/testProof/properties/condition' });
+  const hold = ajv.compile({ $ref: 'build-work.schema.json#/properties/hold' });
+  assert.ok(condition('timeout'));
+  assert.ok(condition('zero'));
+  assert.equal(condition('unknown'), false);
+  assert.ok(hold({ kind: 'checks', timedOut: true, reason: 'The tests did not finish' }));
+  assert.equal(hold({ kind: 'approval', withoutTests: 'timeout', reason: 'The tests did not finish' }), false);
+  assert.equal(hold({ kind: 'checks', timedOut: 'yes', reason: 'The tests did not finish' }), false);
+});
+
 test('a request names what the person saw', () => {
   const ask = ajv.compile({ $ref: 'build-work.schema.json#/$defs/integrateRequest' });
   const drop = ajv.compile({ $ref: 'build-work.schema.json#/$defs/discardRequest' });

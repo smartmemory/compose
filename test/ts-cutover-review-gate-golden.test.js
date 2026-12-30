@@ -32,6 +32,8 @@ import { StratumMcpClient } from '../lib/stratum-mcp-client.js';
 process.env.NODE_ENV = 'test';
 
 import { TS_MCP_BIN } from './helpers/stratum-test-bin.js';
+import { addFileTest } from './helpers/build-work.js';
+import { listWork } from '../lib/build-work/record.js';
 import { removeCopies } from './helpers/commit-project.js';
 
 // A minimal review-recovery flow: triage → lens fanout → lenses_gate → merge →
@@ -166,7 +168,7 @@ function reviewAgentFactory(log) {
   };
 }
 
-async function setupReviewWorkspace(workspace, feature) {
+async function setupReviewWorkspace(workspace, feature, { requireFix = false } = {}) {
   await mkdir(join(workspace, '.compose', 'data'), { recursive: true });
   await mkdir(join(workspace, 'pipelines'), { recursive: true });
   await mkdir(join(workspace, 'docs', 'features', feature), { recursive: true });
@@ -175,11 +177,20 @@ async function setupReviewWorkspace(workspace, feature) {
   await writeFile(join(workspace, 'pipelines', 'build.stratum.yaml'), REVIEW_SPEC);
   await writeFile(join(workspace, 'pipelines', 'build.profiles.json'), JSON.stringify({ _reduceSteps: ['review_merge'] }));
   await writeFile(join(workspace, 'docs', 'features', feature, 'description.md'), '# rev\n');
+  if (requireFix) addFileTest(workspace, '.compose/fixed.marker');
   execFileSync('git', ['init', '-q'], { cwd: workspace });
   execFileSync('git', ['config', 'user.email', 't@e.com'], { cwd: workspace });
   execFileSync('git', ['config', 'user.name', 'T'], { cwd: workspace });
   execFileSync('git', ['add', '-A'], { cwd: workspace });
   execFileSync('git', ['commit', '-qm', 'baseline'], { cwd: workspace });
+}
+
+function assertTestedFix(workspace) {
+  const [work] = listWork(workspace);
+  assert.equal(work.delivery.testDecision, 'passed');
+  assert.equal(work.testProof.commit, work.delivery.commit);
+  assert.equal(work.testProof.tree, work.delivery.tree);
+  assert.equal(readFileSync(join(workspace, '.compose', 'fixed.marker'), 'utf8').trim(), 'fixed');
 }
 
 function connectReviewClient(client, workspace, stateRoot) {
@@ -196,29 +207,8 @@ describe('review recovery is engine-native (I1)', () => {
     const client = new StratumMcpClient();
     const log = [];
     try {
-      await mkdir(join(workspace, '.compose', 'data'), { recursive: true });
-      await mkdir(join(workspace, 'pipelines'), { recursive: true });
-      await mkdir(join(workspace, 'docs', 'features', 'REV-1'), { recursive: true });
-      await writeFile(join(workspace, '.compose', 'compose.json'), JSON.stringify({ version: 2, capabilities: { stratum: true } }));
-      // review_lenses_gate auto-approves (trivially-clean isolation:none merge).
-      await writeFile(join(workspace, '.compose', 'data', 'settings.json'),
-        JSON.stringify({ policies: { review_lenses_gate: 'flag' } }));
-      await writeFile(join(workspace, 'pipelines', 'build.stratum.yaml'), REVIEW_SPEC);
-      // Production marks review_merge as the reducer in the profile sidecar; compose
-      // stashes the reducer's result for the review_gate off `_reduceSteps`.
-      await writeFile(join(workspace, 'pipelines', 'build.profiles.json'), JSON.stringify({ _reduceSteps: ['review_merge'] }));
-      await writeFile(join(workspace, 'docs', 'features', 'REV-1', 'description.md'), '# rev\n');
-      execFileSync('git', ['init', '-q'], { cwd: workspace });
-      execFileSync('git', ['config', 'user.email', 't@e.com'], { cwd: workspace });
-      execFileSync('git', ['config', 'user.name', 'T'], { cwd: workspace });
-      execFileSync('git', ['add', '-A'], { cwd: workspace });
-      execFileSync('git', ['commit', '-qm', 'baseline'], { cwd: workspace });
-
-      await client.connect({
-        command: process.env.COMPOSE_STRATUM_TS_NODE || process.execPath,
-        args: [TS_MCP_BIN], cwd: workspace,
-        env: { ...process.env, STRATUM_STATE_ROOT: stateRoot },
-      });
+      await setupReviewWorkspace(workspace, 'REV-1', { requireFix: true });
+      await connectReviewClient(client, workspace, stateRoot);
       installAgentHarness(client, reviewAgentFactory(log), workspace);
 
       await runBuild('REV-1', {
@@ -227,6 +217,7 @@ describe('review recovery is engine-native (I1)', () => {
 
       const active = JSON.parse(await readFile(join(workspace, '.compose', 'data', 'active-build.json'), 'utf8'));
       assert.equal(active.status, 'complete', 'the review recovery must converge and complete');
+      assertTestedFix(workspace);
 
       // Engine audit: review_gate resolved revise (round 1 dirty) then approve (round 2 clean).
       await client.connect({
@@ -385,7 +376,7 @@ describe('review_gate persists the PRE-normalization dirty lens (J2)', () => {
     const client = new StratumMcpClient();
     const log = [];
     try {
-      await setupReviewWorkspace(workspace, 'REV-ERASURE');
+      await setupReviewWorkspace(workspace, 'REV-ERASURE', { requireFix: true });
       await connectReviewClient(client, workspace, stateRoot);
       installAgentHarness(client, lensErasureFactory(log), workspace);
 
@@ -395,6 +386,7 @@ describe('review_gate persists the PRE-normalization dirty lens (J2)', () => {
 
       const active = JSON.parse(await readFile(join(workspace, '.compose', 'data', 'active-build.json'), 'utf8'));
       assert.equal(active.status, 'complete', 'the review recovery converges');
+      assertTestedFix(workspace);
       const retry = log.find((e) => e.kind === 'retry_sidecar');
       assert.ok(retry, 'a retry round ran (the sidecar was read)');
       assert.ok(retry.lenses.includes('security'), 'the sidecar carries the TRUE dirty lens (security), from raw lenses_run');

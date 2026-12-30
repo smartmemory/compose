@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fixtureWork, git, project, put, read } from './helpers/build-work.js';
+import { createWork } from '../lib/build-work/checkout.js';
 import { integrateBuild, keepAttempt, mergeSaved, sealBuild } from '../lib/build-work/finish.js';
 import { checkpoint, readWork } from '../lib/build-work/record.js';
 import { testRevision } from '../lib/build-work/test-proof.js';
@@ -100,6 +101,30 @@ test('only an explicit project rule covers a project without tests, is visible, 
   assert.equal(settings(work.project).reset('delivery').delivery.tests, 'required');
 });
 
+test('the first test command introduced by a build suspends the no-tests rule even with zero tests', async t => {
+  const work = build(t);
+  settings(work.project).update(setting);
+  put(work.cwd, 'package.json', JSON.stringify({ scripts: { test: 'node --test --test-reporter=tap' } }));
+  const kept = await held(work);
+  assert.equal(kept.hold.withoutTests, 'zero');
+  assert.match(kept.reason, /no-tests rule does not apply because this version has a test command/i);
+  assert.equal(kept.testProof.command, 'npm test');
+  assert.equal(head(work.project), work.base);
+});
+
+test('a no-tests rule for a parent never covers a build aimed at another project folder', async t => {
+  const root = project(t);
+  settings(root).update(setting);
+  const work = await createWork({ project: root, target: join(root, 'app'), code: 'CHILD-1', mode: 'feature' });
+  assert.equal(work.subdir, 'app');
+  checkpoint(work, 'running', { flowId: 'subproject-flow', buildId: 'subproject-build' });
+  put(work.cwd, 'first', 'new child work');
+  const kept = await held(work);
+  assert.equal(kept.hold.withoutTests, 'no-command');
+  assert.match(kept.reason, /no-tests rule does not apply because this build targets another project folder/i);
+  assert.equal(read(root, 'app/first'), 'base\n');
+});
+
 for (const [why, script, reason] of [
   ['unreadable', 'node -e "console.log(42)"', /could not be read/i],
   ['missing', 'compose-test-runner-is-not-installed', /not installed|not found/i],
@@ -157,6 +182,39 @@ test('a second failing suite stays a failure even when the script itself returns
   assert.equal(kept.testProof.testSummary.pass_rate, 50);
 });
 
+test('a failing command after a passing suite cannot turn the script into a pass', async t => {
+  const work = build(t, { script: command + ' && exit 1', files: { 'sum.test.cjs': check } });
+  settings(work.project).update(setting);
+  const kept = await held(work, { confirm: () => assert.fail('a failed command is not waivable') },
+    /exit code 1, although its tests passed/);
+  assert.equal(kept.hold.kind, 'checks');
+  assert.equal(kept.testProof.testsAttested, 'failed');
+  await assert.rejects(mergeSaved(kept, { recheck: true, approve: kept.seal.commit }), /exit code 1/);
+  assert.equal(head(work.project), work.base);
+});
+
+for (const [outcome, suffix] of [
+  ['fails', ''],
+  ['ends with a missing command', ' ; compose-missing-test-tail'],
+  ['ignores the failed exit', ' ; true'],
+]) test('a mixed workspace that ' + outcome + ' cannot turn a failed test into an exception', async t => {
+  const script = 'node workspace.cjs' + suffix;
+  const files = {
+    'sum.test.cjs': check,
+    'workspace.cjs': `console.log('No tests found');
+      const run = require('node:child_process').spawnSync(process.execPath,
+        ['--test', '--test-reporter=tap', 'sum.test.cjs'], { stdio: 'inherit' });
+      process.exitCode = run.status;`,
+  };
+  const work = build(t, { script, files, value: 'bad' });
+  settings(work.project).update(setting);
+  const kept = await held(work, { confirm: () => assert.fail('a real failure cannot be waived') }, /Tests failed/i);
+  assert.equal(kept.hold.kind, 'checks');
+  assert.equal(kept.testProof.testsAttested, 'failed');
+  await assert.rejects(mergeSaved(kept, { recheck: true, approve: kept.seal.commit }), /Tests failed/i);
+  assert.equal(head(work.project), work.base);
+});
+
 test('a detected but absent package runner is identified locally, without installing it', async t => {
   const work = build(t, { files: { 'vitest.config.js': 'export default {}' } });
   const kept = await held(work);
@@ -199,12 +257,91 @@ test('an unrecognized test file prevents automatic delivery even after declaring
   settings(work.project).update(setting);
   const kept = await held(work);
   assert.equal(kept.hold.withoutTests, 'no-command');
+  assert.match(kept.reason, /no-tests rule.*test_sum\.py/i);
+  assert.match(nextStep(readBuildWork(work.project)[0]), /test_sum\.py/);
 });
 
 test('a configured completion check also prevents the no-tests exception', async t => {
   const work = build(t, { files: { '.compose/compose.json': JSON.stringify({ version: 2, guard: { testCommand: ['node', '--test'] } }) } });
   settings(work.project).update(setting);
-  await held(work);
+  const kept = await held(work);
+  assert.match(kept.reason, /no-tests rule.*completion check/i);
+});
+
+test('a file introduced by the build explains the no-tests rule even when it might only be a specification', async t => {
+  const work = build(t);
+  settings(work.project).update(setting);
+  put(work.root, 'docs/spec/sum.md', 'A sum is a number.');
+  const kept = await held(work);
+  assert.match(kept.reason, /possible test/);
+  assert.match(nextStep(readBuildWork(work.project)[0]), /docs\/spec\/sum\.md/);
+  assert.equal(head(work.project), work.base);
+});
+
+test('a check that moves the private commit with a clean tree names what changed', async t => {
+  const work = build(t, { script: 'git commit -qm moved --allow-empty' });
+  const saved = await sealBuild(work, 'save');
+  assert.throws(() => testRevision(work, saved), /Review the changed commit in /);
+  assert.equal(head(work.project), work.base);
+});
+
+function shortCheckLimit(t) {
+  const saved = { NODE_ENV: process.env.NODE_ENV, COMPOSE_SHIP_TEST_TIMEOUT_MS: process.env.COMPOSE_SHIP_TEST_TIMEOUT_MS };
+  t.after(() => {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  process.env.NODE_ENV = 'test';
+  process.env.COMPOSE_SHIP_TEST_TIMEOUT_MS = '2000';
+}
+
+test('an unfinished suite retains the exact copy, explains the limit and offers no approval', async t => {
+  shortCheckLimit(t);
+  const work = build(t, { script: 'node -e "setInterval(() => {}, 30000)"' });
+  settings(work.project).update(setting);
+  const kept = await held(work, { confirm: () => assert.fail('no approval for a timeout') }, /the tests did not finish in 2 seconds/i);
+  assert.equal(kept.hold.kind, 'checks');
+  assert.equal(kept.testProof.commit, kept.seal.commit);
+  assert.ok(kept.reason.includes(kept.cwd));
+  assert.doesNotMatch(kept.reason, /tests failed|correct the cause/i);
+  assert.match(nextStep(readBuildWork(work.project)[0]), /saved copy/i);
+  await assert.rejects(mergeSaved(kept, { recheck: true, approve: kept.seal.commit }), /did not finish in 2 seconds/i);
+  assert.equal(head(work.project), work.base);
+});
+
+test('an earlier failure stays decisive when the test process then times out', async t => {
+  shortCheckLimit(t);
+  const work = build(t, { script: 'node suite.cjs', files: {
+    'suite.cjs': "console.log('Tests: 1 failed'); setInterval(() => {}, 30000);",
+  } });
+  settings(work.project).update(setting);
+  const kept = await held(work, { confirm: () => assert.fail('a visible failure cannot be waived') }, /reported failures/);
+  assert.equal(kept.hold.kind, 'checks');
+  assert.equal(kept.testProof.testsAttested, 'failed');
+  await assert.rejects(mergeSaved(kept, { recheck: true, approve: kept.seal.commit }), /reported failures/);
+  assert.equal(head(work.project), work.base);
+});
+
+test('a timeout in an extra required check cannot use the project exception or explicit approval', async t => {
+  shortCheckLimit(t);
+  const work = build(t);
+  settings(work.project).update(setting);
+  const preMergeGate = ['node -e "setInterval(() => {}, 30000)"'];
+  const kept = await held(work, { ready: { ...ready, preMergeGate }, confirm: () => assert.fail('required check') }, /could not finish within/i);
+  assert.equal(kept.hold.kind, 'checks');
+  await assert.rejects(mergeSaved(kept, { recheck: true, approve: kept.seal.commit }), /could not finish within/i);
+  assert.equal(head(work.project), work.base);
+});
+
+test('an unrecognized script that exits one cannot trade an unavailable service for approval', async t => {
+  const work = build(t, { script: 'node -e "console.log(\'No tests found\'); console.error(\'database unavailable\'); process.exit(1)"' });
+  settings(work.project).update(setting);
+  const kept = await held(work, { confirm: () => assert.fail('failed script') }, /exit code 1/);
+  assert.equal(kept.hold.kind, 'checks');
+  await assert.rejects(mergeSaved(kept, { recheck: true, approve: kept.seal.commit }), /exit code 1/);
+  assert.equal(head(work.project), work.base);
 });
 
 test('a failed required check cannot be waived even if the project has no tests', async t => {
@@ -252,5 +389,18 @@ test('the receiving project can withdraw its no-test exception during a separate
   } }, /project rule changed/i);
   assert.equal(kept.hold.kind, 'checks');
   await assert.rejects(mergeSaved(kept, { recheck: true, approve: kept.seal.commit }), /no tests ran/i);
+  assert.equal(head(work.project), work.base);
+});
+
+for (const field of ['commit', 'tree']) test('the final delivery check rejects a different ' + field + ' in a passing receipt', async t => {
+  const work = build(t, { script: command });
+  const previous = field === 'commit' ? work.base : git(work.project, 'rev-parse', 'HEAD^{tree}');
+  const kept = await held(work, { ready: { ...ready, approve: true }, confirm: () => {
+    assert.equal(work.testProof.testsAttested, 'passed');
+    assert.notEqual(previous, work.testProof[field]);
+    checkpoint(work, work.phase, { testProof: { ...work.testProof, [field]: previous } });
+    return true;
+  } }, /test result or the project rule changed/i);
+  assert.equal(kept.hold.kind, 'checks');
   assert.equal(head(work.project), work.base);
 });

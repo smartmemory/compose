@@ -31,6 +31,8 @@ import { installAgentHarness } from './helpers/ts-agent-harness.js';
 import { StratumMcpClient } from '../lib/stratum-mcp-client.js';
 import { TS_MCP_BIN } from './helpers/stratum-test-bin.js';
 import { connectForTest } from './helpers/connect-for-test.js';
+import { addFileTest } from './helpers/build-work.js';
+import { removeCopies } from './helpers/commit-project.js';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -213,6 +215,7 @@ describe('a real build tags every dispatch it issues', () => {
     const client = new StratumMcpClient();
     t.after(async () => {
       await client.close();
+      removeCopies(workspace);
       await rm(workspace, { recursive: true, force: true });
       await rm(stateRoot, { recursive: true, force: true });
     });
@@ -223,6 +226,7 @@ describe('a real build tags every dispatch it issues', () => {
     await writeFile(join(workspace, '.compose', 'compose.json'),
       JSON.stringify({ version: 2, capabilities: { stratum: true } }));
     await writeFile(join(workspace, 'pipelines', 'build.stratum.yaml'), FANOUT_SPEC);
+    addFileTest(workspace, 'items/alpha.txt');
     await writeFile(join(workspace, 'docs', 'features', 'FLOWTAG-1', 'description.md'), '# flow tag\n');
     await writeFile(join(workspace, '.gitignore'), '.compose/data/\ndocs/features/*/audit.json\n');
     await writeFile(join(workspace, '.compose', 'data', 'settings.json'),

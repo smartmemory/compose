@@ -88,7 +88,8 @@ function approvalWords({ hold, seal }) {
   const authority = hold.authority ? 'Review who may answer owner questions. ' : '';
   if (hold.withoutTests) {
     const owed = hold.owed?.length ? 'Review outstanding steps (' + hold.owed.join(', ') + '). ' : '';
-    return authority + owed + 'Retry after fixing the test setup, or approve ' + shortCommit(hold.commit) + ' on the basis that no tests ran.';
+    const retry = hold.testPath ? 'Check ' + hold.testPath + ' and retry with a test command' : 'Retry after fixing the test setup';
+    return authority + owed + retry + ', or approve ' + shortCommit(hold.commit) + ' on the basis that no tests ran.';
   }
   if (hold.owed?.length) return authority + 'The save was refused before this build reached its end. Still open: ' + hold.owed.join(', ') + '. The version ' + version;
   if (hold.authority) return authority + 'The version ' + version;
@@ -105,6 +106,7 @@ export function nextStep(work) {
   if (work.busy) return work.refused.integrate;
   if (!work.folder) return 'The folder was moved or deleted outside Compose. Put it back at this place to use it.';
   if (work.hold?.kind === 'approval') return approvalWords(work);
+  if (work.hold?.timedOut) return 'Check the saved copy. Retry integration if the tests can finish within the time limit.';
   if (work.hold?.kind === 'health') return 'Start the build again, or change the lowest quality score in Settings and merge this one again.';
   if (work.phase === 'paused') return 'Answer the question of this build. It then goes on in this copy.';
   if (work.phase === 'setup-failed') return 'Nothing was built. Remove the cause and start the build again, then discard this copy.';

@@ -51,7 +51,7 @@ In `.compose/compose.json`, enable the switch inside `capabilities` and put the 
 }
 ```
 
-The [ordinary build](../lib/build.js#L4066-L4074) reads the switch. The [command list](../lib/gsd.js#L620-L632) supplements the project's [tests on the combined revision](../lib/build-work/finish.js#L95-L121). See [private builds](private-builds.md#git-and-hooks-in-a-build) for how Git hooks run.
+The [ordinary build](../lib/build.js#L4066-L4074) reads the switch. The [command list](../lib/gsd.js#L620-L632) supplements the project's [tests on the combined revision](../lib/build-work/test-proof.js). See [private builds](private-builds.md#git-and-hooks-in-a-build) for how Git hooks run.
 
 ### `paths` block
 

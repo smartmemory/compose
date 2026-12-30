@@ -18,6 +18,8 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 - [Build all](README.md#what-a-code-build-uses) keeps holds set before preview when it updates the roadmap. The receipt separates file-only holds from skipped work and explains how to save them for future runs.
 
+- Keep a failed suite from being approved as an empty one when several packages run together. Past builds shows where work was saved after a timeout and explains why the [no-tests rule](docs/private-builds.md#tests-before-merge) did not apply.
+
 - Require passing tests on the exact revision before an automatic merge. Past builds explains missing results and lets you retry or approve one revision without tests. Settings shows the test command, time limit and an explicit exception for projects without tests. Failed tests still block delivery.
 
 - Stop completion when a private build’s ownership record or write protection cannot be checked. Identify where to correct a hook setting, distinguish hook changes from ordinary edits in a shared folder and show how to [configure pre-merge checks](docs/configuration.md#checks-before-merging).

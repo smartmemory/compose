@@ -446,7 +446,10 @@
         "command": { "type": ["string", "null"] },
         "at": { "type": "string" },
         "testsAttested": { "enum": ["passed", "failed", "no-signal"] },
-        "condition": { "$ref": "#/$defs/missingTests" },
+        "condition": {
+          "oneOf": [{ "$ref": "#/$defs/missingTests" }, { "const": "timeout" }],
+          "description": "A timeout holds the check. It does not qualify for a missing-test exception."
+        },
         "testSummary": {
           "type": "object",
           "required": ["parsed", "test_count", "pass_rate"],
@@ -567,6 +570,14 @@
         "withoutTests": {
           "$ref": "#/$defs/missingTests",
           "description": "One-time approval requires an explicit warning for this commit and reason."
+        },
+        "timedOut": {
+          "type": "boolean",
+          "description": "The test command reached its time limit without reporting a failure. The saved revision stays on hold."
+        },
+        "testPath": {
+          "type": "string",
+          "description": "A possible test file that prevents a project-wide no-tests exception."
         },
         "authority": {
           "type": "boolean",

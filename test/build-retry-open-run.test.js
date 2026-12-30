@@ -8,6 +8,7 @@ import { runBuild } from '../lib/build.js';
 import { readBuildHistory } from '../lib/build-history.js';
 import { agentResult, fakeBuildStratum, makeBuildWorkspace } from './helpers/build-stratum-fixture.js';
 import { commitProject } from './helpers/commit-project.js';
+import { addFileTest } from './helpers/build-work.js';
 import { integrateSaved } from '../lib/build-work/actions.js';
 import { listWork } from '../lib/build-work/record.js';
 
@@ -15,7 +16,9 @@ const CODE = 'OPEN-1';
 
 /** The first agent cannot start. The engine keeps its run open ("running") until Compose closes it. */
 function fixture(t, { cancel, commands, writes } = {}) {
-  const cwd = commitProject(makeBuildWorkspace(CODE), t);
+  const cwd = makeBuildWorkspace(CODE);
+  if (writes) addFileTest(cwd, writes);
+  commitProject(cwd, t);
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const flows = new Map();
   let canStart = false;
@@ -151,6 +154,9 @@ for (const fresh of [false, true]) for (const flowSettled of [false, true]) {
       assert.equal(f.flows.size, 1, 'merged without a second build');
     }
     assert.equal(readFileSync(made, 'utf8'), 'written by the agent\n');
+    const delivered = listWork(f.cwd).find(work => work.delivery);
+    assert.equal(delivered.delivery.testDecision, 'passed');
+    assert.equal(delivered.testProof.commit, delivered.delivery.commit);
   });
 }
 

@@ -158,8 +158,8 @@ Consumes:
   from S01: contracts/foo.json → Foo
 `;
 
-/** The test command of a project: it says that it runs and goes on once the person has saved. */
-const CHECK = `const fs = require('node:fs');
+/** The project can signal the other process and wait until the person has saved, before checking both lane outputs. */
+const WAIT_FOR_SAVE = `
 fs.mkdirSync('.compose/data', { recursive: true });
 fs.writeFileSync('.compose/data/checking', '');
 const end = Date.now() + 30000;
@@ -168,6 +168,23 @@ while (!fs.existsSync('.compose/data/saved')) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
 }
 `;
+
+async function installLaneChecks(workspace, waitForSave = false) {
+  await writeFile(join(workspace, 'package.json'), JSON.stringify({
+    private: true, scripts: { test: 'node --test --test-reporter=tap check.cjs' },
+  }));
+  await writeFile(join(workspace, 'check.cjs'), `const fs = require('node:fs');
+const assert = require('node:assert/strict');
+${waitForSave ? WAIT_FOR_SAVE : ''}
+require('node:test')('both lanes are present without a personal draft', () => {
+  assert.equal(fs.readFileSync('contracts/foo.json', 'utf8').trim(), '// T01');
+  const bar = fs.readFileSync('lib/bar.js', 'utf8');
+  assert.ok(bar.trim() === '// T02' || /^line 2 LANE$/m.test(bar));
+  assert.doesNotMatch(bar, /PERSON DRAFT/);
+});
+`);
+}
+
 const IGNORED = '.compose/data/locks/\n.compose/data/checking\n.compose/data/saved\n';
 
 /** A person, in a process of their own, who saves `file` of the project while the test command of the build runs in `copy`. */
@@ -246,13 +263,7 @@ describe('GSD end-to-end on the TS route (D7b)', () => {
       const draft = () => writeFile(file, drafted);
       await mkdir(dirname(file), { recursive: true });
       await writeFile(file, original);
-      if (when === 'verification') {
-        await writeFile(join(workspace, 'package.json'), JSON.stringify({
-          private: true,
-          scripts: { test: 'node check.cjs' },
-        }));
-        await writeFile(join(workspace, 'check.cjs'), CHECK);
-      }
+      await installLaneChecks(workspace, when === 'verification');
       await mkdir(join(workspace, 'docs/features/GSD-E2E'), { recursive: true });
       await writeFile(join(workspace, 'docs/features/GSD-E2E/blueprint.md'), GSD_BLUEPRINT);
       await mkdir(join(workspace, '.compose/data'), { recursive: true });
@@ -282,6 +293,7 @@ describe('GSD end-to-end on the TS route (D7b)', () => {
       assert.equal(await readFile(file, 'utf8'), drafted, 'the draft, byte for byte');
       assert.equal(git(workspace, ['rev-parse', 'HEAD']), head, 'nothing was merged');
       assert.equal(work.phase, 'retained', problem);
+      assert.equal(work.testProof.testsAttested, 'passed');
       assert.match(work.reason, /lib\/bar\.js/);
       assert.match(problem, /lib\/bar\.js/);
       const kept = await readFile(join(work.cwd, 'lib/bar.js'), 'utf8');
@@ -307,10 +319,7 @@ describe('GSD end-to-end on the TS route (D7b)', () => {
     await mkdir(join(workspace, 'docs', 'features', 'GSD-E2E'), { recursive: true });
     await writeFile(join(workspace, 'docs', 'features', 'GSD-E2E', 'blueprint.md'), GSD_BLUEPRINT);
     // A save in the project during the final test command, after both approved merges.
-    await writeFile(join(workspace, 'package.json'), JSON.stringify({
-      private: true, scripts: { test: 'node check.cjs' },
-    }));
-    await writeFile(join(workspace, 'check.cjs'), CHECK);
+    await installLaneChecks(workspace, true);
     // gsd.budget config: a per_task_ms ceiling (D2a) + a generous cumulative cap.
     await writeFile(join(workspace, '.compose', 'compose.json'), JSON.stringify({
       version: 2,
@@ -349,6 +358,9 @@ describe('GSD end-to-end on the TS route (D7b)', () => {
     }
     assert.equal(result.status, 'complete', `runGsd should complete: ${JSON.stringify(result)}`);
     assert.equal(await readFile(join(workspace, 'README.md'), 'utf8'), 'late draft');
+    const [verified] = listWork(workspace);
+    assert.equal(verified.delivery.testDecision, 'passed');
+    assert.equal(verified.testProof.commit, verified.delivery.commit);
     assert.equal(git(workspace, ['status', '--porcelain', '--', 'README.md']), '?? README.md');
     assert.deepEqual(git(workspace, ['show', '--format=', '--name-only', 'HEAD']).split('\n').sort(),
       ['contracts/foo.json', 'lib/bar.js']);
@@ -400,6 +412,7 @@ describe('GSD end-to-end on the TS route (D7b)', () => {
     await mkdir(join(workspace, '.compose', 'data'), { recursive: true });
     await mkdir(join(workspace, 'docs', 'features', 'GSD-E2E'), { recursive: true });
     await writeFile(join(workspace, 'docs', 'features', 'GSD-E2E', 'blueprint.md'), GSD_BLUEPRINT);
+    await installLaneChecks(workspace);
     await writeFile(join(workspace, '.compose', 'compose.json'), JSON.stringify({
       version: 2, gsd: { budget: { per_task_ms: 60000, cumulative: { max_total_tokens: 100000 } } },
     }));

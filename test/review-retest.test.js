@@ -150,7 +150,9 @@ async function runCase(featureCode, {
       if (shipRun === 'hang') {
         assert.equal(kept.hold.kind, 'checks');
         assert.equal(kept.testProof.testsAttested, 'failed');
-        assert.match(kept.reason, /timed out/);
+        assert.match(kept.reason, /The tests did not finish in 1 second\b/);
+        assert.doesNotMatch(kept.reason, /tests failed/i);
+        assert.ok(kept.reason.includes(kept.cwd));
       } else {
         assert.match(kept.reason, /no tests ran/i);
         assert.equal(kept.hold.withoutTests, 'unreadable');
@@ -221,7 +223,7 @@ for (const pipeline of ['build', 'build-quick']) {
   });
 }
 
-for (const [shipRun, cause] of [['garbage', /could not be read/], ['hang', /timed out/]]) {
+for (const [shipRun, cause] of [['garbage', /could not be read/], ['hang', /The tests did not finish in 1 second\b/]]) {
   for (const guard of [false, true]) {
     test(`case 5: a review-fixed build whose ship test run ${shipRun === 'hang' ? 'times out' : 'cannot be parsed'} is not COMPLETE (guard ${guard})`, OPTS, async () => {
       const { status, warned, receipt } = await runCase(`F2-C5-${shipRun === 'hang' ? 'HANG' : 'GARBAGE'}-${guard ? 'G' : 'U'}`, { reviewFix: 'harmless', shipRun, guard });

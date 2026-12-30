@@ -31,6 +31,9 @@
  */
 // COMPOSE-GOLDEN-LEAK-1: scrub inherited GIT_* redirection before any git call, even under a bare `node --test`.
 import './helpers/git-env-scrub.js';
+import { addFileTest } from './helpers/build-work.js';
+import { removeCopies } from './helpers/commit-project.js';
+import { listWork } from '../lib/build-work/record.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -96,7 +99,7 @@ const TASKGRAPH = {
   ],
 };
 
-function scaffoldRepo() {
+function scaffoldRepo({ verifyResume = false } = {}) {
   const cwd = mkdtempSync(join(tmpdir(), 'gsd-stuck-resume-'));
   execSync('git init -q', { cwd });
   execSync('git config user.email test@example.com', { cwd });
@@ -110,6 +113,7 @@ function scaffoldRepo() {
   const featureDir = join(cwd, 'docs', 'features', FEATURE);
   mkdirSync(featureDir, { recursive: true });
   writeFileSync(join(featureDir, 'blueprint.md'), FIXTURE_BLUEPRINT);
+  if (verifyResume) addFileTest(cwd, 'lib/baz.js');
   execSync('git add . && git commit -q -m scaffold', { cwd });
   return cwd;
 }
@@ -203,6 +207,7 @@ describe('runGsd stuck halt (real TS engine)', () => {
       assert.match(md, /same_file/);
       assert.match(md, /--resume/);
     } finally {
+      removeCopies(cwd);
       rmSync(cwd, { recursive: true, force: true });
     }
   });
@@ -261,7 +266,7 @@ function seedPauseAndBlackboard(cwd, pauseOverrides = {}) {
 
 describe('runGsd --resume (real TS engine)', () => {
   test('skips completed T01 and re-dispatches only T02, then clears pause.json', async () => {
-    const cwd = scaffoldRepo();
+    const cwd = scaffoldRepo({ verifyResume: true });
     try {
       seedPauseAndBlackboard(cwd);
       const seen = { executed: [], decomposed: false };
@@ -276,10 +281,16 @@ describe('runGsd --resume (real TS engine)', () => {
       assert.equal(seen.decomposed, false, 'resume must NOT re-decompose via the agent');
       assert.deepEqual(seen.executed, ['T02'], 'only T02 (not the completed T01) is re-dispatched');
       assert.equal(result.status, 'complete', 'a clean resume completes the flow');
+      assert.equal(readFileSync(join(cwd, 'lib/baz.js'), 'utf8'), '// T02\n');
+      const [work] = listWork(cwd);
+      assert.equal(work.delivery.testDecision, 'passed');
+      assert.equal(work.testProof.commit, work.delivery.commit);
+      assert.equal(work.testProof.tree, work.delivery.tree);
 
       const pausePath = join(cwd, '.compose', 'gsd', FEATURE, 'pause.json');
       assert.equal(existsSync(pausePath), false, 'pause.json is deleted after a clean resume');
     } finally {
+      removeCopies(cwd);
       rmSync(cwd, { recursive: true, force: true });
     }
   });
@@ -294,6 +305,7 @@ describe('runGsd --resume (real TS engine)', () => {
         'resume must refuse when another live pid owns the pause',
       );
     } finally {
+      removeCopies(cwd);
       rmSync(cwd, { recursive: true, force: true });
     }
   });
@@ -308,6 +320,7 @@ describe('runGsd --resume (real TS engine)', () => {
         'resume must refuse on mode mismatch',
       );
     } finally {
+      removeCopies(cwd);
       rmSync(cwd, { recursive: true, force: true });
     }
   });
@@ -320,6 +333,7 @@ describe('runGsd --resume (real TS engine)', () => {
         /no .*pause|nothing to resume|pause\.json/i,
       );
     } finally {
+      removeCopies(cwd);
       rmSync(cwd, { recursive: true, force: true });
     }
   });
@@ -340,6 +354,7 @@ describe('runGsd --resume (real TS engine)', () => {
         'a concurrent second resume must refuse while the claim is held',
       );
     } finally {
+      removeCopies(cwd);
       rmSync(cwd, { recursive: true, force: true });
     }
   });
