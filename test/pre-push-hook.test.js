@@ -414,6 +414,21 @@ test('touched mode: a code push runs only the touched test files, not npm test',
   assert.equal(testSuiteRunCount(root), 0, 'npm test must not run');
 });
 
+test('touched mode: a green push names the test it leaves to the full run', async () => {
+  const root = setupTouchedFixture("import { a } from '../lib/status-source.js'; if (a < 1) throw new Error('red')\n");
+  writeFileSync(join(root, 'test/slow.test.js'), "// tree-wide, full run only: made up\nthrow new Error('must not run')\n");
+  spawnSync('git', ['add', '-A'], { cwd: root });
+  spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-m', 'slow'], { cwd: root });
+  await runHooks(['install', '--pre-push'], root);
+  const base = gitSha(root, 'HEAD');
+  writeFileSync(join(root, 'lib/status-source.js'), 'export const a = 2\n');
+  spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-am', 'edit'], { cwd: root });
+  const r = runHookWithStdin(root, hookRefLine(base, gitSha(root, 'HEAD')), TOUCHED);
+  assert.equal(r.code, 0, r.stderr);
+  assert.match(r.stderr, /pre-push: running 1 \(left to the full run: test\/slow\.test\.js\) test files for 1 changed files \(touched mode\)/);
+  assert.match(r.stderr, /pre-push: test suite green\./);
+});
+
 test('touched mode: a red selected test blocks the push', async () => {
   const root = setupTouchedFixture("import { a } from '../lib/status-source.js'; if (a > 1) throw new Error('red')\n");
   await runHooks(['install', '--pre-push'], root);

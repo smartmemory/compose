@@ -33,10 +33,23 @@ export function testKind(f) {
   if (/^tests\/.+\.test\.js$/.test(f)) return 'tracker';
   return null;
 }
-// A comment line in the test file. "not tree-wide:" matches neither. A test marked "tree-wide, full run only:" is too slow for a
-// push (it installs the package from the network): it is picked like any other test, and named as left out when it is not.
-const ALWAYS = /^\s*(?:\/\/|\/?\*+)\s*tree-wide: \S/m;
-const FULL_RUN_ONLY = /^\s*(?:\/\/|\/?\*+)\s*tree-wide, full run only: \S/m;
+const MARK = /^(tree-wide|tree-wide, full run only|not tree-wide): \S/;
+/**
+ * The marks of a test file: 'tree-wide', 'tree-wide, full run only' or 'not tree-wide'. Only a comment line above the first
+ * statement is one. The same words in a text or in a later comment are not. A test has one mark at most
+ * (test/tree-wide-marks.test.js). This is the only reader of marks.
+ */
+export function marks(text) {
+  const found = [];
+  let rest = text.replace(/^\uFEFF?(?:#!.*)?/, '');
+  for (let m; (m = /^\s*(?:\/\/(.*)|\/\*([^]*?)\*\/)/.exec(rest)); rest = rest.slice(m[0].length)) {
+    for (const line of (m[1] ?? m[2]).split('\n')) {
+      const mark = MARK.exec(line.replace(/^[\s*]+/, ''));
+      if (mark) found.push(mark[1]);
+    }
+  }
+  return found;
+}
 const isDoc = (f) => f.startsWith('docs/') || f.endsWith('.md');
 
 // ── 2. Import scan ──────────────────────────────────────────────────────────
@@ -93,8 +106,10 @@ export function select(changed, files, readText) {
       if (r && reach.has(r)) { picked.add(t); break; }
     }
     if (picked.has(t)) continue;
-    if (ALWAYS.test(body) || pathPats.some(({ f, re }) => body.includes(f) || re.test(body))) picked.add(t);
-    else if (FULL_RUN_ONLY.test(body)) left.push(t);
+    const marked = marks(body);
+    if (marked.includes('tree-wide') || pathPats.some(({ f, re }) => body.includes(f) || re.test(body))) picked.add(t);
+    // Too slow for a push (it installs the package from the network): picked like any other test, else named as left out.
+    else if (marked.includes('tree-wide, full run only')) left.push(t);
   }
   const by = (k) => [...picked].filter((t) => testKind(t) === k).sort();
   return { node: by('node'), ui: by('ui'), tracker: by('tracker'), left: left.sort() };
@@ -170,7 +185,9 @@ function main(argv) {
     const p = plan(argv.slice(2));
     writeFileSync(out, JSON.stringify(p, null, 2));
     const n = (p.node?.length ?? 0) + (p.ui?.length ?? 0) + (p.tracker?.length ?? 0);
-    console.log(p.mode + '\t' + n + '\t' + (p.changed ?? 0) + '\t' + p.reason);
+    // The hook prints the second field on every push, also a green one, so the tests that are left out are named in it.
+    const left = p.left?.length ? ' (left to the full run: ' + p.left.join(', ') + ')' : '';
+    console.log(p.mode + '\t' + n + left + '\t' + (p.changed ?? 0) + '\t' + p.reason);
     return 0;
   }
   console.error('usage: prepush-select.js --plan <out.json> <remote:local>... | --run <plan.json>');

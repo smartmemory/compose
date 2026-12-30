@@ -4,7 +4,7 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 ## [Unreleased]
 
-- The quick check before a push now always runs the tests that read whole folders of the repository, ask Git or npm for its files, or ask every server route. Before, it skipped them because they do not name the changed file. A new test of this kind without its mark (`tree-wide: <what it reads>`) fails the tests. The check also runs its page and tracker tests after a failed first part, and says how each part ended.
+- The quick check before a push now always runs the tests that read whole folders of the repository, ask Git or npm for its files, or ask every server route. Before, it skipped them because they do not name the changed file. A new test of this kind without its mark (`tree-wide: <what it reads>`) fails the tests. The check also runs its page and tracker tests after a failed first part, and says how each part ended. A test that is too slow for a push is named when it is left out.
 
 - [Record completed work](docs/features/COMP-ROOM-ROADMAP/model.md#record-previously-landed-work) for a task, with the same landed commits and approval as a feature. Its parent and the other tasks stay as they are.
 

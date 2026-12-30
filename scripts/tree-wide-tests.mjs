@@ -3,12 +3,14 @@
  *
  * The quick push check (bin/prepush-select.js) picks tests by what they import and name, so it cannot see a test that lists a
  * folder of the repository. This reads the source of a test and of the helpers and scripts it uses and says what it does:
- *   - lists or copies a folder of the repository,
+ *   - lists or copies a folder of the repository, also one whose name it takes from package.json,
  *   - hands a folder of the repository to a function of the program,
  *   - asks Git, npm, grep or find for the files of the repository,
  *   - starts the server and walks every mounted route,
  *   - uses a script of ours that opens repository files by itself.
- * A folder the test made itself (mkdtemp) does not count. test/tree-wide-marks.test.js compares the answer with the marks.
+ * A helper counts as soon as it is imported, and a file function under another name (`const list = readdirSync`) is the same one.
+ * A folder the test made itself (mkdtemp) does not count. test/tree-wide-marks.test.js compares the answer with the marks, and
+ * says what is not found here.
  *
  *   node scripts/tree-wide-tests.mjs [test file]...     print what was found
  */
@@ -30,22 +32,26 @@ const TOOL_FILES = /^(?:rg|grep|find|ls|tar|cp|rsync)\b/;
 // What these give back is no path of the repository, whatever they were given.
 const NOT_A_PATH = /^(?:mkdtemp|mkdtempSync|tmpdir|homedir|readFile|readFileSync|existsSync|statSync|lstatSync|createRequire|parse|stringify|createHash|spawn\w*|exec\w*|fork|readlinkSync|test|it|describe)$/;
 const MAX = 200, MOST_ROUNDS = 400;
+const FILE_FUNCTIONS = new Set([...LISTS, ...COPIES, ...READS, ...STARTS]);
 
 // ── 1. Values: `own` = may be a folder made elsewhere, `repo` = built from the checkout, `strs` = the texts it can be ──
+// `part` = lies in the checkout, but some of its name is only known while it runs (what package.json lists, for example)
 const none = () => ({ repo: false, own: false, strs: new Set() });
 const unknown = () => ({ repo: false, own: true, strs: new Set() });
 const text = (s) => ({ repo: s.startsWith(REPO), own: false, strs: new Set([s]) });
 function join(list) {
   const out = none();
   for (const v of list) {
-    out.repo ||= v.repo; out.own ||= v.own;
+    out.repo ||= v.repo; out.own ||= v.own; out.part ||= v.part;
     for (const s of v.strs) if (out.strs.size < MAX) out.strs.add(s);
   }
   return out;
 }
 /** Every combination of the texts, through `fn`. An unknown part leaves only what is known about where it lies. */
 function combine(parts, fn) {
-  const mixed = { repo: parts.some((p) => p.repo), own: parts.some((p) => p.own), strs: new Set() };
+  const root = parts.findIndex((p) => p.repo);
+  const part = root >= 0 && !parts.slice(0, root).some((p) => p.own) && (!!parts[root].part || parts.slice(root + 1).some((p) => p.own));
+  const mixed = { repo: root >= 0, own: parts.some((p) => p.own), part, strs: new Set() };
   if (parts.some((p) => !p.strs.size)) return mixed;
   let rows = [[]];
   for (const p of parts) {
@@ -85,6 +91,16 @@ function names(pattern, out = []) {
   return out;
 }
 
+/** What a name was called where a pattern takes it from: `list` in `{ readdirSync: list }` was readdirSync. */
+function keys(pattern, out = new Map()) {
+  if (pattern?.type !== 'ObjectPattern') return out;
+  for (const p of pattern.properties) {
+    const to = p.value?.type === 'AssignmentPattern' ? p.value.left : p.value;
+    if (to?.type === 'Identifier' && !p.computed) out.set(to.name, p.key.name ?? p.key.value); else keys(to, out);
+  }
+  return out;
+}
+
 /** Give every node its scope and every name what is assigned to it. */
 function bind(mod) {
   const visit = (node, scope) => {
@@ -98,9 +114,10 @@ function bind(mod) {
     } else if (['BlockStatement', 'ForOfStatement', 'ForInStatement', 'ForStatement', 'CatchClause'].includes(node.type)) here = new Scope(scope, mod);
     node.scope = here;
     if (node.type === 'VariableDeclarator') {
+      const key = keys(node.id);
       for (const name of names(node.id)) {
         const b = here.add(name);
-        if (node.init) b.inits.push({ node: node.init, scope: here });
+        if (node.init) b.inits.push({ node: node.init, scope: here, key: key.get(name) });
         if (isFn(node.init) && node.id.type === 'Identifier') b.fn = node.init;
       }
     }
@@ -117,7 +134,7 @@ function bind(mod) {
   };
   mod.scope = new Scope(null, mod);
   visit(mod.ast, mod.scope);
-  for (const a of mod.assigns) for (const name of names(a.left)) a.scope.find(name)?.inits.push({ node: a.right, scope: a.scope });
+  for (const a of mod.assigns) for (const name of names(a.left)) a.scope.find(name)?.inits.push({ node: a.right, scope: a.scope, key: keys(a.left).get(name) });
   const returns = (node, fn) => {
     if (node.type === 'ReturnStatement' && node.argument) fn?.returns.push(node.argument);
     if (isFn(node)) { if (node.expression || node.body.type !== 'BlockStatement') node.returns.push(node.body); fn = node; }
@@ -176,9 +193,34 @@ export function treeWide(file, files, readText, parsed = new Map()) {
     const b = n.object.scope?.find(n.object.name);
     return b?.link?.name === '*' ? follow({ mod: b.mod, link: { spec: b.link.spec, name: n.property.name } }) : null;
   };
-  /** The name a function was imported under. One of the test's own is not the one of the file system. */
-  const named = (id) => { const b = id.scope.find(id.name); return b?.fn ? '' : b?.link?.name ?? id.name; };
-  const nameOf = (callee) => callee.type === 'Identifier' ? named(callee) : callee.type === 'MemberExpression' && !callee.computed ? callee.property.name : '';
+  /**
+   * The name a function goes by where it comes from: readdirSync for `import { readdirSync as list }`, `const list = readdirSync`,
+   * `const list = fs.readdirSync`, `const { readdirSync: list } = fs`. One of the test's own is not the one of the file system.
+   */
+  function named(id, depth = 0) {
+    const b = id.scope?.find(id.name);
+    if (b?.fn) return '';
+    const real = b?.link ? follow(b) : b;
+    if (real?.link) return real.link.name;
+    return (real && !real.fn && alias(real, depth)) || (b?.link?.name ?? id.name);
+  }
+  /** The file function a name was given, if it was given one. */
+  function alias(b, depth) {
+    if (depth > 5) return '';
+    for (const { node, key } of b.inits ?? []) {
+      const name = key ?? nameOf(node, depth + 1);
+      if (FILE_FUNCTIONS.has(name)) return name;
+    }
+    return '';
+  }
+  function nameOf(n, depth = 0) {
+    if (n.type === 'Identifier') return named(n, depth);
+    if (n.type === 'MemberExpression') return n.computed ? (typeof n.property.value === 'string' ? n.property.value : '') : n.property.name;
+    // promisify(execFile) and readdirSync.bind(fs) still are what they were made from
+    if (n.type === 'CallExpression' && n.arguments[0] && nameOf(n.callee, depth) === 'promisify') return nameOf(n.arguments[0], depth);
+    if (n.type === 'CallExpression' && n.callee.type === 'MemberExpression' && n.callee.property.name === 'bind') return nameOf(n.callee.object, depth);
+    return '';
+  }
 
   // Names and functions refer to each other in circles, so what each can be is worked out in rounds, until a round adds nothing.
   let round = 0;
@@ -200,7 +242,7 @@ export function treeWide(file, files, readText, parsed = new Map()) {
       for (const n of roots) value(n);
       for (const thing of open) {
         const now = join([thing.is, ...(thing.inits?.map((i) => i.node) ?? thing.returns).map(value)]);
-        if (now.repo !== thing.is.repo || now.own !== thing.is.own || now.strs.size !== thing.is.strs.size) { thing.is = now; more = true; }
+        if (now.repo !== thing.is.repo || now.own !== thing.is.own || !!now.part !== !!thing.is.part || now.strs.size !== thing.is.strs.size) { thing.is = now; more = true; }
       }
     }
   }
@@ -287,19 +329,28 @@ export function treeWide(file, files, readText, parsed = new Map()) {
       }
     }
     if (node.type === 'MemberExpression' && ['_router', 'stack'].includes(node.property.name) && /router/.test(node.object.name ?? '_router')) walks = true;
+    // What a file brings in runs, also when no name is taken from it (`import './helpers/check.js'`).
+    if (/^(?:Import|ExportNamed|ExportAll)Declaration$/.test(node.type) && node.source) bring(node, modOf(node));
     for (const kid of kids(node)) {
       // a named function counts when somebody uses its name
       const named = (isFn(kid) && kid.type === 'FunctionDeclaration') || (isFn(kid) && node.type === 'VariableDeclarator');
       if (!named || (modOf(node)?.file === file)) use(kid);
     }
   }
+  function bring(node, mod) {
+    const to = resolveSpec(mod.file, node.source.value, files);
+    if (to && HELPER.test(to) && /\.(?:m?js|jsx)$/.test(to)) load(to);
+  }
+  // Of a helper: what runs when it is loaded. A function or a value of it counts when somebody uses its name.
+  const runs = (mod) => { for (const top of mod.ast.body) if (top.source) bring(top, mod); else if (top.type.endsWith('Statement')) use(top); };
   use(load(file).ast);
-  for (let n = -1; n !== used.size;) { n = used.size; for (const m of [...mods.values()]) if (m.file !== file && HELPER.test(m.file)) for (const top of m.ast.body) if (['ExpressionStatement', 'IfStatement'].includes(top.type)) use(top); }
+  for (let n = -1; n !== used.size;) { n = used.size; for (const m of [...mods.values()]) if (m.file !== file && HELPER.test(m.file)) runs(m); }
 
   const ROLES = [LISTS, COPIES, READS, STARTS];
   const telling = calls.filter((c) => c.arguments.length && ROLES.some((set) => set.has(nameOf(c.callee))));
   // The program's own functions are not read, so a folder of ours that is handed to one counts as listed there.
   const handed = calls.filter((c) => c.arguments.length && !telling.includes(c) && isProgram(c.callee));
+  const recursive = (o) => !!o && (o.type !== 'ObjectExpression' || o.properties.some((p) => p.type === 'SpreadElement' || (p.key.name === 'recursive' && p.value.value !== false)));
   const cwdOf = (c) => c.arguments.at(-1).type === 'ObjectExpression' ? c.arguments.at(-1).properties.find((p) => p.key?.name === 'cwd')?.value : null;
   settle([...telling.flatMap((c) => [...c.arguments.slice(0, 2), cwdOf(c)]), ...handed.flatMap((c) => c.arguments)].filter(Boolean));
   for (const c of handed) for (const v of c.arguments.map(value)) {
@@ -310,6 +361,8 @@ export function treeWide(file, files, readText, parsed = new Map()) {
     const name = nameOf(c.callee), first = value(c.arguments[0]);
     if (LISTS.has(name) && inRepo(first)) say('lists', first);
     if (COPIES.has(name) && inRepo(first) && at(first).some((p) => !files.has(p))) say('copies', first);
+    // `cpSync(join(ROOT, name), .., { recursive: true })` with names from package.json: whole folders, whichever they are
+    else if (COPIES.has(name) && first.part && recursive(c.arguments[2])) found.add('copies what it picks from the checkout while it runs');
     if (READS.has(name) && modOf(c).file.startsWith('scripts/') && inRepo(first)) say('its script reads', first);
     if (STARTS.has(name)) {
       const words = [...first.strs, ...(c.arguments[1] ? value(c.arguments[1]).strs : [])].join(' ');
