@@ -129,6 +129,8 @@ it('a slow missing lookup cannot replace a newer completed batch receipt', async
   // Hold the first real response until the new receipt has been read.
   globalThis.fetch = async (url, options) => {
     const response = await send(url, options);
+    // The page also asks whether a build runs. Only the answers about this start are looked at here.
+    if (!String(url).startsWith('/api/build/start-status?')) return response;
     readings.push((await response.clone().json()).state);
     if (readings.length === 1) {
       recordBuildStart(root, workspace, request, { mode: 'all', features: ['TASK-1'] })

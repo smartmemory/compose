@@ -6,11 +6,16 @@ import { join } from 'node:path';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
 import { expect, it } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { getSensitiveToken, setSensitiveToken } from '../../src/lib/compose-api.js';
 import { getWorkspaceId, setWorkspaceId } from '../../src/lib/wsFetch.js';
 import { waveProject } from '../helpers/wave-project.js';
 import RoadmapReader from '../../src/components/roadmap/reader/RoadmapReader.jsx';
+
+// How long a case may take says nothing about the product. A test box is three times slower than the Mac these were written on.
+const LIMIT = 60_000;
+const WAIT = 15_000;
+configure({ asyncUtilTimeout: WAIT });
 
 const workspace = 'test-waves';
 const by = name => screen.getByLabelText(name);
@@ -21,7 +26,7 @@ const wait = name => waitFor(() => {
   const found = button(name);
   expect(found.disabled).toBe(false);
   return found;
-}, { timeout: 5000 });
+}, { timeout: WAIT });
 
 async function open(t, lose = false, writable = false) {
   const sent = [];
@@ -118,7 +123,7 @@ it('moves a simulation into an inert proposal, edits, compares, reloads and rest
   expect(sent[2][1].content).toEqual(sent[0][1].content);
   expect(sent.map(([url]) => url)).toEqual(Array(3).fill('/api/research/proposals'));
   expect(screen.queryByText(/Review launch|Approve plan|Place in plan/)).toBeNull();
-}, 16000);
+}, LIMIT);
 
 it('recovers an interrupted reply with a read and preserves edits across a stale source refusal', async t => {
   const { sent, files } = await open(t, true);
@@ -133,14 +138,14 @@ it('recovers an interrupted reply with a read and preserves edits across a stale
   await wait('Refresh source');
   expect(by('Brief').value).toBe('Edited in place');
   click('Refresh source');
-  await screen.findByText(/Review the refreshed source/, {}, { timeout: 4000 });
+  await screen.findByText(/Review the refreshed source/, {}, { timeout: WAIT });
   expect(by('Brief').value).toBe('Edited in place');
   click('Save revision');
   await wait('Edit proposal');
   expect(by('Saved revision').options).toHaveLength(2);
   expect(sent[1][1].source).not.toEqual(sent[2][1].source);
   expect(sent[2][1].content.brief).toEqual('Edited in place');
-}, 16000);
+}, LIMIT);
 
 it('reviews the exact brief evidence, keeps rejected wording and offers a changed statement again', async t => {
   const { sent, files } = await open(t);
@@ -160,7 +165,7 @@ it('reviews the exact brief evidence, keeps rejected wording and offers a change
   click('Review BASE-1 → API-1');
   type('Review reason', 'Try a back edge');
   click('Use in proposal');
-  await screen.findByText(/cycle/i, {}, { timeout: 4000 });
+  await screen.findByText(/cycle/i, {}, { timeout: WAIT });
   expect(by('Saved revision').options).toHaveLength(2);
   type('Dependency type', 'soft');
   type('Review reason', 'Allow a later review');
@@ -178,7 +183,7 @@ it('reviews the exact brief evidence, keeps rejected wording and offers a change
   expect(sent).toHaveLength(5);
   expect(sent.every(([url]) => url === '/api/research/proposals')).toBe(true);
   expect(files.state().filter(([path]) => !path.endsWith('/records.json'))).toEqual(before);
-}, 18000);
+}, LIMIT);
 
 it('forecasts two dated drafts with a required handoff and keeps a saved comparison through reload without further writes', async t => {
   const { sent, files, reader } = await open(t);
@@ -218,7 +223,7 @@ it('forecasts two dated drafts with a required handoff and keeps a saved compari
   await wait('Edit proposal');
   expect(by('Revision comparison')).toBeTruthy();
   expect(sent).toHaveLength(2);
-}, 18000);
+}, LIMIT);
 
 it('explains pending links and separates the longest work by time from the most steps', async t => {
   const { sent } = await open(t);
@@ -232,7 +237,7 @@ it('explains pending links and separates the longest work by time from the most 
   expect(forecast.querySelector('.ex-row article').textContent).toContain('Longest by time');
   expect(forecast.querySelector('.ex-row article').textContent).toContain('Most steps');
   expect(sent).toHaveLength(1);
-}, 16000);
+}, LIMIT);
 
 it('rejects a different workspace in list and save replies and a different proposal in the forecast', async t => {
   const { ProposalDesk } = await import('../../src/components/roadmap/reader/ProposalDesk.jsx');
@@ -269,7 +274,7 @@ it('rejects a different workspace in list and save replies and a different propo
   expect(screen.getByRole('alert').textContent).toContain('could not be verified');
   expect(screen.queryByLabelText('Selected revision')).toBeNull();
   expect(files.state()).toEqual(before);
-}, 18000);
+}, LIMIT);
 
 it('keeps an unreadable list distinct from an empty list and retries the same workspace', async t => {
   const { files, sent } = await open(t);
@@ -289,7 +294,7 @@ it('keeps an unreadable list distinct from an empty list and retries the same wo
   await screen.findByText(/Weekly reports · test-waves/);
   expect(screen.queryByRole('alert')).toBeNull();
   expect(sent).toHaveLength(1);
-}, 16000);
+}, LIMIT);
 
 for (const entry of ['pinned', 'latest']) {
   it('keeps only my edits across three conflict reviews and a reload on a ' + entry + ' link', async t => {
@@ -324,7 +329,7 @@ for (const entry of ['pinned', 'latest']) {
     expect(by('Brief').value).toBe('My report deadline');
     reload();
     await wait('Compare with latest');
-    await screen.findByLabelText('Brief', {}, { timeout: 5000 });
+    await screen.findByLabelText('Brief', {}, { timeout: WAIT });
     expect(button('Save revision').disabled).toBe(true);
     const posts = sent.length;
     fireEvent.submit(by('Proposal editor'));
@@ -344,7 +349,7 @@ for (const entry of ['pinned', 'latest']) {
     expect(by('I reviewed the latest revision').checked).toBe(false);
     expect(button('Save revision').disabled).toBe(true);
     click('Compare with latest');
-    await waitFor(() => expect(by('Proposal name').value).toBe('Four'), { timeout: 5000 });
+    await waitFor(() => expect(by('Proposal name').value).toBe('Four'), { timeout: WAIT });
     expect(by('Workers').value).toBe('9');
     expect(by('Brief').value).toBe('My report deadline');
     expect(by('I reviewed the latest revision').checked).toBe(false);
@@ -353,7 +358,7 @@ for (const entry of ['pinned', 'latest']) {
     await wait('Edit proposal');
     expect(by('Saved revision').options).toHaveLength(5);
     expect(sent.at(-1)[1]).toMatchObject({ id, of, content: { name: 'Four', workers: 9, brief: 'My report deadline' } });
-  }, 20000);
+  }, LIMIT);
 }
 
 it('makes an earlier draft reachable after another editor sets the proposal aside and it is reopened', async t => {
@@ -370,7 +375,7 @@ it('makes an earlier draft reachable after another editor sets the proposal asid
   await wait('Compare with latest');
   const posts = sent.length;
   click('Compare with latest');
-  await screen.findByText('This proposal was set aside. Your edits are still here. Reopen it from All proposals.', {}, { timeout: 5000 });
+  await screen.findByText('This proposal was set aside. Your edits are still here. Reopen it from All proposals.', {}, { timeout: WAIT });
   expect(by('Brief').value).toBe('Keep me when the proposal returns');
   expect(sent).toHaveLength(posts);
   click('All proposals');
@@ -379,7 +384,7 @@ it('makes an earlier draft reachable after another editor sets the proposal asid
   fireEvent.click(await wait('Reopen proposal'));
   fireEvent.click(await wait('Resume unsaved edits'));
   await wait('Compare with latest');
-  await screen.findByLabelText('Brief', {}, { timeout: 5000 });
+  await screen.findByLabelText('Brief', {}, { timeout: WAIT });
   expect(by('Brief').value).toBe('Keep me when the proposal returns');
   expect(button('Save revision').disabled).toBe(true);
   click('Compare with latest');
@@ -390,7 +395,7 @@ it('makes an earlier draft reachable after another editor sets the proposal asid
   expect(by('Saved revision').options).toHaveLength(4);
   expect(sent.at(-1)[1].content.brief).toBe('Keep me when the proposal returns');
   expect(screen.queryByText('Resume unsaved edits')).toBeNull();
-}, 25000);
+}, LIMIT);
 
 async function savedFiling(t, { lose = false, writable = true } = {}) {
   const opened = await open(t, lose && '/api/roadmap/apply', writable);
@@ -448,7 +453,7 @@ it('previews a saved proposal, cancels, explicitly files once and returns to a r
   expect(params.get('rm_proposal')).toBeNull();
   expect(applies()).toHaveLength(1);
   expect(sent.map(([path]) => path)).not.toContain('/api/build/start');
-}, 20000);
+}, LIMIT);
 
 it('checks receipts after a lost filing reply without another approval or second write', async t => {
   const { applies, events } = await savedFiling(t, { lose: true });
@@ -458,7 +463,7 @@ it('checks receipts after a lost filing reply without another approval or second
   await wait('History for app/SHIP-1');
   expect(applies()).toHaveLength(1);
   expect(events()).toHaveLength(1);
-}, 15000);
+}, LIMIT);
 
 it('refuses a changed roadmap after preview, preserves the draft and starts nothing', async t => {
   const { files, applies, events, file } = await savedFiling(t);
@@ -466,13 +471,13 @@ it('refuses a changed roadmap after preview, preserves the draft and starts noth
   await wait('File 2 changes in app');
   files.change('BASE-1', { remainingMinutes: 91 });
   click('File 2 changes in app');
-  await waitFor(() => expect(by('File in backlog').textContent).toMatch(/roadmap changed/i), { timeout: 5000 });
+  await waitFor(() => expect(by('File in backlog').textContent).toMatch(/roadmap changed/i), { timeout: WAIT });
   expect(events()).toEqual([]);
   expect(applies()).toHaveLength(1);
   expect(existsSync(file)).toBe(false);
   expect(screen.queryByRole('button', { name: 'Retry same filing' })).toBeNull();
   await wait('Edit proposal');
-}, 15000);
+}, LIMIT);
 
 it('explains read-only access without offering to file, while keeping the draft and simulation available', async t => {
   const { events, sent } = await savedFiling(t, { writable: false });
@@ -481,4 +486,4 @@ it('explains read-only access without offering to file, while keeping the draft 
   expect(button('Simulate saved waves').disabled).toBe(false);
   expect(events()).toEqual([]);
   expect(sent.map(([path]) => path)).toEqual(['/api/research/proposals']);
-}, 15000);
+}, LIMIT);
