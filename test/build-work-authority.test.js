@@ -3,7 +3,7 @@ import './helpers/git-env-scrub.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { join } from 'node:path';
-import { fixtureWork, git, project, put, read } from './helpers/build-work.js';
+import { fixtureWork, git, project, put, read, testedProject } from './helpers/build-work.js';
 import { integrateSaved } from '../lib/build-work/actions.js';
 import { integrateBuild, keepAttempt, mergeSaved } from '../lib/build-work/finish.js';
 import { checkpoint, readWork } from '../lib/build-work/record.js';
@@ -16,8 +16,7 @@ const head = root => git(root, 'rev-parse', 'HEAD');
 const write = (root, config) => put(root, file, JSON.stringify(config, null, 2) + '\n');
 
 // Set up an ordinary private build without starting a job or calling a provider.
-function build(t, initial, mode = 'feature') {
-  const root = project(t);
+function build(t, initial, mode = 'feature', root = project(t)) {
   if (initial) {
     write(root, initial);
     git(root, 'add', file);
@@ -129,7 +128,7 @@ test('the same question names outstanding steps and the effect of removing the s
 });
 
 test('ledger attribution, formatting and ordinary files still merge automatically', async t => {
-  const work = build(t, { ownerGateSessions: ['desk'], decisionWriters: ['first'] });
+  const work = build(t, { ownerGateSessions: ['desk'], decisionWriters: ['first'] }, 'feature', testedProject(t));
   put(work.root, file, '{"decisionWriters":["next"], "ownerGateSessions":["desk"]}');
   put(work.root, 'app/first', 'new code\n');
   const done = await integrateBuild(work, { ready, confirm: () => assert.fail('automatic integration was expected') });

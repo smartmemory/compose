@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, symlinkSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { fixtureWork, git, project, put, read } from './helpers/build-work.js';
+import { fixtureWork, git, project, put, read, testedProject } from './helpers/build-work.js';
 import { integrateBuild, keepAttempt, mergeSaved } from '../lib/build-work/finish.js';
 import { checkpoint, readWork } from '../lib/build-work/record.js';
 
@@ -78,7 +78,7 @@ test('a change during confirmation never installs a different comparison', async
 
 for (const [location, relative] of [['file', file], ['folder', '.compose'], ['nested', 'sample/.compose']]) {
   test('an unrelated edit with a stable linked settings ' + location + ' merges without a prompt', async t => {
-    const root = project(t);
+    const root = testedProject(t);
     put(root, 'shared/compose.json', list('team'));
     if (location === 'folder') put(root, '.gitignore', '.compose\nshared/data/\n');
     if (location !== 'folder') mkdirSync(join(root, location === 'file' ? '.compose' : 'sample'));

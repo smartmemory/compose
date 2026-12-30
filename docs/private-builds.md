@@ -224,7 +224,15 @@ The question shows the current and proposed settings alongside any unfinished st
 
 When the build had a review and your branch has moved, or the copy was corrected since, that version needs a new yes. The answer is 409 with `work.hold.kind` `approval` and `work.hold.commit`. The same answer comes when the save was refused before the run reached its last approval or step, and `work.hold.owed` names those. Send the request again with `"approve": "<that commit>"`.
 
-A project without a test command, or with tests whose output Compose cannot read, is merged all the same. The receipt then has `checkedTests` `no-signal`, the page and the question for your approval say that no test confirms the version, and the item stays open.
+### Tests before merge
+
+Compose tests the saved private commit after commit hooks finish and borrowed documents are returned. It records the commit, tree, command and result in `testProof`. It reuses a pass only for that commit and tree. A combination with a newer branch needs its own result, even if the files look the same. A failed test, a timeout or a failed required check stops the merge. Correct the cause and retry.
+
+When Compose finds no command or runner, counts zero tests or cannot read a result, it keeps the private copy. **Past builds** explains why. **Retry integration** checks again without approving an exception. To accept the risk once, choose **Approve and merge without tests** for the displayed commit. On the command line, run `compose builds merge <id>` to see the reason and then `compose builds merge <id> --approve <full-commit>` to accept it. Over HTTP, the 409 response includes `work.hold.withoutTests`. Send `approve` with the exact commit and the new `expected` values. A different version or a different reason needs another decision.
+
+**Settings → Phase Policies → Tests before merge** shows the command detected in the project and its 120-second limit. If this project has no tests, you can choose **This project has no tests** and apply the change. The exception applies only when the build targets this project and Compose finds neither a test command nor recognizable test files or a configured completion test on either side. A missing runner or unreadable test output still needs a decision. Resetting the rule restores the requirement.
+
+`delivery.testDecision` records `passed`, `person` or `project`. An exception allows the merge without recording a test pass. Completion has its own evidence requirements.
 
 Refused with 409 when:
 

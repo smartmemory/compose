@@ -8,6 +8,7 @@ import { ConsumerFanoutArtifacts, routingJournalPath } from '../../lib/consumer-
 import { runBuild } from '../../lib/build.js';
 import { listWork } from '../../lib/build-work/record.js';
 import { assertOutsideRealRepo } from './git-sandbox.js';
+import { addFileTest } from './build-work.js';
 
 export const decisionProfiles = {
   assess_gate: { decide_from: { step: 'assess', field: 'action', approve: ['complete'], revise: ['repair', 'implement'], kill: ['blocked'] },
@@ -50,6 +51,7 @@ export function buildWaveFixture(t, { profiles = decisionProfiles, spec = waveSp
   writeFileSync(join(cwd, '.gitignore'), '.compose/\n');
   assertOutsideRealRepo(cwd);
   git(cwd, ['init', '-q']); git(cwd, ['config', 'user.name', 'Wave Test']); git(cwd, ['config', 'user.email', 'test@example.test']);
+  addFileTest(cwd, 'f1.txt');
   for (const [file, text] of Object.entries(files)) {
     mkdirSync(dirname(join(cwd, file)), { recursive: true });
     writeFileSync(join(cwd, file), text);

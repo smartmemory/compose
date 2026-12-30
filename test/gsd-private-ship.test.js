@@ -33,6 +33,17 @@ const drafts = (p) => Object.fromEntries(Object.entries(draftsOf(p.dir)).filter(
 
 // 2. The person
 
+test('guided task approvals cannot deliver work automatically without a test result on the saved revision', OPTS, async t => {
+  const p = guidedProject(t, { codes: [CODE], files: { [LOG]: '# Log\n', 'pyproject.toml': '[project]\nname="no-tests"\n' } });
+  const before = p.head();
+  const attempt = await run(p);
+  assert.equal(p.head(), before, attempt.why());
+  assert.equal(attempt.receipt.hold?.withoutTests, 'no-command', attempt.why());
+  assert.match(attempt.receipt.reason, /no tests ran/i);
+  assert.equal(git(attempt.receipt.cwd, 'show', 'HEAD:shared.js'), 'two');
+  assert.ok(!attempt.receipt.delivery);
+});
+
 test('a guided run saves the merged work of its steps; drafts from before and during the run are in no commit', OPTS, async (t) => {
   const p = guided(t);
   put(p.dir, 'mine.js', 'my draft\n');

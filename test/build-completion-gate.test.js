@@ -115,8 +115,8 @@ function makeProject({ guard = true, healthThreshold = null, tests = 'passing' }
       JSON.stringify({ health: { gate_threshold: healthThreshold } }),
     );
   }
-  // `tests: 'unreadable'` leaves no framework to detect — the run cannot be
-  // parsed, which is the 'no-signal' case.
+  // A project with no tests can explicitly allow delivery. Completion still needs its own evidence.
+  if (tests === 'unreadable') writeFileSync(join(root, '.compose/data/settings.json'), JSON.stringify({ delivery: { tests: 'no-tests' } }));
   if (tests !== 'unreadable') writeFileSync(join(root, 'pytest.ini'), '[pytest]\n');
 
   const fdir = join(root, 'docs', 'features', FEATURE);
@@ -300,6 +300,7 @@ test("an unattestable test run ('no-signal') refuses, and names the remedy", asy
   const warn = captureWarnings();
   try {
     await withGuard(calls, () => run(root, vision));
+    assert.equal(listWork(root)[0].delivery.testDecision, 'project');
 
     assert.notEqual(feature(root).status, 'COMPLETE', 'absence of signal is never attestation');
     assert.equal(feature(root).completions, undefined);
@@ -384,6 +385,7 @@ test('OPT-OUT: `capabilities.guard:false` still completes on an unattestable run
   const vision = spyVisionWriter();
   try {
     await withGuard(calls, () => run(root, vision));
+    assert.equal(listWork(root)[0].delivery.testDecision, 'project');
 
     const f = feature(root);
     assert.equal(f.status, 'COMPLETE', 'an opted-out project is not gated');

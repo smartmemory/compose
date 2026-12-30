@@ -9,9 +9,6 @@ process.env.NODE_ENV = 'test';
 test('ship acknowledgement loss replays the same result and receipt without staging or committing', async t => {
   const f = buildWaveFixture(t, { spec: waveSpec({ ship: true }),
     files: { 'docs/bugs/D2-WIRING/sections/section-01-file.md': '# File\n\n## Files\n\n- `f1.txt`\n' } });
-  writeFileSync(join(f.cwd, 'package.json'), JSON.stringify({ scripts: {
-    test: "node -e \"console.log('# tests 1\\n# pass 1\\n# fail 0')\"",
-  } }));
   const ready = () => ({ status: 'ready', runId: f.runId, revisionDigest: 'revision',
     ready: [{ id: 'ship', agent: 'claude', do: 'ship', dispatchToken: 'ship-token', attempt: 1 }] });
   const gateResolve = f.stratum.gateResolve;
@@ -31,6 +28,7 @@ test('ship acknowledgement loss replays the same result and receipt without stag
   await assert.rejects(f.run(), /lost ship step_done/);
   const copy = f.copy().cwd;
   const head = git(copy, ['rev-parse', 'HEAD']);
+  assert.equal(f.copy().testProof.commit, head, 'tested the saved copy before the lost reply');
   assert.equal(git(copy, ['rev-parse', 'HEAD^']), f.base);
   assert.equal(git(copy, ['rev-list', '--count', `${f.base}..HEAD`]), '1');
   assert.equal(git(f.cwd, ['rev-parse', 'HEAD']), f.base, 'nothing is merged before the ship step is confirmed');
@@ -41,6 +39,9 @@ test('ship acknowledgement loss replays the same result and receipt without stag
   assert.equal(reports.length, 2);
   assert.deepEqual(reports[1], reports[0]);
   assert.equal(reports[1].output.outcome, 'complete');
+  assert.equal(f.copy().testProof.commit, f.copy().delivery.commit, 'the final proof covers the actual delivery, including any later report');
+  assert.equal(f.copy().testProof.tree, git(f.cwd, ['rev-parse', 'HEAD^{tree}']));
+  assert.equal(f.copy().delivery.testDecision, 'passed');
   assert.equal(git(f.cwd, ['rev-list', '--count', '--grep=^Compose wave', 'HEAD']), '0');
   assert.equal(git(f.cwd, ['log', '--format=%H', '--', 'f1.txt']), head, 'the same commit reaches the project, once');
   assert.deepEqual(f.journal().pendingUsageReceipts.find(p => p.dispatchId === receipt.dispatchId), receipt);
@@ -64,7 +65,6 @@ test('public build publishes the approved witness and ship preparation preserves
 });
 
 test('second wave inherits first checkpoint and pins one base for the wave', async t => {
-  const { writeFileSync } = await import('node:fs');
   const f = buildWaveFixture(t, { mutate(cwd, index) {
     if (index === 1) assert.equal(readFileSync(join(cwd, 'f1.txt'), 'utf8'), 'wave 0\n');
     writeFileSync(join(cwd, `f${index + 1}.txt`), `wave ${index}\n`);
@@ -106,12 +106,9 @@ test('acknowledgement loss after approval publishes one checkpoint without a sec
 });
 
 test('ship entry produces one base-parent commit and resume preparation recognizes its receipt', async t => {
-  const { writeFileSync } = await import('node:fs');
   const { executeShipStep } = await import('../lib/build.js');
   const f = buildWaveFixture(t);
   const copy = await f.runUntilWaveEnds();
-  // The ship test runs only this disposable project's deterministic test command.
-  writeFileSync(join(copy, 'package.json'), JSON.stringify({ scripts: { test: "node -e \"console.log('# tests 1\\n# pass 1\\n# fail 0')\"" } }));
   const context = { cwd: copy, featureCode: f.code, mode: 'bug', flowId: f.runId, stratum: f.stratum,
     artifacts: f.artifacts(), work: f.copy() };
   const result = await executeShipStep(f.code, copy, copy, context, '', null);

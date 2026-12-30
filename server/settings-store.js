@@ -1,4 +1,5 @@
 import { evaluatePolicy } from './policy-evaluator.js';
+import { mergeCheck } from '../lib/build-work/test-command.js';
 import { getModelCatalog } from '../lib/model-catalog.js';
 import { VIEW_KEYS, DEFAULT_VIEW } from '../lib/view-keys.js';
 /**
@@ -108,6 +109,7 @@ export class SettingsStore {
       // COMP-CAPS-ENFORCE: runtime capability enforcement policy
       capabilities: { enforcement: 'log' },
       // COMP-HEALTH: quantified quality score settings
+      delivery: { tests: 'required' },
       health: {
         enabled: true,
         gate_threshold: null, // null = off, number = min_score required
@@ -137,6 +139,7 @@ export class SettingsStore {
       revision: settingsRevision(this._userSettings),
       fields: describeFields(defaults, this._userSettings),
       modelChoices: modelChoices(),
+      mergeCheck: mergeCheck(path.resolve(path.dirname(this._file), '../..')),
       ...(draft ? { draft } : {}),
     };
   }
@@ -162,6 +165,7 @@ export class SettingsStore {
       ui: { ...defaults.ui, ...user.ui },
       capabilities: { ...defaults.capabilities, ...user.capabilities },
       budget: { ...defaults.budget, ...user.budget },
+      delivery: { tests: user.delivery?.tests === 'no-tests' && !unreadable ? 'no-tests' : defaults.delivery.tests },
       // COMP-HEALTH: merge health settings
       health: {
         ...defaults.health,
@@ -286,6 +290,10 @@ export class SettingsStore {
       }
     }
 
+    if (Object.hasOwn(patch, 'delivery') && (!['required', 'no-tests'].includes(patch.delivery?.tests) ||
+      Object.keys(patch.delivery).some(key => key !== 'tests'))) {
+      throw new Error('Invalid delivery.tests: choose required or no-tests.');
+    }
     if (patch.policies) {
       this._requireKnownSteps(Object.keys(patch.policies), this._userSettings.policies);
       for (const [phase, mode] of Object.entries(patch.policies)) {

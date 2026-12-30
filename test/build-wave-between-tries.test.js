@@ -18,7 +18,6 @@ const agentRuns = (f) => f.stratum.calls.filter((call) => call.type === 'agentRu
 /** A wave build with a ship step whose connection is lost after the merge of the wave; a resume goes on with the ship step. */
 function brokenAfterTheWave(t) {
   const f = buildWaveFixture(t, { spec: waveSpec({ ship: true }), files: {
-    'package.json': JSON.stringify({ scripts: { test: 'node -e "console.log(\'# tests 1\\n# pass 1\\n# fail 0\')"' } }),
     'read.md': 'first\n',
   } });
   const ready = (id) => ({ status: 'ready', runId: f.runId, revisionDigest: 'revision',

@@ -43,6 +43,31 @@ async function serve(dir) {
 after(() => { servers.forEach((s) => s.close()); dirs.forEach((d) => rmSync(d, { recursive: true, force: true })); });
 
 describe('what a read says', () => {
+  test('only a saved project delivery rule permits no tests, and command discovery is read-only', async () => {
+    const dir = folder();
+    const { call } = await serve(dir);
+    const initial = (await call('GET')).body;
+    assert.equal(initial.delivery.tests, 'required');
+    assert.equal(initial.fields['delivery.tests'].scope, 'rule');
+    assert.equal(initial.mergeCheck.timeoutSeconds, 120);
+    assert.equal((await call('PATCH', '', { mergeCheck: { command: 'false' } })).status, 400);
+    for (const delivery of [null, [], {}, { tests: 'skip' }, { tests: 'no-tests', extra: 1 }]) {
+      assert.equal((await call('PATCH', '', { delivery })).status, 400);
+    }
+    const changes = { delivery: { tests: 'no-tests' } };
+    const draft = (await call('PUT', '/draft', { revision: initial.revision, draftRevision: null, changes })).body;
+    assert.equal(draft.delivery.tests, 'required');
+    assert.deepEqual(draft.draft.changes, changes);
+    const applied = await call('POST', '/draft/apply', { revision: initial.revision, draftRevision: draft.draft.revision });
+    assert.equal(applied.status, 200);
+    assert.equal(applied.body.delivery.tests, 'no-tests');
+    assert.equal(saved(dir).delivery.tests, 'no-tests');
+    assert.equal(saved(dir).mergeCheck, undefined);
+    assert.equal((await call('PATCH', '', { revision: initial.revision, delivery: { tests: 'required' } })).status, 409);
+    const reset = await call('POST', '/reset', { section: 'delivery', revision: applied.body.revision });
+    assert.equal(reset.body.delivery.tests, 'required');
+  });
+
   test('every value has its scope and its origin, and a saved one its default beside it', async () => {
     const { call } = await serve(folder());
     await call('PATCH', '', { ui: { theme: 'light' }, policies: { prd: 'gate' } });

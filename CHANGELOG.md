@@ -18,6 +18,8 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 - [Build all](README.md#what-a-code-build-uses) keeps holds set before preview when it updates the roadmap. The receipt separates file-only holds from skipped work and explains how to save them for future runs.
 
+- Require passing tests on the exact revision before an automatic merge. Past builds explains missing results and lets you retry or approve one revision without tests. Settings shows the test command, time limit and an explicit exception for projects without tests. Failed tests still block delivery.
+
 - Stop completion when a private build’s ownership record or write protection cannot be checked. Identify where to correct a hook setting, distinguish hook changes from ordinary edits in a shared folder and show how to [configure pre-merge checks](docs/configuration.md#checks-before-merging).
 
 - Pause delivery when a Git hook name cannot be read exactly. Explain settings errors and warn when a build changes the project’s hook folder. Compose leaves automatic Git maintenance to your own commands. See [private build checks](docs/private-builds.md#git-and-hooks-in-a-build).
@@ -1339,7 +1341,6 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 - Updated the shared navigation and ten room records. Added planned UX work for Learning, conversation, Stratum, Cadence, Wiki, mobile and separate windows.
 - Linked the [design and acceptance plans](docs/features/COMP-ROOM-ACCEPTANCE/design.md) to [117 existing flows](docs/features/COMP-ROOM-ACCEPTANCE/flows.md). The register distinguishes interactive examples, outstanding design questions and live checks. This filing changes no product behavior.
-
 
 ### ROADMAP-MIGRATE-1: `compose roadmap file` files under a real phase
 
@@ -3012,7 +3013,6 @@ product in two repos, and compose calls stratum's MCP surface directly, so a sha
 The rule is written in `.claude/rules/versioning.md` and enforced by `test/version-sync.test.js`
 — a bump that breaks either constraint fails the suite rather than reaching a tag.
 
-
 ### Missing required plugins are installed, not just reported (COMP-DEPS-AUTOINSTALL)
 
 `compose setup` / `init` / `update` used to print `✗ superpowers:… — install: claude plugin install
@@ -3052,7 +3052,6 @@ published packages — `npm install @smartmemory/compose` in an empty project fo
 `compose init` reports `Stratum: enabled` with no checkout present, and writes an `.mcp.json`
 pointing at `node_modules/@smartmemory/stratum/dist/mcp/main.js`.
 
-
 ### Released: compose 0.3.8, compose-mcp 0.1.0
 
 `@smartmemory/compose-mcp` — the slim stdio launcher that resolves
@@ -3062,7 +3061,6 @@ installing the tarball from the registry and completing an MCP `initialize`
 handshake. The `@smartmemory/stratum` dependency moves to `^0.4.5`, which is the
 first release carrying `guard list`; without it, guard status falls back to the
 slow per-directory probe.
-
 
 ### One-tap guard authorization (COMP-GUARD-ONE-TAP)
 
@@ -3310,7 +3308,6 @@ real defects; all fixed here.
   `flow_id`; the client stamps its correlation id before validation), and usd
   provenance is read from the result level (`ConnectorResult.usdSource`).
 
-
 ### Consumer merge: 3-way apply so lanes editing the same file merge
 
 - `computeWitnessChain` and `applyMerge` now apply each lane's diff with
@@ -3320,7 +3317,6 @@ real defects; all fixed here.
   did not overlap (`MERGE_WITNESS_PRECOMPUTE_FAILED: patch failed:
   test/version-check.test.js:5`, 2026-08-30). Adjacent edits merge; a genuine
   overlap still blocks with the working tree untouched.
-
 
 ### Census follow-ups: shadowed stratum warning, usd provenance, merge-loop kill
 
@@ -3336,7 +3332,6 @@ real defects; all fixed here.
   for the same conflict (4 paid rounds observed on one
   `MERGE_WITNESS_PRECOMPUTE_FAILED`, 2026-08-30).
 
-
 ### build: exact feature code beats the prefix heuristic
 
 - `compose build <CODE>` treated any code without a trailing digit
@@ -3345,7 +3340,6 @@ real defects; all fixed here.
   now wins over the prefix heuristic. Found running the STRAT-LEARN-COST
   cost census (parity 36354/36354/36354 tokens across receipts, `flowSpent`,
   and the build accumulator on flow `13fd190e`).
-
 
 ### STRAT-LEARN-COST S05 — compose usage receipt producer
 
@@ -3889,7 +3883,6 @@ The cause was not that registration was impossible — `guardedTransition` regis
 **Contract change:** completing a KILLED/SUPERSEDED feature is now refused at preflight instead of writing a completion record and then failing the status flip. No more orphan completion records on killed features. The status-flip error path keeps its coverage via the ROADMAP partial-write test.
 
 Tests: 14 new in `test/completion-gate.test.js`. Full suite 5792 passing.
-
 
 ## 2026-08-15 (review round 4 — stopping here)
 
@@ -4900,7 +4893,6 @@ The wholesale non-migrate fence, legality-window guard, already-migrated no-op,
 revived-objective conflict, and terminal objective retirement are S2. Two codex
 sol/xhigh review rounds folded (7 findings total, all fixed with regression
 coverage). Full node suite green.
-
 
 ### COMP-TRIAGE-6-4 — No double-counted build-actuals row on a fresh-over-failed retry
 
@@ -8408,8 +8400,6 @@ Combined commit because both touch `status-snapshot.js` (gate_load_24h rollup + 
 
 **Tests:** 121 new tests (117 node:test + 10 vitest, plus regression tests for the three Codex fixes). Full suite: **1677 pass, 0 fail, 4 intentional skips** (siblings STATUS / GATELOG / LOOPS / DRIFT awaiting ship). Wave 6 contract-compliance suite un-skipped TIMELINE placeholder.
 
-
-
 ### COMP-OBS-CONTRACT — Wave 6 shared contract, locked
 
 **Why:** Gates the rest of Wave 6 (Situational Awareness). Six sibling features (COMP-OBS-STATUS, TIMELINE, STEPDETAIL, LOOPS, GATELOG, DRIFT) now build against a single frozen schema + layout + integration-smoke spec, so cross-feature drift (the failure class that motivated `feedback_integration_review`) can't land silently.
@@ -8433,8 +8423,6 @@ Combined commit because both touch `status-snapshot.js` (gate_load_24h rollup + 
 **Tests:** 25 new tests (30 defined, 5 skipped). Full suite: 1558 pass, 0 fail, 5 intentional skips.
 
 **Reviewed:** 3 Codex review rounds against the spec artifacts (6 findings → 3 follow-ups → REVIEW CLEAN), 2 Codex review rounds against the implementation (2 findings → 1 follow-up → implicit clean after state=unknown coverage added).
-
-
 
 **Why:** First shipping feature of Wave 6 (Situational Awareness). Forge reads Claude Code's existing parent-pointer branch tree at `~/.claude/projects/**/*.jsonl` — no new fork mechanism, no new storage. Ships first because it's the structural validator that the CC JSONL assumption holds; failures here invalidate the branch-outcome shape the rest of the Wave 6 batch depends on.
 

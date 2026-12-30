@@ -21,6 +21,22 @@ import { OPTS, assertKept, assertMerged, draftsOf, git, home, project, put, read
 const ADDS = 'export const sum = (a, b) => a + b;\n';
 const setup = (t, code, steps, files = {}) => project(t, { codes: [code], steps, files: { 'sum.js': 'export const sum = (a, b) => a - b;\n', ...files } });
 const repair = (dir) => { put(dir, 'sum.js', ADDS); put(dir, 'test/sum prüfung.test.js', '// adds\n'); };
+const sumTest = {
+  'pyproject.toml': '[project]\nname="sum"\n',
+  'package.json': JSON.stringify({ type: 'module', scripts: { test: 'node --test --test-reporter=tap adds.test.js' } }),
+  'adds.test.js': "import test from 'node:test'; import assert from 'node:assert/strict'; import { sum } from './sum.js';\n" +
+    "test('adds', () => assert.equal(sum(3, 2), 5));\n",
+};
+function assertTested(run) {
+  const { testProof, delivery } = run.receipt;
+  assert.equal(delivery.testDecision, 'passed');
+  assert.equal(testProof.commit, delivery.commit);
+  assert.equal(testProof.testSummary.test_count, 1);
+  assert.equal(testProof.testSummary.pass_rate, 100);
+  assert.ok(!run.result.notes?.length);
+  assert.ok(!run.row.endNotes?.length);
+  assert.ok(!run.said.some(line => line.includes('No test ran in this build.')));
+}
 const record = (p, code) => JSON.parse(read(p.dir, `${home(code)}/feature.json`));
 const events = (p) => read(p.dir, '.compose/build-stream.jsonl').trim().split('\n').map((line) => JSON.parse(line));
 const boardOf = (p, code) => JSON.parse(read(p.dir, '.compose/data/vision-state.json')).items.find((item) => item.lifecycle?.featureCode === code)?.status;
@@ -94,15 +110,26 @@ test('E-1: a build without a test run and without a commit says both, claims nei
 });
 
 test('E-1: a commit the agent made itself is on the branch, and the record names the merged commit', OPTS, async (t) => {
-  const p = setup(t, 'RD-5', ['check']);
+  const p = setup(t, 'RD-5', ['check'], sumTest);
   const run = await p.completed('RD-5', { check(dir) { repair(dir); git(dir, 'add', '-A'); git(dir, 'commit', '-qm', 'RD-5: the sum adds'); } });
   assertMerged(p, run);
   assert.equal(git(p.dir, 'show', 'HEAD:sum.js'), ADDS.trimEnd());
   const [done] = record(p, 'RD-5').completions;
   assert.equal(done.commit_sha, run.receipt.delivery.commit);
+  assert.equal(done.tests_pass, true);
+  assertTested(run);
+});
+
+test('E-1: when a project declares it has no tests, the exception is visible and no pass is recorded', OPTS, async (t) => {
+  const p = setup(t, 'RD-6', ['check'], { 'pyproject.toml': '[project]\nname="sum"\n' });
+  put(p.dir, '.compose/data/settings.json', JSON.stringify({ delivery: { tests: 'no-tests' } }));
+  const run = await p.completed('RD-6', { check(dir) { put(dir, 'sum.js', ADDS); } });
+  assertMerged(p, run);
+  const [done] = record(p, 'RD-6').completions;
+  assert.equal(done.commit_sha, run.receipt.delivery.commit);
   assert.equal('tests_pass' in done, false, 'no test ran, so the record says neither passed nor failed');
   assert.equal(done.tests_attested, 'not-run');
-  assertSays(p, run, ['No test ran in this build.']);
+  assertSays(p, run, ['Merged without tests, allowed by the project.']);
 });
 
 // 4. A07-X1: the repaired code
@@ -119,13 +146,13 @@ test('A07-X1: the commit of a Fix build holds the repaired code, and leaves out 
 });
 
 test('A07-X1: a Fix build whose steps never commit does not leave the repaired code behind: it is merged', OPTS, async (t) => {
-  const p = setup(t, 'BUG-SUM-2', ['fix']);
+  const p = setup(t, 'BUG-SUM-2', ['fix'], sumTest);
   const head = p.head();
   const run = await p.completed('BUG-SUM-2', { fix: repair });
   assertMerged(p, run);
   assert.equal(git(p.dir, '-c', 'core.quotePath=false', 'diff', '--name-only', head, 'HEAD'), 'sum.js\ntest/sum prüfung.test.js');
   assert.deepEqual(draftsOf(p.dir), {}, 'nothing of the build lies uncommitted in the project');
-  assertSays(p, run, ['No test ran in this build.']);
+  assertTested(run);
   assert.equal(run.row.uncommittedFiles, undefined);
 });
 

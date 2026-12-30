@@ -25,6 +25,8 @@ import { fileURLToPath } from 'node:url';
 
 import { TS_MCP_BIN } from './helpers/stratum-test-bin.js';
 import { removeCopies } from './helpers/commit-project.js';
+import { listWork } from '../lib/build-work/record.js';
+import { integrateSaved } from '../lib/build-work/actions.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OPTS = { skip: !existsSync(TS_MCP_BIN) && 'TS engine unavailable', timeout: 240_000 };
@@ -83,6 +85,8 @@ async function runCase(featureCode, {
     process.env.PATH = `${bin}:${savedPath}`;
     if (shipRun === 'hang') process.env.COMPOSE_SHIP_TEST_TIMEOUT_MS = '1000';
 
+    const branch = () => spawnSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8' }).stdout.trim();
+    const before = branch();
     let reviewMerges = 0;
     const outputs = {
       explore_design: { phase: 'design', artifact: `docs/features/${featureCode}/design.md`, outcome: 'skipped', summary: 'x', ...(pipeline === 'build' ? { explorations: [] } : {}) },
@@ -136,10 +140,31 @@ async function runCase(featureCode, {
       });
     } catch (err) { error = err; }
     const featureJson = join(dir, 'docs', 'features', featureCode, 'feature.json');
+    if (shipRun !== 'readable') {
+      const [kept] = listWork(dir);
+      assert.equal(branch(), before, 'an inconclusive or failed test never enters the project automatically');
+      assert.notEqual(JSON.parse(readFileSync(featureJson, 'utf8')).status, 'COMPLETE');
+      assert.ok(kept?.seal?.commit, error?.stack);
+      assert.ok(!kept.delivery);
+      assert.equal(kept.testProof.commit, kept.seal.commit);
+      if (shipRun === 'hang') {
+        assert.equal(kept.hold.kind, 'checks');
+        assert.equal(kept.testProof.testsAttested, 'failed');
+        assert.match(kept.reason, /timed out/);
+      } else {
+        assert.match(kept.reason, /no tests ran/i);
+        assert.equal(kept.hold.withoutTests, 'unreadable');
+        // Exercise the separate completion gate after a person has accepted exactly the saved version.
+        const { work } = await integrateSaved({ project: dir, id: kept.id, approve: kept.hold.commit,
+          expected: { phase: kept.phase, updatedAt: kept.updatedAt } });
+        assert.equal(branch(), kept.seal.commit);
+        assert.equal(work.delivery.testDecision, 'person');
+      }
+    }
     const status = existsSync(featureJson) ? JSON.parse(readFileSync(featureJson, 'utf8')).status ?? null : null;
     const streamPath = join(dir, '.compose', 'build-stream.jsonl');
     const stream = existsSync(streamPath) ? readFileSync(streamPath, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : [];
-    const out = { dispatched, error, result, status, warned, stream };
+    const out = { dispatched, error, result, status, warned, stream, receipt: listWork(dir)[0] };
     if (process.env.COMPOSE_FIX2_LOG) {
       writeFileSync(`${process.env.COMPOSE_FIX2_LOG}.${featureCode}`, `${dispatched.join('\n')}\nerror: ${error?.message ?? 'none'}\nresult: ${JSON.stringify(result)}\nfeature status: ${status}\nwarnings:\n${warned.filter((w) => /WARNING|completion|retest|re-run|tests/i.test(w)).join('\n')}\n`);
     }
@@ -199,8 +224,13 @@ for (const pipeline of ['build', 'build-quick']) {
 for (const [shipRun, cause] of [['garbage', /could not be read/], ['hang', /timed out/]]) {
   for (const guard of [false, true]) {
     test(`case 5: a review-fixed build whose ship test run ${shipRun === 'hang' ? 'times out' : 'cannot be parsed'} is not COMPLETE (guard ${guard})`, OPTS, async () => {
-      const { status, warned } = await runCase(`F2-C5-${shipRun === 'hang' ? 'HANG' : 'GARBAGE'}-${guard ? 'G' : 'U'}`, { reviewFix: 'harmless', shipRun, guard });
+      const { status, warned, receipt } = await runCase(`F2-C5-${shipRun === 'hang' ? 'HANG' : 'GARBAGE'}-${guard ? 'G' : 'U'}`, { reviewFix: 'harmless', shipRun, guard });
       assert.notEqual(status, 'COMPLETE');
+      if (shipRun === 'hang') {
+        assert.match(receipt.reason, cause);
+        assert.ok(!receipt.delivery && !receipt.completion, 'a timeout stops even before the completion gate');
+        return;
+      }
       const msg = warned.find((w) => /\[completion-gate\].*NOT marked COMPLETE/.test(w));
       assert.ok(msg, `a refusal message: ${warned.join(' | ')}`);
       assert.match(msg, cause);
@@ -208,7 +238,7 @@ for (const [shipRun, cause] of [['garbage', /could not be read/], ['hang', /time
   }
 }
 
-test('case 5 control: an unguarded build with no review fix keeps the old degrade (unreadable ship run still completes)', OPTS, async () => {
+test('case 5 control: an unguarded build with no review fix can complete after a person accepts the unreadable run', OPTS, async () => {
   const { status } = await runCase('F2-C5-CTL', { reviewFix: 'none', shipRun: 'garbage' });
   assert.equal(status, 'COMPLETE');
 });

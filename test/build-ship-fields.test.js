@@ -230,6 +230,7 @@ test('executeShipStep: a commit that Git refuses fails the ship, and the work st
   assert.match(result.summary, /the hook says no/);
   assert.equal(commitCount(repo), before);
   assert.equal(recorded.at(-1).commitSha, undefined, 'no commit is claimed');
+  assert.equal(recorded.at(-1).testsAttested, 'no-signal', 'there is no saved revision to test');
   assert.equal(fs.readFileSync(path.join(repo, 'lib-meta.js'), 'utf8'), 'export const m = 1;\n');
 });
 
@@ -260,7 +261,7 @@ test('executeShipStep: a ship without a private copy is refused and leaves the p
  * a real, parseable summary. Keeps the attestation path exercised end-to-end
  * (detect → run → parse → derive) without a network install.
  */
-function withPytestShim(summaryLine, fn) {
+async function withPytestShim(summaryLine, fn) {
   const shimDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pytest-shim-'));
   const shim = path.join(shimDir, 'pytest');
   fs.writeFileSync(shim, `#!/bin/sh\necho "${summaryLine}"\n`);
@@ -268,7 +269,7 @@ function withPytestShim(summaryLine, fn) {
   const origPath = process.env.PATH;
   process.env.PATH = `${shimDir}:${origPath}`;
   try {
-    return fn();
+    return await fn(); // The test command runs after the asynchronous save.
   } finally {
     process.env.PATH = origPath;
     fs.rmSync(shimDir, { recursive: true, force: true });

@@ -23,10 +23,11 @@ const LIMITS = ['iterations.review.maxIterations', 'iterations.coverage.maxItera
 const MODELS = ['models.interactive', 'models.agentRun', 'models.summarizer'];
 const ENFORCEMENT = [['log', 'Log'], ['block', 'Block']];
 const AT_LIMIT = [['warn', 'Warn and go on'], ['stop', 'Start no new step']];
+const MERGE_TESTS = [['required', 'Require passing tests'], ['no-tests', 'This project has no tests']];
 
 const LIMIT_TEXT = `Use a whole number from ${ITERATION_LIMIT.min} to ${ITERATION_LIMIT.max}.`;
 const EFFECTIVE_LIMITS = { 'iterations.review.maxIterations': 10, 'iterations.coverage.maxIterations': 15 };
-const FALLBACKS = { 'capabilities.enforcement': 'log', 'budget.at_ceiling': 'warn' };
+const FALLBACKS = { 'capabilities.enforcement': 'log', 'budget.at_ceiling': 'warn', 'delivery.tests': 'required' };
 const effectiveOf = (settings, path) => settingAt(settings, path) ?? EFFECTIVE_LIMITS[path] ?? FALLBACKS[path] ?? null;
 
 /** What is wrong with a typed value, or null. */
@@ -138,6 +139,12 @@ function ChoiceField({ settings, path, form, label, note, choices }) {
   );
 }
 
+function mergeTestNote(check) {
+  if (!check) return 'The project test command is unknown. Reload Settings to check it.';
+  const command = check.unreadable ? 'Could not read the project test settings' : check.command || 'No test command found';
+  return command + ' · ' + check.timeoutSeconds + ' seconds maximum. The exception applies only when Compose finds no tests.';
+}
+
 // 4. The form
 
 export default function RulesForm({ settings, onSettingsChange, onSaveDraft, onApplyDraft, onDiscardDraft }) {
@@ -150,6 +157,8 @@ export default function RulesForm({ settings, onSettingsChange, onSaveDraft, onA
           A workflow can use another name for a step or decide from its result, so check the run for its actual decision.
         </p>
         {POLICY_PHASES.map((phase) => <PolicyField key={phase} settings={settings} phase={phase} form={form} />)}
+        <ChoiceField settings={settings} path="delivery.tests" form={form} choices={MERGE_TESTS}
+          label="Tests before merge" note={mergeTestNote(settings.mergeCheck)} />
       </Section>
       <Section title="Capability Enforcement" scope="rule">
         <ChoiceField settings={settings} path="capabilities.enforcement" form={form} choices={ENFORCEMENT}

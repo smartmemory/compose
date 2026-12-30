@@ -7,6 +7,7 @@
 import { wsFetch } from './wsFetch.js';
 import { withComposeToken } from './compose-api.js';
 import { isNotPaired } from './stopBuild.js';
+import { mergeTestWords } from '../../lib/merge-test-words.js';
 
 const NONE = [];
 
@@ -17,8 +18,8 @@ export const countWords = (n, one, many = one + 's') => n + ' ' + (n === 1 ? one
 
 const PHASE_WORDS = {
   creating: 'Preparing', setup: 'Preparing', 'setup-failed': 'Not started', working: 'Building', running: 'Building',
-  paused: 'Waiting for you', sealing: 'Saving the result', sealed: 'Saved, not merged', checking: 'Checking the combined version',
-  checked: 'Checking the combined version', delivering: 'Merging', retained: 'Kept, not merged', removing: 'Being deleted',
+  paused: 'Waiting for you', sealing: 'Saving the result', sealed: 'Saved, not merged', checking: 'Checking the saved version',
+  checked: 'Checks finished', delivering: 'Merging', retained: 'Kept, not merged', removing: 'Being deleted',
 };
 
 /** Where the work of one build is. `tone`: busy, wait (a person is needed), merged or gone. */
@@ -68,10 +69,11 @@ export function factsOf(work) {
   return [
     'From ' + work.branch + ' at ' + shortCommit(work.base),
     work.seal && 'Saved as ' + shortCommit(work.seal.commit) + (work.seal.files ? ' (' + countWords(work.seal.count, 'file') + ')' : ''),
-    work.checks === 'running' && 'Checks of the combined version are running',
+    work.checks === 'running' && 'Tests are running on the saved revision',
     work.checks === 'passed' && 'Combined version checked',
     work.checks === 'no-signal' && 'Combined version put together, no test result for it',
     work.delivery && 'Merged as ' + shortCommit(work.delivery.commit),
+    mergeTestWords(work.delivery?.testDecision),
   ].filter(Boolean);
 }
 
@@ -84,6 +86,10 @@ export const isOpenWork = (work) => work.live || isKept(work) || (Boolean(work.d
 function approvalWords({ hold, seal }) {
   const version = shortCommit(hold.commit) + ' needs your approval before it is merged.';
   const authority = hold.authority ? 'Review who may answer owner questions. ' : '';
+  if (hold.withoutTests) {
+    const owed = hold.owed?.length ? 'Review outstanding steps (' + hold.owed.join(', ') + '). ' : '';
+    return authority + owed + 'Retry after fixing the test setup, or approve ' + shortCommit(hold.commit) + ' on the basis that no tests ran.';
+  }
   if (hold.owed?.length) return authority + 'The save was refused before this build reached its end. Still open: ' + hold.owed.join(', ') + '. The version ' + version;
   if (hold.authority) return authority + 'The version ' + version;
   return (hold.commit === seal?.commit ? 'The build folder changed since the review. The version ' : 'Your branch has moved since the review. The combined version ') + version;
@@ -213,7 +219,7 @@ export function integratedWords({ repeated, completion, work }, before) {
   const merged = before.code + (repeated ? ' was already merged' : ' is merged') + ' into ' + before.branch
     + (work?.delivery?.commit ? ' as ' + shortCommit(work.delivery.commit) : '') + '.';
   const open = openItemWords({ delivery: true, completion });
-  return open ? merged + ' ' + open : merged;
+  return [merged, mergeTestWords(work?.delivery?.testDecision), open].filter(Boolean).join(' ');
 }
 
 export const EMPTY_WORK = NONE;

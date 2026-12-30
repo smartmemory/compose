@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { fixtureWork, git, project, put, read } from './helpers/build-work.js';
+import { fixtureWork, git, project, put, read, testedProject } from './helpers/build-work.js';
 import { checkpoint } from '../lib/build-work/record.js';
 import { sealWork } from '../lib/build-work/seal.js';
 import { deliverWork } from '../lib/build-work/deliver.js';
@@ -98,7 +98,7 @@ for (const [name, path, to, ignored] of [
   ['nested directory', 'app/.compose', '../missing/policy'],
 ]) {
   test('an unchanged dangling settings link permits unrelated work: ' + name, async t => {
-    const root = project(t);
+    const root = testedProject(t);
     if (ignored) put(root, '.gitignore', '.compose/\n');
     mkdirSync(join(root, '.compose'), { recursive: true });
     symlinkSync(to, join(root, path));

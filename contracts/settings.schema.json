@@ -22,6 +22,8 @@
     "ui",
     "capabilities",
     "health",
+    "delivery",
+    "mergeCheck",
     "budget",
     "thinking",
     "governance",
@@ -114,6 +116,28 @@
     },
     "health": {
       "type": "object"
+    },
+    "delivery": {
+      "type": "object",
+      "required": ["tests"],
+      "properties": {
+        "tests": {
+          "enum": ["required", "no-tests"],
+          "description": "Require a verified pass by default. The project exception applies only in the absence of tests."
+        }
+      },
+      "additionalProperties": false
+    },
+    "mergeCheck": {
+      "type": "object",
+      "required": ["command", "timeoutSeconds"],
+      "properties": {
+        "command": { "type": ["string", "null"] },
+        "timeoutSeconds": { "const": 120 },
+        "unreadable": { "const": true }
+      },
+      "description": "Read-only. Detected command in this project, or null when none is known. The saved build is checked independently.",
+      "additionalProperties": false
     },
     "budget": {
       "type": "object",

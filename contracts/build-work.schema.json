@@ -436,12 +436,35 @@
         }
       }
     },
+    "testProof": {
+      "type": "object",
+      "description": "Result on a clean private commit after saving. Only a verified pass for this commit and tree permits automatic delivery by default.",
+      "required": ["commit", "tree", "command", "at", "testsAttested", "testSummary", "testRunProblem"],
+      "properties": {
+        "commit": { "$ref": "#/$defs/commit" },
+        "tree": { "$ref": "#/$defs/commit" },
+        "command": { "type": ["string", "null"] },
+        "at": { "type": "string" },
+        "testsAttested": { "enum": ["passed", "failed", "no-signal"] },
+        "condition": { "$ref": "#/$defs/missingTests" },
+        "testSummary": {
+          "type": "object",
+          "required": ["parsed", "test_count", "pass_rate"],
+          "properties": {
+            "parsed": { "type": "boolean" },
+            "test_count": { "type": "integer", "minimum": 0 },
+            "pass_rate": { "type": "number", "minimum": 0, "maximum": 100 }
+          }
+        },
+        "testRunProblem": { "type": ["string", "null"] }
+      }
+    },
     "checkedTree": {
       "type": [
         "string",
         "null"
       ],
-      "description": "Git tree of the combination whose checks passed."
+      "description": "Git tree of the last checked combination. Check testProof for the exact commit and verdict."
     },
     "checkedTests": {
       "type": [
@@ -468,7 +491,8 @@
         "object",
         "null"
       ],
-      "description": "Journal of a merge that has begun."
+      "properties": { "testDecision": { "$ref": "#/$defs/testDecision" } },
+      "description": "Journal of a merge that has begun. The decision survives a restart before confirmation."
     },
     "conflict": {
       "type": [
@@ -540,6 +564,10 @@
           "pattern": "^[0-9a-f]{64}$",
           "description": "Fingerprint of the project revisions and the owner settings presented for review."
         },
+        "withoutTests": {
+          "$ref": "#/$defs/missingTests",
+          "description": "One-time approval requires an explicit warning for this commit and reason."
+        },
         "authority": {
           "type": "boolean",
           "description": "The approval names a change to ownerGateSessions. A person must approve the exact commit shown."
@@ -566,6 +594,7 @@
         "at"
       ],
       "properties": {
+        "testDecision": { "$ref": "#/$defs/testDecision" },
         "commit": {
           "$ref": "#/$defs/commit"
         },
@@ -667,6 +696,11 @@
     }
   },
   "$defs": {
+    "missingTests": { "enum": ["no-command", "missing", "zero", "unreadable"] },
+    "testDecision": {
+      "enum": ["passed", "project", "person"],
+      "description": "Passing tests on this revision, an explicit project exception for no tests or a person's approval without tests. Absent on historical receipts."
+    },
     "commit": {
       "type": "string",
       "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"

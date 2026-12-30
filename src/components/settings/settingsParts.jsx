@@ -14,6 +14,7 @@ const NAMES = {
   'models.summarizer': 'Model for summaries',
   'capabilities.enforcement': 'Capability enforcement',
   'budget.at_ceiling': 'When a feature reaches its limit',
+  'delivery.tests': 'Tests before merge',
   'ui.theme': 'Theme',
   'ui.density': 'Density',
   'ui.textSize': 'Text size',

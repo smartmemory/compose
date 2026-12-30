@@ -6,7 +6,7 @@ import { existsSync, rmSync } from 'node:fs';
 import { runBuild } from '../../lib/build.js';
 import { installAgentHarness, runBuildWithAgentFactory } from './ts-agent-harness.js';
 import { listWork } from '../../lib/build-work/record.js';
-import { project, git, put } from './build-work.js';
+import { addFileTest, project, git, put } from './build-work.js';
 
 const spec = `version: 1
 contracts:
@@ -45,8 +45,9 @@ flows:
 `;
 
 /** `after` = steps behind ship, as text of the pipeline. `settings` = what the person has set for the project. */
-export function start(t, action, { after = '', settings } = {}) {
+export function start(t, action, { after = '', settings, tests = true } = {}) {
   const cwd = project(t);
+  if (tests) addFileTest(cwd, 'result.txt');
   const code = 'CASE-1';
   const feature = 'docs/features/' + code;
   const record = feature + '/feature.json';

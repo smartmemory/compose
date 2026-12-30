@@ -350,3 +350,24 @@ describe('Discard', () => {
     expect(await screen.findAllByTestId('build-folder')).toHaveLength(1);
   });
 });
+
+it('a no-test hold distinguishes testing again from an explicit approval of this version without tests', async () => {
+  rows = [row({ reason: 'No test command found.', hold: { kind: 'approval', commit: 'bbbbbbb222', withoutTests: 'no-command' } })];
+  answers.integrate = () => json({ ok: true, work: { delivery: { commit: 'bbbbbbb222', testDecision: 'person' } } });
+  await show();
+  expect(screen.getByText(/no tests ran/i)).toBeTruthy();
+  expect(retry()).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /approve bbbbbbb.*without tests.*SHOP-1/i }));
+  await waitFor(() => expect(posts[0]?.body.approve).toBe('bbbbbbb222'));
+  await waitFor(() => expect(screen.getByTestId('build-folders-said').textContent).toMatch(/merged without tests, approved for this revision only/i));
+});
+
+it('retrying a held test never sends approval', async () => {
+  rows = [row({ hold: { kind: 'approval', commit: 'bbbbbbb222', withoutTests: 'missing' } })];
+  answers.integrate = () => json({ error: 'Install the runner.' }, 409);
+  await show();
+  fireEvent.click(retry());
+  await screen.findByText('Install the runner.');
+  expect(posts).toHaveLength(1);
+  expect(posts[0].body).toEqual({ expected: { phase: 'retained', updatedAt: rows[0].updatedAt } });
+});

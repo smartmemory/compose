@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 import { chmodSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import express from 'express';
-import { fixtureWork, git, project, put, read } from './helpers/build-work.js';
+import { fixtureWork, git, project, put, read, testedProject } from './helpers/build-work.js';
 import { claimBuildStart } from '../lib/build-start-claim.js';
 import { ageWords, runBuildsCommand, sizeWords } from '../lib/builds-cli.js';
 import { discardSaved, integrateSaved, workActions } from '../lib/build-work/actions.js';
@@ -26,7 +26,7 @@ const seen = work => ({ phase: work.phase, updatedAt: work.updatedAt });
 
 /** A finished build whose merge the person's own draft held up. */
 async function heldByDraft(t, extra = {}) {
-  const root = project(t);
+  const root = testedProject(t);
   const work = fixtureWork(t, root);
   checkpoint(work, 'running', { ...run(work) });
   put(work.root, 'app/first', 'built\n');
@@ -195,7 +195,7 @@ test('only a combination that a test looked at is called checked', async t => {
 });
 
 test('a merge whose program ended before the completion is completed at the next start, and that start says so', async t => {
-  const root = project(t);
+  const root = testedProject(t);
   const work = fixtureWork(t, root);
   checkpoint(work, 'running', { ...run(work) });
   put(work.root, 'app/first', 'built\n');
@@ -244,6 +244,38 @@ test('the requests need the token, name what is malformed and return the receipt
   assert.equal(held.work.id, work.id);
   const [ok, gone] = await post(work.id + '/discard', { confirm: work.id, expected: seen(held.work) });
   assert.deepEqual([ok, gone.ok, gone.work.phase], [200, true, 'removed']);
+});
+
+test('a browser retry cannot silently accept the no-test exception, and a stale answer does not merge', async t => {
+  const root = project(t);
+  const work = fixtureWork(t, root);
+  checkpoint(work, 'running', { ...run(work) });
+  put(work.root, 'app/first', 'new contents');
+  await assert.rejects(integrateBuild(work, { ready }).catch(error => { keepAttempt(work, error); throw error; }), /no tests ran/i);
+  const app = express().use(express.json());
+  attachBuildWorkActions(app, { getProjectRoot: () => root, visionWriter: board(), recover: false });
+  const server = createServer(app).listen(0, '127.0.0.1');
+  t.after(() => server.close());
+  await new Promise(done => server.once('listening', done));
+  const previous = process.env.COMPOSE_API_TOKEN;
+  process.env.COMPOSE_API_TOKEN = 'compose-local-merge-test';
+  t.after(() => { if (previous === undefined) delete process.env.COMPOSE_API_TOKEN; else process.env.COMPOSE_API_TOKEN = previous; });
+  const send = async (expected, approve) => {
+    const res = await fetch('http://127.0.0.1:' + server.address().port + '/api/build/work/' + work.id + '/integrate',
+      { method: 'POST', headers: { 'content-type': 'application/json', 'x-compose-token': process.env.COMPOSE_API_TOKEN },
+        body: JSON.stringify({ expected, approve }) });
+    return [res.status, await res.json()];
+  };
+  const [status, retry] = await send(seen(work));
+  assert.equal(status, 409);
+  assert.match(retry.error, /no tests ran/i);
+  assert.equal(retry.work.hold.withoutTests, 'no-command');
+  assert.equal((await send(seen(work), work.seal.commit))[0], 409);
+  assert.equal(git(root, 'rev-parse', 'HEAD'), work.base);
+  const [ok, answer] = await send(seen(retry.work), retry.work.hold.commit);
+  assert.equal(ok, 200, answer.error);
+  assert.equal(answer.work.delivery.testDecision, 'person');
+  assert.equal(git(root, 'rev-parse', 'HEAD'), retry.work.hold.commit);
 });
 
 test('the command line lists size, age and next steps, asks before it deletes and merges', async t => {

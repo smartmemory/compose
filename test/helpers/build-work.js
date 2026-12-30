@@ -32,6 +32,24 @@ export function project(t) {
   return root;
 }
 
+// A real test of a file in the checked-out commit for cases whose subject is a successful automatic merge.
+export function addFileTest(cwd, file = 'app/first') {
+  put(cwd, 'package.json', JSON.stringify({ scripts: { test: 'node --test --test-reporter=tap saved.test.cjs' } }));
+  put(cwd, 'saved.test.cjs', `const fs = require('node:fs');
+require('node:test')('the saved file is nonempty', () => {
+  require('node:assert').ok(fs.readFileSync(${JSON.stringify(file)}, 'utf8').trim());
+});
+`);
+}
+
+export function testedProject(t) {
+  const root = project(t);
+  addFileTest(root);
+  git(root, 'add', 'package.json', 'saved.test.cjs');
+  git(root, 'commit', '-qm', 'project tests');
+  return root;
+}
+
 const copies = new Map();
 
 /** The private copy of a build of this project, for a test of the ship step alone. `workAt` names its receipt. */

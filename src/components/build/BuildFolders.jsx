@@ -66,16 +66,18 @@ function FolderRow({ work, sizes, phone, onSaid, onDiscard }) {
   const name = work.code ?? work.file;
   const kept = isKept(work);
   const approve = work.hold?.kind === 'approval' ? work.hold.commit : null;
+  const withoutTests = approve && work.hold.withoutTests;
+  const approvalLabel = 'Approve ' + shortCommit(approve) + ' and merge' + (withoutTests ? ' without tests' : '');
   const canMerge = kept && work.refused.integrate === null;
   const conflict = kept && conflictWords(work);
 
-  async function integrate() {
+  async function integrate(approved) {
     if (sent.current) return;
     sent.current = true;
     setMerging(true);
     setRefused(null);
     try {
-      onSaid(integratedWords(await integrateWork(work, approve), work));
+      onSaid(integratedWords(await integrateWork(work, approved), work));
     } catch (error) {
       setRefused(error);
     } finally {
@@ -114,10 +116,16 @@ function FolderRow({ work, sizes, phone, onSaid, onDiscard }) {
       {canMerge && <p className="text-muted-foreground" id={'merge-' + work.id}>{approve ? 'This' : 'A retry'} merges the saved result. No agent runs and no model is called. The checks of the project may run again.</p>}
       {work.phase !== 'unreadable' && (
         <div className="flex flex-wrap items-center gap-2 pt-0.5">
-          {canMerge && (
-            <button type="button" onClick={integrate} disabled={merging} aria-describedby={'merge-' + work.id} aria-label={(approve ? 'Approve ' + shortCommit(approve) + ' and merge ' : 'Retry integration of ') + name}
+          {canMerge && (!approve || withoutTests) && (
+            <button type="button" onClick={() => integrate(null)} disabled={merging} aria-describedby={'merge-' + work.id} aria-label={'Retry integration of ' + name}
               className={cn(button, 'border-accent bg-accent/10 text-foreground')}>
-              {merging ? 'Merging…' : approve ? 'Approve ' + shortCommit(approve) + ' and merge' : 'Retry integration'}
+              {merging ? 'Merging…' : 'Retry integration'}
+            </button>
+          )}
+          {canMerge && approve && (
+            <button type="button" onClick={() => integrate(approve)} disabled={merging} aria-describedby={'merge-' + work.id} aria-label={approvalLabel + ' ' + name}
+              className={cn(button, withoutTests ? 'border-amber-500 text-foreground' : 'border-accent bg-accent/10 text-foreground')}>
+              {merging && !withoutTests ? 'Merging…' : approvalLabel}
             </button>
           )}
           {work.folder && !phone && <button type="button" onClick={open} aria-label={'Open the copy of ' + name} className={cn(button, 'border-border')}>Open</button>}

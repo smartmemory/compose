@@ -189,6 +189,8 @@ A status command can lift its own hold. A different stop or a deletion made duri
 
 The build prints its folder and starting revision. A server already running in the project can still show the original code. Ports and databases may be shared. Check which copy a server is using before relying on a browser test.
 
+Automatic merges require passing tests on the exact revision being delivered. Open **Settings → Phase Policies → Tests before merge** to check the command and its 120-second limit. If Compose cannot confirm a result, open **Past builds** to fix the setup and retry or approve only the displayed revision without tests. A project with no tests can declare that once in Settings. Neither exception overrides a failed test. [Merge checks and approvals](docs/private-builds.md#tests-before-merge)
+
 Git can run commit and merge hooks in the private clone. Delivery skips the receiving project’s hooks and automatic maintenance. Review changes to the hook folder before running Git yourself. See [how to configure checks](docs/private-builds.md#git-and-hooks-in-a-build).
 
 When delivery succeeds, Compose records the integrated revision and can remove the private clone. If delivery stops, inspect the retained folder before starting over. Keep both copies until the changes are accounted for.

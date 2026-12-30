@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import YAML from 'yaml';
 import { runGsd } from '../lib/gsd.js';
 import { buildWaveFixture, waveSpec, task, decisionProfiles } from './helpers/build-wave-fixture.js';
+// This disposable project uses Node. An empty override would select the default pnpm gates.
+const preMergeGate = ['node --check saved.test.cjs'];
 const blueprint = `# Test\n\n## File Plan\n\n| File | Action | Purpose |\n|------|--------|---------|\n| \`f1.txt\` | new | File |\n\n## Boundary Map\n\n### S01: File\n\nFile Plan: \`f1.txt\` (new)\n\nProduces:\n  f1.txt → value (function)\n\nConsumes: nothing\n`;
 for (const invalid of [false, true]) test(`public GSD whole-wave admission ${invalid ? 'rejects' : 'routes'}`, async t => {
   const f = buildWaveFixture(t, { tasks: invalid ? Array.from({ length: 6 }, (_, i) => task(i + 1, i === 5 ? '' : 'fast')) : [task(1, 'fast')] });
@@ -25,9 +27,10 @@ for (const invalid of [false, true]) test(`public GSD whole-wave admission ${inv
       ? { text: JSON.stringify({ tasks: [{ ...task(1), id: 'STALE-ID' }] }) } : agentRun(...args);
     f.stratum.stepDone = async (...args) => args[1] === 'decompose_gsd' ? plan() : stepDone(...args);
   }
-  await runGsd(f.code, { cwd: f.cwd, stratum: f.stratum, allowDirtyWorkspace: true, preMergeGate: [] });
+  await runGsd(f.code, { cwd: f.cwd, stratum: f.stratum, allowDirtyWorkspace: true, preMergeGate });
   assert.equal(f.stratum.calls.filter(c => c.type === 'agentRun').length, invalid ? 0 : 1);
   if (!invalid) {
+    assert.equal(f.copy().delivery.testDecision, 'passed');
     assert.equal(f.stratum.calls.find(c => c.type === 'agentRun').args[2].modelID, tier('codex', 'fast').model);
     const events = readFileSync(join(f.cwd, '.compose/gsd', f.code, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
     assert.equal(events.find(e => e.kind === 'step_model').tier, 'fast');
@@ -65,7 +68,7 @@ for (const invalid of [false, true]) test(`GSD routing-only no-tier/no-consumer 
     return response;
   };
   const run = () => runGsd(f.code, { cwd: f.cwd, stratum: f.stratum, route_mode: 'shadow', allowDirtyWorkspace: true,
-    preMergeGate: [], consumerArtifactsRoot: f.artifactRoot });
+    preMergeGate, consumerArtifactsRoot: f.artifactRoot });
   if (invalid) await assert.rejects(run(), { code: 'WAVE_INPUT_INVALID' }); else await run();
   assert.equal(f.stratum.calls.filter(c => c.type === 'agentRun').length, invalid ? 0 : 2);
   assert.equal(f.journal().waveAdmissions, undefined);

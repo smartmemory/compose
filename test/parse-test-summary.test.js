@@ -8,6 +8,12 @@ import assert from 'node:assert/strict';
 
 import { parseTestSummary, deriveTestsPass, deriveTestsAttested } from '../lib/test-bootstrap.js';
 
+it('rounding cannot turn a single failure in a large suite into a pass', () => {
+  const result = parseTestSummary('pytest', '1 failed, 30000 passed in 1.0s');
+  assert.equal(result.test_count, 30001);
+  assert.equal(deriveTestsAttested(result), 'failed');
+});
+
 // ---------------------------------------------------------------------------
 // Degrade behavior — the safety valve. Unparseable input must NEVER claim parsed.
 // ---------------------------------------------------------------------------
