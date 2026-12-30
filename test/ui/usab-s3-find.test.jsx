@@ -129,6 +129,19 @@ describe("the Map's find box searches the whole roadmap (R16)", () => {
     expect(c.querySelector('[data-roadmap-find]')).toBeNull();
   });
 
+  it('an arrow key pressed the moment the matches appear counts', async () => {
+    const { container: c } = renderMap();
+    typeFind(c, 'CLINICAL');
+    await new Promise((done) => {
+      const drawn = () => { if (matchKeys(c).length) { seen.disconnect(); done(); } };
+      const seen = new MutationObserver(drawn);
+      seen.observe(c, { childList: true, subtree: true });
+    });
+    fireEvent.keyDown(box(c), { key: 'ArrowDown' });
+    await act(async () => {});
+    expect([...c.querySelectorAll('[data-find-match]')].map((b) => b.getAttribute('aria-selected'))).toEqual(['false', 'true', 'false']);
+  });
+
   it('note 3: title words in any case find the feature by its title', async () => {
     const { container: c } = renderMap();
     typeFind(c, 'demo package');

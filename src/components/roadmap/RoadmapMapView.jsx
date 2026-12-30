@@ -283,8 +283,13 @@ export default function RoadmapMapView({ selection, onPick } = {}) {
   const find = text.trim() && (!loaded || result.q !== text.trim())
     ? { status: 'loading', q: text.trim(), body: null }
     : result;
-  const [findActive, setFindActive] = useState(0);
-  useEffect(() => { setFindActive(0); }, [find.body]);
+  // The marked match belongs to one answer: a new answer starts at its first match, with no moment in which a key press is lost.
+  const [mark, setMark] = useState({ body: null, at: 0 });
+  const findActive = mark.body === find.body ? mark.at : 0;
+  const setFindActive = useCallback((next) => setMark((m) => {
+    const at = m.body === find.body ? m.at : 0;
+    return { body: find.body, at: typeof next === 'function' ? next(at) : next };
+  }), [find.body]);
   const prevTarget = React.useRef(null);
   // A new sort drops every level: forget the target and the expansion with it (the filter text stays).
   useEffect(() => { prevTarget.current = null; setTarget(null); }, [sort]);
@@ -415,7 +420,7 @@ export default function RoadmapMapView({ selection, onPick } = {}) {
       e.preventDefault();
       chooseMatch(matches[Math.min(findActive, matches.length - 1)]);
     }
-  }, [find, findActive, chooseMatch]);
+  }, [find, findActive, setFindActive, chooseMatch]);
 
   // 2. A node arriving (load, Back, a pasted link, Day): open its path once, find its row, open a task's record ------------
   const nodeKey = place.node ? rowKey(place.node) : null;

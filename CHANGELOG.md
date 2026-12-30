@@ -4,6 +4,8 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 ## [Unreleased]
 
+- In the Map's find box an arrow key counts as soon as the matches appear. Before, one pressed at that moment was lost.
+
 - The default checks of a guided build (`pnpm` lint, build and test) use only the `package.json` of the project folder. Before, a project without one ran the scripts of a `package.json` in a folder above it, and the checks counted as passed. If yours lies higher in the repository, set `preMergeGate` and `gateCommands` in `.compose/compose.json`.
 
 - A build that tests your project with pytest or mocha now ignores their settings (`pytest.ini`, `conftest.py`, `.mocharc` and the like) in the folders above your repository. Before, such a file could turn failed tests into passed ones.
