@@ -1,3 +1,4 @@
+// tree-wide: lists .claude/agents
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, readFileSync, existsSync, readdirSync } from 'node:fs';

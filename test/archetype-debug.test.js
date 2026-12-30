@@ -1,3 +1,4 @@
+// tree-wide: lists folders under test/fixtures/stage-grading
 /**
  * archetype-debug.test.js — COMP-STAGE-GRADING-3 (G3): shared notes-server scenario, archetype loader, `debug` archetype.
  *

@@ -1,3 +1,4 @@
+// tree-wide: reads every pipeline under pipelines
 /**
  * Settings say for whom a value is, where it comes from and which version was read (A11-G3, A13-F5, A13-F11, rows B-ST1, B-ST2).
  * A real Express server over a real store in a temporary folder.

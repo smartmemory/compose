@@ -4,6 +4,7 @@
  * The quick push check (bin/prepush-select.js) picks tests by what they import and name, so it cannot see a test that lists a
  * folder of the repository. This reads the source of a test and of the helpers and scripts it uses and says what it does:
  *   - lists or copies a folder of the repository,
+ *   - hands a folder of the repository to a function of the program,
  *   - asks Git, npm, grep or find for the files of the repository,
  *   - starts the server and walks every mounted route,
  *   - uses a script of ours that opens repository files by itself.
@@ -65,7 +66,15 @@ class Scope {
   find(name) { for (let s = this; s; s = s.parent) if (s.names.has(name)) return s.names.get(name); return null; }
 }
 const isFn = (n) => n?.type === 'FunctionDeclaration' || n?.type === 'FunctionExpression' || n?.type === 'ArrowFunctionExpression';
-const kids = (n) => Object.entries(n).filter(([k]) => k !== 'parent' && k !== 'scope').flatMap(([, v]) => Array.isArray(v) ? v : [v]).filter((v) => v && typeof v.type === 'string');
+function kids(n) {
+  const out = [];
+  for (const k in n) {
+    const v = n[k];
+    if (!v || typeof v !== 'object' || k === 'parent' || k === 'scope') continue;
+    if (Array.isArray(v)) { for (const e of v) if (typeof e?.type === 'string') out.push(e); } else if (typeof v.type === 'string') out.push(v);
+  }
+  return out;
+}
 function names(pattern, out = []) {
   if (!pattern) return out;
   if (pattern.type === 'Identifier') out.push(pattern.name);
@@ -122,18 +131,25 @@ export function treeWide(file, files, readText, parsed = new Map()) {
   const mods = new Map(), found = new Set();
   const load = (f) => {
     if (mods.has(f)) return mods.get(f);
-    if (!parsed.has(f)) parsed.set(f, readText(f).replace(/^#!.*/, ''));
-    const mod = { file: f, assigns: [], text: parsed.get(f) };
+    // Of the program only the values are read, and those are the same for every test: one reading serves all.
+    const mod = parsed.get(f) ?? { file: f, assigns: [], ast: parseAst(readText(f).replace(/^#!.*/, ''), { jsx: /\.jsx$/.test(f) }) };
     mods.set(f, mod);
-    mod.ast = parseAst(mod.text, { jsx: /\.jsx$/.test(f) });
-    bind(mod);
+    if (!mod.scope) bind(mod);
+    if (f !== file && !HELPER.test(f)) parsed.set(f, mod);
     return mod;
   };
-  /** The name behind an import, when it is in a helper or script of ours. */
+  /**
+   * The name behind an import, when it is in a helper or script of ours. In the program itself only a name with a value counts
+   * (`folders.presets`): what its functions do is not read here.
+   */
   function follow(b, depth = 0) {
     if (!b?.link || depth > 5) return b;
     const to = resolveSpec(b.mod.file, b.link.spec, files);
-    if (!to || !HELPER.test(to)) return b;
+    if (!to || !/\.(?:m?js|jsx)$/.test(to)) return b;
+    const real = behind(b, to, depth);
+    return HELPER.test(to) || (real?.inits?.length && !real.fn) ? real : b;
+  }
+  function behind(b, to, depth) {
     const mod = load(to);
     for (const n of mod.ast.body) {
       if (n.type === 'ExportNamedDeclaration') {
@@ -142,11 +158,24 @@ export function treeWide(file, files, readText, parsed = new Map()) {
         }
       }
       if (n.type === 'ExportAllDeclaration') { const via = follow({ mod, link: { spec: n.source.value, name: b.link.name } }, depth + 1); if (via && !via.link) return via; }
-      if (n.type === 'ExportDefaultDeclaration' && b.link.name === 'default') return n.declaration.type === 'Identifier' ? mod.scope.find(n.declaration.name) : { mod, inits: [], fn: isFn(n.declaration) ? n.declaration : null };
+      if (n.type === 'ExportDefaultDeclaration' && b.link.name === 'default') return n.declaration.type === 'Identifier' ? mod.scope.find(n.declaration.name) : (n.whole ??= { mod, inits: isFn(n.declaration) ? [] : [{ node: n.declaration }], fn: isFn(n.declaration) ? n.declaration : null });
     }
     return mod.scope.names.get(b.link.name) ?? b;
   }
-  const lookup = (id) => follow(id.scope?.find(id.name));
+  /** Is this a function of the program itself (not of a helper, not of a package)? */
+  function isProgram(callee) {
+    const root = callee.type === 'MemberExpression' ? callee.object : callee;
+    const link = root.type === 'Identifier' ? root.scope?.find(root.name)?.link : null;
+    const to = link && resolveSpec(modOf(root).file, link.spec, files);
+    return !!to && !HELPER.test(to);
+  }
+  /** What a name stands for; also `all.name` after `import * as all`. */
+  const lookup = (n) => {
+    if (n.type === 'Identifier') return follow(n.scope?.find(n.name));
+    if (n.type !== 'MemberExpression' || n.computed || n.object.type !== 'Identifier') return null;
+    const b = n.object.scope?.find(n.object.name);
+    return b?.link?.name === '*' ? follow({ mod: b.mod, link: { spec: b.link.spec, name: n.property.name } }) : null;
+  };
   /** The name a function was imported under. One of the test's own is not the one of the file system. */
   const named = (id) => { const b = id.scope.find(id.name); return b?.fn ? '' : b?.link?.name ?? id.name; };
   const nameOf = (callee) => callee.type === 'Identifier' ? named(callee) : callee.type === 'MemberExpression' && !callee.computed ? callee.property.name : '';
@@ -193,6 +222,8 @@ export function treeWide(file, files, readText, parsed = new Map()) {
       }
       case 'MemberExpression': {
         const meta = src.object.type === 'MetaProperty' && src.property.name;
+        const of = lookup(n);
+        if (of?.inits?.length && !of.fn) return sofar(of);
         const at = REPO + '/' + modOf(n).file;
         if (meta === 'url') return text('file://' + at).strs.size ? { ...text('file://' + at), repo: true } : unknown();
         if (meta === 'filename') return text(at);
@@ -213,7 +244,7 @@ export function treeWide(file, files, readText, parsed = new Map()) {
     if (name === 'dirname') return combine(args, (s) => path.posix.dirname(s));
     if (name === 'URL' && args.length === 2) return combine(args, (a, b) => decodeURIComponent(new URL(a, b).href));
     if (['fileURLToPath', 'URL', 'realpathSync', 'realpath', 'String', 'normalize', 'toString'].includes(name) && args.length) return combine(args.slice(0, 1), plain);
-    const b = n.callee.type === 'Identifier' ? lookup(n.callee) : null;
+    const b = lookup(n.callee);
     if (b?.fn) return sofar(b.fn);
     // An unknown function: what it answers may hold what it was given, and what it is a method of.
     const given = join([...args, ...(n.callee.type === 'MemberExpression' ? [value(n.callee.object)] : [])]);
@@ -240,14 +271,14 @@ export function treeWide(file, files, readText, parsed = new Map()) {
   function use(node) {
     if (used.has(node)) return;
     used.add(node);
-    if (node.type === 'Identifier' && node.scope) {
+    if ((node.type === 'Identifier' || node.type === 'MemberExpression') && node.scope) {
       const b = lookup(node);
       if (b?.fn) { load(b.mod.file); use(b.fn); }
-      for (const i of b?.inits ?? []) if (b.mod.file !== file) use(i.node);
+      for (const i of b?.inits ?? []) if (b.mod.file !== file && HELPER.test(b.mod.file)) use(i.node);
     }
     if (node.type === 'CallExpression') {
       calls.push(node);
-      const b = node.callee.type === 'Identifier' ? lookup(node.callee) : null;
+      const b = lookup(node.callee);
       if (b?.fn) pass(b.fn, node.arguments);
       // [..].map((dir) => ..): the callback gets the entries
       if (node.callee.type === 'MemberExpression') for (const cb of node.arguments) {
@@ -263,12 +294,18 @@ export function treeWide(file, files, readText, parsed = new Map()) {
     }
   }
   use(load(file).ast);
-  for (let n = -1; n !== used.size;) { n = used.size; for (const m of [...mods.values()]) if (m.file !== file) for (const top of m.ast.body) if (['ExpressionStatement', 'IfStatement'].includes(top.type)) use(top); }
+  for (let n = -1; n !== used.size;) { n = used.size; for (const m of [...mods.values()]) if (m.file !== file && HELPER.test(m.file)) for (const top of m.ast.body) if (['ExpressionStatement', 'IfStatement'].includes(top.type)) use(top); }
 
   const ROLES = [LISTS, COPIES, READS, STARTS];
   const telling = calls.filter((c) => c.arguments.length && ROLES.some((set) => set.has(nameOf(c.callee))));
+  // The program's own functions are not read, so a folder of ours that is handed to one counts as listed there.
+  const handed = calls.filter((c) => c.arguments.length && !telling.includes(c) && isProgram(c.callee));
   const cwdOf = (c) => c.arguments.at(-1).type === 'ObjectExpression' ? c.arguments.at(-1).properties.find((p) => p.key?.name === 'cwd')?.value : null;
-  settle(telling.flatMap((c) => [...c.arguments.slice(0, 2), cwdOf(c)]).filter(Boolean));
+  settle([...telling.flatMap((c) => [...c.arguments.slice(0, 2), cwdOf(c)]), ...handed.flatMap((c) => c.arguments)].filter(Boolean));
+  for (const c of handed) for (const v of c.arguments.map(value)) {
+    const dirs = v.repo ? at({ strs: [...v.strs].filter((s) => plain(s).startsWith(REPO + '/')) }).filter((p) => p !== '.' && !files.has(p) && [...files].some((f) => f.startsWith(p + '/'))) : [];
+    if (dirs.length) found.add('hands the program ' + [...new Set(dirs)].slice(0, 4).join(', '));
+  }
   for (const c of telling) {
     const name = nameOf(c.callee), first = value(c.arguments[0]);
     if (LISTS.has(name) && inRepo(first)) say('lists', first);

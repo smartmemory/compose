@@ -50,6 +50,17 @@ test('what counts: a folder, a copy, Git, npm, a helper that lists, a helper tha
   assert.deepEqual(found("import { spawn } from 'node:child_process'; spawn('node', ['server/index.js']); for (const r of app._router.stack) ask(r);"), ['starts the server and walks every mounted route']);
 });
 
+test('a folder named by the program or handed to it counts; what the program lists by itself does not', () => {
+  const program = { 'lib/folders.js': FS + "export const PRESETS = 'presets'; export const lists = () => readdirSync('lib'); if (process.argv[2]) readdirSync('server');" };
+  assert.deepEqual(found(FS + "import { PRESETS } from '../lib/folders.js'; readdirSync(PRESETS);", program), ['lists presets']);
+  assert.deepEqual(found(FS + "import * as folders from '../lib/folders.js'; readdirSync(join(folders.PRESETS, 'one'));", program), ['lists presets/one']);
+  const at = (folder) => "import { lists } from '../lib/folders.js'; import { fileURLToPath } from 'node:url'; lists(fileURLToPath(new URL('../" + folder + "', import.meta.url)));";
+  assert.deepEqual(found(at('presets'), { ...program, 'presets/one.json': '{}' }), ['hands the program presets']);
+  assert.deepEqual(found(at('presets/one.json'), { ...program, 'presets/one.json': '{}' }), [], 'one file is named, no folder');
+  assert.deepEqual(found(at(''), program), [], 'the whole checkout is only where it works');
+  assert.deepEqual(found("import { lists, PRESETS } from '../lib/folders.js'; lists(PRESETS);", program), []);
+});
+
 test('what does not count: a folder the test made, one named file, an unused helper', () => {
   assert.deepEqual(found(FS + "const dir = mkdtempSync(join(tmpdir(), 'x-')); readdirSync(join(dir, 'docs')); cpSync(dir, dir + '-copy', { recursive: true });"), []);
   assert.deepEqual(found(HERE + "import { readFileSync } from 'node:fs'; readFileSync(join(ROOT, 'lib/x.js'));"), []);

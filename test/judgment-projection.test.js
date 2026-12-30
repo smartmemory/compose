@@ -1,3 +1,4 @@
+// tree-wide: reads every file under test/fixtures/judgment-ledger
 /**
  * test/judgment-projection.test.js — GOV-COMPOSE-SEAM-1 step 1 P4.
  *

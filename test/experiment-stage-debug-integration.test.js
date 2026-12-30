@@ -1,3 +1,4 @@
+// tree-wide: lists folders under test/fixtures/stage-grading, through lib/archetypes/debug.js
 /**
  * experiment-stage-debug-integration.test.js — G2 stage runner x G3 debug archetype (COMP-STAGE-GRADING-3-INTEG).
  *
