@@ -109,6 +109,20 @@ describe('Build-all / GSD routes (PARITY-8)', () => {
     assert.equal(res.body.started, 3);
   });
 
+  test('a completed batch without skips returns the same result as its stored receipt', async () => {
+    const built = ['COMP-X-3'];
+    server = await listen(makeApp({ runBuildAll: async () => ({ built }), getDataDir: () => join(project, '.compose/data') }));
+    const res = await request(server, '/api/build/start', {
+      headers: { 'x-compose-token': TOKEN }, body: { mode: 'all', features: built },
+    });
+    assert.equal(res.status, 200);
+    const expected = { state: 'ended', outcome: 'complete', built, failed: [], skipped: [], busy: [] };
+    assert.deepEqual(res.body.startResult, expected);
+    const status = await request(server, '/api/build/start-status?request=' + res.body.request, { method: 'GET' });
+    assert.equal(status.status, 200);
+    for (const [key, value] of Object.entries(expected)) assert.deepEqual(status.body.receipt[key], value, key);
+  });
+
   test('mode=all returns {ok:true} when runBuildAll resolves undefined', async () => {
     server = await listen(makeApp({
       runBuildAll: async () => undefined,

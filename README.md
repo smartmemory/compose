@@ -177,9 +177,11 @@ Choose **Load lesson history** in Fleet → Process to inspect local Stratum gui
 
 Commit the code you want a build to see first. Compose starts from the selected branch's committed revision in a private local clone. Staged changes, new files, other edits and your Git stash stay in the original project. The saved work description and selected design documents supply the build instructions.
 
-Use **Batch build → Build all open features** to review the order and choose what to include. Unchecking a prerequisite leaves its dependents out. Select them again explicitly if you change your mind. For long lists, search without losing your selection and use **Selected only** to check the final list. A table without declared dependencies keeps its original order. You can inspect the full order in a terminal with `compose build --all --dry-run`.
+Use **Batch build → Build all open features** to review the order and choose what to include. Unchecking a prerequisite leaves its dependents out. Expand the omitted count to see which ones. Select them again explicitly if you change your mind. A table without declared dependencies keeps its original order. You can inspect the full order in a terminal with `compose build --all --dry-run`.
 
-If the reply is lost, open **Past builds → Earlier starts** in the same tab. Compose looks up the original request and shows the reason for each skipped feature when recorded. A request can arrive after its first lookup. Wait for the receipt before starting another batch. Stopping the lookup only dismisses the reminder.
+Typing a search leaves your choices alone. **Select matches** replaces them with eligible matches across all pages. A matching feature that needs an unselected prerequisite stays out. Clear the search to add that prerequisite, then choose the feature. Use **Selected only** to check the final list.
+
+If the reply is lost, open **Past builds → Earlier starts** in the same tab. Compose looks up the original request and shows the reason for each skipped feature when recorded. A request can arrive after its first lookup. Wait for the receipt before starting another batch. **Check request details → Stop checking this request** dismisses the reminder and leaves the original build alone.
 
 **Build all** rechecks each item against your confirmation before starting it. Mark a feature `PARKED` or `BLOCKED` in the generated roadmap before preview or while another item builds. Compose keeps the mark in its row, section or named heading when a build finishes or another feature is filed during the run. Removing a confirmed row or section also stops that item. Independent work can continue while the confirmed order and prerequisites still hold.
 

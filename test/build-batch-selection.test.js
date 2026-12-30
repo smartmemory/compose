@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { batchSelection, buildAllPayload } from '../src/components/cockpit/buildAllGsdControlState.js';
+import { batchRows, batchSelection, buildAllPayload, droppedChoices } from '../src/components/cockpit/buildAllGsdControlState.js';
 import { hideInFailures } from '../lib/mask-secrets.js';
 
 const row = (n, ...prerequisites) => ({ code: 'SYNC-' + n, prerequisites, sourceRevision: String(n).repeat(64) });
@@ -22,6 +22,31 @@ test('choosing a later task never adds its dependencies and does not move an ind
 
 test('table order is not a declaration that a skipped row is a prerequisite', () => {
   assert.deepEqual(select([5, 4, 2], 'legacy-order').order, [order[1], order[3], order[4]]);
+});
+
+test('the omitted count includes indirect dependents and excludes things never selected', () => {
+  const wanted = new Set(['SYNC-2', 'SYNC-3', 'SYNC-4', 'SYNC-5']);
+  const result = droppedChoices(batchSelection({ order, policy: 'declared' }, wanted), wanted);
+  assert.deepEqual(result.missing, ['SYNC-1']);
+  assert.deepEqual(result.dropped, [
+    { code: 'SYNC-3', needs: ['SYNC-1'] },
+    { code: 'SYNC-4', needs: ['SYNC-1'] },
+    { code: 'SYNC-5', needs: ['SYNC-3', 'SYNC-4'] },
+  ]);
+  wanted.delete('SYNC-5');
+  assert.equal(droppedChoices(batchSelection({ order, policy: 'declared' }, wanted), wanted).dropped.length, 2);
+  assert.deepEqual(droppedChoices(select([], 'legacy-order'), wanted), { dropped: [], missing: [] });
+});
+
+test('matching is independent of pagination, held rows and the current selection', () => {
+  const plan = { order, policy: 'declared', leftOut: [{ code: 'PARK-1', why: 'blocked by SYNC-1' }] };
+  const chosen = select([1, 3]);
+  const filter = onlySelected => batchRows(plan, chosen, { search: '  sync-1 ', onlySelected });
+  assert.deepEqual(filter(false).ready, [order[0], order[2], order[3]]);
+  assert.deepEqual(filter(false).held, plan.leftOut);
+  assert.deepEqual(filter(true).ready, chosen.order);
+  assert.deepEqual(filter(true).held, []);
+  assert.deepEqual(batchRows({ ...plan, policy: 'legacy-order' }, chosen, { search: 'SYNC-1' }).ready, [order[0]]);
 });
 
 test('skip details protect failure text while leaving the feature and revision identifiable', () => {

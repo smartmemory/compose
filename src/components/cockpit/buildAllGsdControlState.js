@@ -142,3 +142,24 @@ export function batchSelection({ order, policy }, wanted) {
   }
   return { order: chosen, ranks, holds };
 }
+
+/** Searches leave the selection alone. Select matches uses all matching candidates before pagination. */
+export function batchRows({ order, leftOut, policy }, review, { search, onlySelected }) {
+  const term = search.trim().toLowerCase();
+  const matches = row => !term || [row.code, row.title, row.why, ...(policy === 'declared' ? row.prerequisites ?? [] : [])]
+    .some(value => value?.toLowerCase().includes(term));
+  const ready = (onlySelected ? review.order : order).filter(matches);
+  const held = onlySelected ? [] : leftOut.filter(matches);
+  return { term, ready, held };
+}
+
+/** Count displaced choices once. For a chain, explain which missing prerequisite caused the cascade. */
+export function droppedChoices({ holds }, wanted) {
+  const dropped = [], missing = new Set();
+  for (const [code, needs] of holds) {
+    if (!wanted.has(code)) continue;
+    dropped.push({ code, needs });
+    for (const dependency of needs) if (!wanted.has(dependency)) missing.add(dependency);
+  }
+  return { dropped, missing: [...missing] };
+}

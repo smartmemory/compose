@@ -169,7 +169,7 @@ export function startWords({ state, lost, receipt }, { withDetails = false } = {
     case 'checking': return missed + 'Looking up what became of it…';
     case 'running': return missed + 'It is running. A second start is not possible until it has ended.';
     case 'unproven': return missed + 'It cannot be told yet whether it is still running. A second start is not possible until that is known.';
-    case 'awaiting-batch': return missed + 'No batch receipt yet. The original request may still arrive. Compose will check again without starting a second batch.';
+    case 'awaiting-batch': return missed + 'No batch receipt yet. The original request may still arrive. Compose will check again without starting a second batch. To end the lookup, open “Check request details” and choose “Stop checking this request”. This leaves the build alone.';
     case 'unknown': return missed + 'Compose has no record of it, so nothing was started. You can start again.';
     case 'interrupted': return missed + 'Compose was closed before this start came to its end. Nothing was started again by itself. You can start again.';
     case 'refused': return missed + 'It was not started. ' + (failureWords(receipt?.reason)?.text ?? 'No reason is recorded.');

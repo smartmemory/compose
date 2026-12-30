@@ -98,7 +98,18 @@ test('P78 phone selection uses the CLI order and never adds unchosen prerequisit
     }
     await expect(confirm(page)).toHaveText('Build 2 features');
     await expect(page.getByTestId('build-all-list')).toContainText('Needs SHOP-1');
+    const explanation = page.getByText('2 items left out because they need SHOP-1.');
+    await expect(explanation).toBeVisible();
+    await explanation.click();
+    const affected = page.getByRole('list', { name: 'Features left out by this selection' });
+    await expect(affected.getByRole('listitem')).toHaveText(['SHOP-2 needs SHOP-1', 'SHOP-3 needs SHOP-2']);
     await page.screenshot({ path: info.outputPath('held.png') });
+    await box(page, 1).check();
+    await expect(explanation).toHaveCount(0);
+    await expect(box(page, 2)).toBeEnabled();
+    await expect(box(page, 2)).not.toBeChecked();
+    await expect(box(page, 3)).not.toBeChecked();
+    await expect(confirm(page)).toHaveText('Build 3 features');
     await page.getByRole('button', { name: 'Clear selection' }).click();
     await expect(confirm(page)).toBeDisabled();
     await box(page, 4).check();
@@ -185,6 +196,7 @@ test('P78 a first lookup ahead of the POST keeps the original batch pending', as
     await confirm(page).click();
     const entry = page.getByRole('region', { name: 'Earlier starts' }).first();
     await expect(entry).toContainText('No batch receipt yet.');
+    await expect(entry.getByRole('status').first()).toContainText(/Check request details.*Stop checking this request.*leaves the build alone/);
     expect(sent).toEqual([]);
     expect(reads.length).toBeGreaterThan(0);
     await page.getByTestId('header-overflow-trigger').click();
@@ -222,6 +234,40 @@ test('P78 a large review at 320px keeps the selected work when searching beyond 
     await page.screenshot({ path: info.outputPath('large.png') });
     await page.getByTestId('dialog-cancel').click();
     expect(sent).toEqual([]);
+  }, 60);
+});
+
+test('P78 Select matches replaces the batch with eligible search results across all pages', async ({ page }) => {
+  await run(page, 320, async ({ sent, show }) => {
+    const plan = await show();
+    const panel = page.getByTestId('batch-review');
+    const search = panel.getByRole('searchbox');
+    const select = panel.getByRole('button', { name: 'Select matches' });
+    await box(page, 1).uncheck();
+    await expect(panel).toContainText('2 items left out because they need SHOP-1.');
+    await search.fill('parked');
+    await expect(select).toBeDisabled();
+    await expect(confirm(page)).toHaveText('Build 62 features');
+    await search.fill('Export reports');
+    await select.click();
+    await expect(panel).toContainText('1 item left out because it needs SHOP-2.');
+    await expect(confirm(page)).toBeDisabled();
+    await search.fill('Reconcile activity');
+    await select.click();
+    await expect(panel.getByRole('checkbox', { checked: true })).toHaveCount(50);
+    await expect(confirm(page)).toHaveText('Build 60 features');
+    await search.fill('Reconcile activity 12');
+    await expect(confirm(page)).toHaveText('Build 60 features');
+    await select.click();
+    await expect(confirm(page)).toHaveText('Build 1 feature');
+    await expect(box(page, 18)).toBeChecked();
+    await expect.poll(() => panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    const response = page.waitForResponse(r => new URL(r.url()).pathname === '/api/build/start' && r.request().method() === 'POST');
+    await confirm(page).click();
+    expect((await response).status()).toBe(200);
+    expect(sent).toHaveLength(1);
+    expect(sent[0].features).toEqual(['SHOP-18']);
+    expect(sent[0].revisions).toEqual([plan.order.find(row => row.code === 'SHOP-18').sourceRevision]);
   }, 60);
 });
 

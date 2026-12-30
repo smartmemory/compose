@@ -16,7 +16,7 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 - Recover a local feature created or updated as a project opens, even if the system misses the first file notification. You no longer need to save again or reload the project.
 
-- Choose features in Build all, see which dependents need them and check just the selected rows on a long roadmap. After a lost reply, Past builds follows the same request and keeps the reasons for each skipped feature.
+- In Build all, use **Select matches** to replace the current selection with eligible search results across all pages. Expand the count of omitted features to see which prerequisites they need. After a lost reply, Past builds shows how to stop checking the request and keeps the recorded reasons for skipped features.
 
 - [Build all](README.md#what-a-code-build-uses) names the row, section or heading in a hold reason only when another part of the roadmap disagrees.
 

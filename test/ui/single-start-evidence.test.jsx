@@ -8,10 +8,10 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { getSensitiveToken, setSensitiveToken } from '../../src/lib/compose-api.js';
 import { getWorkspaceId, setWorkspaceId } from '../../src/lib/wsFetch.js';
-import { forgetStart } from '../../src/lib/startReceipts.js';
+import { forgetStart, look, noteStart, useStartReceipts } from '../../src/lib/startReceipts.js';
 import StartBuildPopover from '../../src/components/vision/StartBuildPopover.jsx';
 import BuildAllGsdControl from '../../src/components/cockpit/BuildAllGsdControl.jsx';
 import { DialogProvider } from '../../src/components/ui/DialogProvider.jsx';
@@ -21,6 +21,7 @@ import { useActiveBuild } from '../../src/mobile/hooks/useActiveBuild.js';
 
 const load = createRequire(join(process.cwd(), 'package.json'));
 const { attachBuildRoutes } = load('./server/build-routes.js');
+const { recordBuildStart } = load('./lib/build-start-receipts.js');
 const { attachBuildWorkReadRoutes } = load('./server/build-work-read.js');
 const { claimBuildStart } = load('./lib/build-start-claim.js');
 const { capture } = load('./lib/roadmap-reader/snapshot.js');
@@ -80,6 +81,74 @@ async function project(t) {
   setWorkspaceId('test-single');
   return { root, sent, change };
 }
+
+// Switch the active workspace after the real response body has arrived.
+// Each check must stop before the next read, the review, or the submission.
+for (const stage of ['all-check', 'work-start', 'confirm']) {
+  it('cancels Build all on a project change after ' + stage, async t => {
+    await project(t);
+    const send = globalThis.fetch;
+    const paths = [];
+    globalThis.fetch = async (url, options) => {
+      const path = String(url).split('?')[0];
+      paths.push(path);
+      const response = await send(url, options);
+      if (path === '/api/build/' + stage) {
+        const read = response.json.bind(response);
+        response.json = async () => {
+          const body = await read();
+          setWorkspaceId('test-other');
+          return body;
+        };
+      }
+      return response;
+    };
+    render(<DialogProvider><BuildAllGsdControl /></DialogProvider>);
+    fireEvent.click(screen.getByTestId('build-all-gsd-trigger'));
+    fireEvent.click(screen.getByTestId('build-all-submit'));
+    if (stage === 'confirm') {
+      const yes = await screen.findByTestId('dialog-confirm');
+      setWorkspaceId('test-other');
+      fireEvent.click(yes);
+    }
+    await screen.findByText('The project changed. Review Build all again in the current project.');
+    expect(screen.queryByTestId('batch-review')).toBeNull();
+    expect(paths).toEqual(stage === 'all-check' ? ['/api/build/all-check'] :
+      ['/api/build/all-check', '/api/build/work-start']);
+  });
+}
+
+it('a slow missing lookup cannot replace a newer completed batch receipt', async t => {
+  const { root } = await project(t);
+  const request = noteStart({ mode: 'all' });
+  const workspace = getWorkspaceId();
+  const row = { request, workspace, mode: 'all' };
+  const view = renderHook(useStartReceipts);
+  const send = globalThis.fetch;
+  const readings = [];
+  // Hold the first real response until the new receipt has been read.
+  globalThis.fetch = async (url, options) => {
+    const response = await send(url, options);
+    readings.push((await response.clone().json()).state);
+    if (readings.length === 1) {
+      recordBuildStart(root, workspace, request, { mode: 'all', features: ['TASK-1'] })
+        .end({ state: 'ended', outcome: 'complete', built: ['TASK-1'], skipped: [], failed: [], busy: [] });
+      await look(row);
+    }
+    return response;
+  };
+  try {
+    await act(() => look(row));
+    expect(readings).toEqual(['unknown', 'ended']);
+    expect(view.result.current.rows.find(r => r.request === request)).toMatchObject({
+      state: 'ended', receipt: { outcome: 'complete', built: ['TASK-1'] },
+    });
+    expect(view.result.current.held({ mode: 'all' })).toBe(false);
+  } finally {
+    view.unmount();
+    forgetStart(request);
+  }
+});
 
 it('shows which disputed links still count, then refuses a changed desktop start', async t => {
   const { root, change, sent } = await project(t);
