@@ -177,7 +177,7 @@ Choose **Load lesson history** in Fleet → Process to inspect local Stratum gui
 
 Commit the code you want a build to see first. Compose starts from the selected branch's committed revision in a private local clone. Staged changes, new files, other edits and your Git stash stay in the original project. The saved work description and selected design documents supply the build instructions.
 
-**Build all** rechecks each item against your confirmation before starting it. To put a later item on hold during a run, park it on the roadmap page or run `compose roadmap set-status <CODE> PARKED`. When a step finishes, Compose can regenerate `ROADMAP.md` from the feature records. That can erase a status you typed in the file or restore a row you deleted, letting the item start. [Build all checks](docs/features/COMP-V21-GRAPH/plan.md).
+**Build all** rechecks each item against your confirmation before starting it. During a run, you can mark a later item `PARKED` or `BLOCKED` in the generated `ROADMAP.md`, or remove its row or section. Compose keeps that edit through subsequent completions, skips the affected item and its dependents, and records why. Independent items can continue. The edit applies to this run. To keep a hold in the feature record for future runs, use the roadmap page or `compose roadmap set-status <CODE> PARKED`. [Build all checks](docs/features/COMP-V21-GRAPH/plan.md).
 
 The build prints its folder and starting revision. A server already running in the project can still show the original code. Ports and databases may be shared. Check which copy a server is using before relying on a browser test.
 
