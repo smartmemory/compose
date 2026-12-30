@@ -39,10 +39,10 @@ async function localRoutes() {
 }
 const attach = await localRoutes();
 
-async function start(t, cwd, confirmation, edit, { when = 'TEST-1', during, each } = {}) {
+async function start(t, cwd, confirmation, edit, { when = 'TEST-1', during, each, after } = {}) {
   const app = express();
   const started = [];
-  jobs.set(cwd, { started, edit, when, during, each });
+  jobs.set(cwd, { started, edit, when, during, each, after });
   const prior = process.env.COMPOSE_API_TOKEN;
   process.env.COMPOSE_API_TOKEN = 'test-build-all-only';
   t.after(() => {
@@ -70,6 +70,27 @@ async function start(t, cwd, confirmation, edit, { when = 'TEST-1', during, each
 }
 
 const tableRow = '| 2 | TEST-2 | Work on TEST-2 | PLANNED |';
+test('a label and progress edit between real completions keeps the original approved instructions', async t => {
+  const { cwd, confirmation } = writerProject(t, { layout: 'table' });
+  const instructions = new Map();
+  const after = code => {
+    if (code !== 'TEST-1') return;
+    const before = read(cwd, 'ROADMAP.md');
+    const text = before.replace('Work on TEST-2 | PLANNED', 'Reworded label | PLANNED')
+      .replace('Work on TEST-3 | PLANNED', 'Work on TEST-3 | IN_PROGRESS');
+    assert.match(text, /Reworded label/);
+    assert.match(text, /TEST-3 \| IN_PROGRESS/);
+    put(cwd, 'ROADMAP.md', text);
+  };
+  const { started, receipt } = await start(t, cwd, confirmation, undefined, {
+    after, each: (code, description) => instructions.set(code, description),
+  });
+  assert.deepEqual(started, confirmation.features);
+  assert.equal(instructions.get('TEST-2'), 'Work on TEST-2');
+  assert.deepEqual(receipt.skipped, []);
+  assert.equal(receipt.outcome, 'complete');
+  assert.equal(load(cwd, 'TEST-3').status, 'COMPLETE');
+});
 const section = '### TEST-2 — Work on TEST-2\n**Status:** PLANNED\nNotes for TEST-2';
 for (const [label, layout, filed, before, status] of [
   ['park only the named heading', 'named phases', true, '## TEST-2 — Work on TEST-2 (TEST-2) — PLANNED', 'PARKED'],

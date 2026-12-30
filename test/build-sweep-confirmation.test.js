@@ -128,7 +128,7 @@ test('a new displayed status needs confirmation even when the underlying record 
   assert.equal(start(), null);
 });
 
-test('only an exact rendering of the confirmed record can replace displayed text after completion', t => {
+test('only an active batch may keep going on row wording and only with its reviewed record', t => {
   const cwd = setup(t);
   record(cwd, 'TEST-2', { description: 'Text from the record' });
   const before = planBuildAll({ cwd });
@@ -143,7 +143,12 @@ test('only an exact rendering of the confirmed record can replace displayed text
   const built = new Map([['TEST-1', 'PLANNED']]);
   assert.equal(check(built), null);
   putText('Another requirement');
+  assert.equal(check(built), null, 'a label edit cannot change the accepted task');
+  assert.match(check(), /changed.*review/i, 'a new start cannot reuse that confirmation');
+  put(cwd, 'docs/features/TEST-2/plan.md', 'A new plan');
   assert.match(check(built), /changed.*review/i);
+  rmSync(join(cwd, 'docs/features/TEST-2/plan.md'));
+  assert.equal(check(built), null);
   record(cwd, 'TEST-2', { description: 'Another requirement' });
   assert.match(check(built), /changed.*review/i, 'a newly matching record is not the approved one');
   record(cwd, 'TEST-2', { description: 'Text from the record' });
