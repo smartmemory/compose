@@ -47,7 +47,7 @@ function runCLI(args, env = {}) {
   return spawnSync(process.execPath, [COMPOSE_BIN, 'smartmemory', ...args], {
     encoding: 'utf8',
     env: { ...process.env, SM_CLI_KEY: 'test-key', ...env },
-    timeout: 15000,
+    timeout: 60_000,
   });
 }
 

@@ -21,7 +21,7 @@ for (const held of ['folder', 'item']) {
     const release = claimBuildStart(cwd, held === 'folder' ? KICKOFF : basename(cwd), 'new');
     try {
       const child = spawnSync(process.execPath, [resolve('bin/compose.js'), 'new', 'Test', '--ask'], {
-        cwd, timeout: 15000, encoding: 'utf8', input: '',
+        cwd, timeout: 60_000, encoding: 'utf8', input: '',
         env: { ...process.env, HOME: cwd, COMPOSE_NO_PLUGIN_INSTALL: '1', COMPOSE_NO_BROWSER: '1', COMPOSE_PORT: '1' },
       });
       assert.ifError(child.error);

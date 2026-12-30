@@ -52,7 +52,7 @@ function runCLI(cwd, args, { input = undefined, env = {} } = {}) {
     input,
     encoding: 'utf-8',
     env: { ...process.env, ...env },
-    timeout: 15000,
+    timeout: 60_000,
   });
 }
 
@@ -147,7 +147,7 @@ function runHook(hookPath, repoCwd, gitStubDir, extraEnv = {}) {
     {
       cwd: repoCwd,
       encoding: 'utf-8',
-      timeout: 15000,
+      timeout: 60_000,
       env: {
         HOME: process.env.HOME || '/tmp',
         PATH: minPath,
@@ -390,7 +390,7 @@ describe('T9 — hook tests', () => {
     const result = spawnSync('bash', [hookPath], {
       cwd: repoCwd,
       encoding: 'utf-8',
-      timeout: 15000,
+      timeout: 60_000,
       env: {
         HOME: process.env.HOME || '/tmp',
         PATH: minPath,

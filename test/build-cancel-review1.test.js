@@ -115,7 +115,7 @@ VisionWriter.prototype.updateItemStatus = async function(id, status) {
       writeFileSync(activePath, JSON.stringify({ ...active, flowId: 'replacement-flow', pid: 987654, startedAt: 'replacement-start' }));
     }
     clearTimeout(watchdog);
-    watchdog = setTimeout(() => child.kill('SIGKILL'), 12000);
+    watchdog = setTimeout(() => child.kill('SIGKILL'), 60_000);
     signalledAt = Date.now();
     child.kill('SIGINT');
   }

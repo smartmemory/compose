@@ -18,11 +18,17 @@ export const POLL_DEADLINE_MS = 30_000;
  * A throw from `check` counts as "not yet" unless `rethrow(err)` returns true
  * (use it to abort early, e.g. when the child process under test already died).
  * Throws `Timed out after <ms>: <label>` at the deadline.
+ *
+ * `again` is for a file change that a watch has to report. macOS can lose what is written before a new watch listens, and
+ * can stall for many seconds (measured 2026-12-30: 15 of 20 lost right after the start, 10 s stalls on a settled watch).
+ * It repeats THE SAME change every `againMs` until the condition holds, with a longer deadline. Never repeat with another
+ * kind of change: a product that misses this kind must still fail.
  */
 export async function pollUntil(check, label, {
-  timeoutMs = POLL_DEADLINE_MS, intervalMs = 25, rethrow = () => false,
+  again = null, againMs = 3000, timeoutMs = again ? 3 * POLL_DEADLINE_MS : POLL_DEADLINE_MS, intervalMs = 25, rethrow = () => false,
 } = {}) {
   const deadline = Date.now() + timeoutMs;
+  let repeatAt = Date.now() + againMs;
   for (;;) {
     try {
       const value = await check();
@@ -31,6 +37,7 @@ export async function pollUntil(check, label, {
       if (rethrow(err)) throw err;
     }
     if (Date.now() >= deadline) throw new Error(`Timed out after ${timeoutMs}ms: ${label}`);
+    if (again && Date.now() >= repeatAt) { await again(); repeatAt = Date.now() + againMs; }
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
   }
 }

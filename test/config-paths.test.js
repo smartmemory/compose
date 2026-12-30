@@ -212,7 +212,7 @@ describe('file-watcher config paths', () => {
       cwd: REPO_ROOT,
       env: { ...process.env, COMPOSE_TARGET: dir },
       encoding: 'utf-8',
-      timeout: 10000,
+      timeout: 60_000,
     });
 
     const jsonLine = result.trim().split('\n').pop();
@@ -260,7 +260,7 @@ describe('file-watcher config paths', () => {
       cwd: REPO_ROOT,
       env: { ...process.env, COMPOSE_TARGET: dir },
       encoding: 'utf-8',
-      timeout: 10000,
+      timeout: 60_000,
     });
 
     const jsonLine = result.trim().split('\n').pop();

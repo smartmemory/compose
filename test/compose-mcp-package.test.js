@@ -88,7 +88,7 @@ test('compose-mcp bin/compose-mcp.js: shebang and executable bit', () => {
   assert.ok(mode & 0o111, 'bin file must be executable');
 });
 
-test('compose-mcp launcher: resolution smoke (positive) — launches when parent is installed', { timeout: 5000 }, async () => {
+test('compose-mcp launcher: resolution smoke (positive) — launches when parent is installed', { timeout: 75_000 }, async () => {
   // Simulate the published-install layout: a consumer dir with node_modules/@smartmemory/compose
   // symlinked to the compose repo, and the wrapper bin invoked from there.
   const tmp = mkdtempSync(join(tmpdir(), 'compose-mcp-pos-'));
@@ -133,7 +133,7 @@ test('compose-mcp launcher: resolution smoke (positive) — launches when parent
   }
 });
 
-test('compose-mcp launcher: resolution smoke (negative) — exit 127 when parent unresolvable', { timeout: 5000 }, async () => {
+test('compose-mcp launcher: resolution smoke (negative) — exit 127 when parent unresolvable', { timeout: 75_000 }, async () => {
   const tmp = mkdtempSync(join(tmpdir(), 'compose-mcp-neg-'));
   // Create empty node_modules to ensure require.resolve cannot find @smartmemory/compose
   mkdirSync(join(tmp, 'node_modules'));

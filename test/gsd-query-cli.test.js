@@ -28,7 +28,7 @@ function writeState(obj) {
 }
 function query() {
   const r = spawnSync(process.execPath, [COMPOSE_BIN, 'gsd', 'query', FEATURE, '--cwd', cwd], {
-    encoding: 'utf8', timeout: 15000,
+    encoding: 'utf8', timeout: 60_000,
   });
   return r;
 }

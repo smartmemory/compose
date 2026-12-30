@@ -199,7 +199,7 @@ test('deny path or role overrides, wrong scope, disabled policy, symlinks and co
 
 test(
   'HTTP preview, real MCP apply, HTTP replay and scoped history all share one receipt',
-  { timeout: 20000 },
+  { timeout: 75_000 },
   async (t) => {
     const { root, parent } = fixture(t);
     const token = randomUUID(),

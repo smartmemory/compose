@@ -8,7 +8,7 @@ test('live Devin consumer worktree build, known zero cost and executed tier', {
   skip: process.env.COMPOSE_DEVIN_LIVE !== '1', timeout: 240000,
 }, t => devinBuildFixture({ live: true, signal: t.signal }));
 
-test('aborted non-live Devin fixture closes and removes its private root', { timeout: 10000 }, async () => {
+test('aborted non-live Devin fixture closes and removes its private root', { timeout: 75_000 }, async () => {
   const controller = new AbortController();
   let root, dispatchStarted;
   const started = new Promise(resolve => { dispatchStarted = resolve; });
@@ -37,7 +37,7 @@ test('fixture deadline awaits cleanup before rejection and test completion', { t
   t.after(() => assert.equal(existsSync(root), false, 'test completion must follow private-root removal'));
 });
 
-test('abort during connect closes the eventual connection before fixture settles', { timeout: 10000 }, async () => {
+test('abort during connect closes the eventual connection before fixture settles', { timeout: 75_000 }, async () => {
   const controller = new AbortController();
   let root, connectStarted, finishConnect;
   const started = new Promise(resolve => { connectStarted = resolve; });

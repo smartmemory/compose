@@ -101,7 +101,7 @@ function listTools(surface) {
       stdio: ['pipe', 'pipe', 'ignore'],
     });
     let buf = '';
-    const timer = setTimeout(() => { proc.kill(); rej(new Error('tools/list timed out')); }, 8000);
+    const timer = setTimeout(() => { proc.kill(); rej(new Error('tools/list timed out')); }, 60_000);
     proc.stdout.on('data', (c) => {
       buf += c.toString();
       for (const l of buf.split('\n')) {

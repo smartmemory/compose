@@ -3,8 +3,9 @@ import './helpers/git-env-scrub.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, linkSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import express from 'express';
 import { devinProblem, devinSwitchFile, loadDevinSwitch, plansDevin, requireDevinAllowed } from '../lib/devin-switch.js';
@@ -115,9 +116,14 @@ test('the copy, the record of the build and the history all say that nothing pro
 });
 
 test('a build at work is seen from its private copy, whatever project it belongs to', t => {
+  // A home of its own: tests beside this one have builds at work in the shared one.
+  const shared = process.env.HOME;
+  const home = process.env.HOME = realpathSync(mkdtempSync(join(tmpdir(), 'test_compose_home_')));
+  t.after(() => { if (shared === undefined) delete process.env.HOME; else process.env.HOME = shared; rmSync(home, { recursive: true, force: true }); });
   const root = project(t);
   const work = fixtureWork(t, root);
   const copies = join(work.root, '..', '..');
+  assert.equal(realpathSync(copies), join(home, '.compose', 'builds'));
   assert.equal(buildAtWork(realpathSync(copies)), null);
   const release = claimBuildStart(root, work.code, 'feature');
   try { assert.equal(buildAtWork(realpathSync(copies)), work.code); } finally { release(); }

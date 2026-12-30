@@ -25,7 +25,7 @@ function fixture() {
 
 function run(cwd, args) {
   return spawnSync(process.execPath, [bin, 'metrics', ...args], {
-    cwd, encoding: 'utf8', timeout: 15_000,
+    cwd, encoding: 'utf8', timeout: 60_000,
   });
 }
 

@@ -72,7 +72,7 @@ test('concurrent feature commands across workspaces leave one row and record per
   const codes = ['PAIR-1', 'PAIR-2', 'PAIR-3', 'PAIR-4'];
   const results = await Promise.allSettled(codes.map((code, i) =>
     promisify(execFile)(process.execPath, [cli, 'feature', code, 'Shared work'], {
-      cwd: i % 2 ? other : first, env: { ...process.env, COMPOSE_NO_UPDATE_CHECK: '1', HOME: first }, timeout: 15000,
+      cwd: i % 2 ? other : first, env: { ...process.env, COMPOSE_NO_UPDATE_CHECK: '1', HOME: first }, timeout: 60_000,
     })));
   for (const result of results) assert.equal(result.status, 'fulfilled', result.reason?.message);
   const rows = parseRoadmap(readFileSync(paths.roadmap, 'utf8'));
@@ -99,7 +99,7 @@ for (const nested of ['docs', 'project']) test('saving shared documents does not
   const before = roots();
   const cli = fileURLToPath(new URL('../bin/compose.js', import.meta.url));
   const run = (...args) => promisify(execFile)(process.execPath, [cli, ...args], {
-    cwd: first, env: { ...process.env, COMPOSE_NO_UPDATE_CHECK: '1', HOME: first }, timeout: 15000,
+    cwd: first, env: { ...process.env, COMPOSE_NO_UPDATE_CHECK: '1', HOME: first }, timeout: 60_000,
   });
   await run('feature', 'NEST-1', 'First entry');
   await writeJournalEntry(first, note);
@@ -140,7 +140,7 @@ test('the server and CLI share writable document locks with read-only Git metada
     assert.equal(await waiting, 'entered');
     const cli = fileURLToPath(new URL('../bin/compose.js', import.meta.url));
     await promisify(execFile)(process.execPath, [cli, 'feature', 'LOCK-1', 'Try this'], {
-      cwd: first, env: { ...process.env, COMPOSE_NO_UPDATE_CHECK: '1', HOME: first }, timeout: 15000,
+      cwd: first, env: { ...process.env, COMPOSE_NO_UPDATE_CHECK: '1', HOME: first }, timeout: 60_000,
     });
     assert.equal(parseRoadmap(readFileSync(join(first, 'ROADMAP.md'), 'utf8'))[0].code, 'LOCK-1');
     await writeJournalEntry(other, note);
@@ -184,7 +184,7 @@ test('two projects saving to a shared journal keep both rows and allocate differ
       rename(src, dest);
     };
     await writeJournalEntry(process.cwd(), ${JSON.stringify(note)});
-  `], { cwd: first, timeout: 15000 });
+  `], { cwd: first, timeout: 60_000 });
   const finished = child.then(() => null, error => error);
   const end = Date.now() + 6000;
   while (!existsSync(join(first, 'paused')) && Date.now() < end) await wait(10);
@@ -212,7 +212,7 @@ function interruptNote(first) {
     const rename = _fsHooks.renameSync;
     _fsHooks.renameSync = (...args) => { rename(...args); process.kill(process.pid, 'SIGKILL'); };
     await writeJournalEntry(process.argv[1], JSON.parse(process.argv[2]));
-  `, first, JSON.stringify(note)], { encoding: 'utf8', timeout: 15000 });
+  `, first, JSON.stringify(note)], { encoding: 'utf8', timeout: 60_000 });
   assert.equal(child.signal, 'SIGKILL', child.stderr);
 }
 

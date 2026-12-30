@@ -24,10 +24,11 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 /** Stand-ins under `bin` that add a line to `log`. Git does its work as well. */
 function standIns(bin, log) {
-  const note = name => `#!/bin/sh\n{ printf '%s ' ${name} "$@" | tr '\\n' ' '; echo; } >> '${log}'\n`;
-  const add = (name, rest) => { writeFileSync(join(bin, name), note(name) + rest); chmodSync(join(bin, name), 0o755); };
+  const note = name => `{ printf '%s ' ${name} "$@" | tr '\\n' ' '; echo; } >> '${log}'\n`;
+  // The line in `log` comes last: who sees it can read the names too.
+  const add = (name, rest, before = '') => { writeFileSync(join(bin, name), '#!/bin/sh\n' + before + note(name) + rest); chmodSync(join(bin, name), 0o755); };
   mkdirSync(bin);
-  for (const name of PROGRAMS) add(name, `env | cut -d= -f1 | tr '\\n' ' ' >> '${log}-env'\necho '{}'\n`); // the names, never a value
+  for (const name of PROGRAMS) add(name, "echo '{}'\n", `env | cut -d= -f1 | tr '\\n' ' ' >> '${log}-env'\n`); // the names, never a value
   add('git', `exec '${execFileSync('which', ['git'], { encoding: 'utf8' }).trim()}' "$@"\n`);
   symlinkSync(process.execPath, join(bin, 'node'));
   writeFileSync(log, '');
@@ -77,6 +78,14 @@ function contents(folders) {
 }
 const differences = (a, b, base) => [...new Set([...a.keys(), ...b.keys()])].filter(name => a.get(name) !== b.get(name)).map(name => 'wrote ' + name.slice(base.length + 1));
 
+/** Removes `folder`. A stand-in the server started can outlive it by a moment and add a file meanwhile, so that alone is tried again. */
+export async function removeFolder(folder) {
+  for (let left = 25; ; left--) {
+    try { return rmSync(folder, { recursive: true, force: true }); } catch (error) { if (error.code !== 'ENOTEMPTY' || !left) throw error; }
+    await pause(200);
+  }
+}
+
 /** Answers for the agent server and for the wiki. */
 async function neighbour(t) {
   const server = createServer((_req, res) => { res.setHeader('content-type', 'application/json'); res.end('{"ok":true,"id":"made-up"}'); }).listen(0, '127.0.0.1');
@@ -85,7 +94,7 @@ async function neighbour(t) {
   return server.address().port;
 }
 
-async function start(t, base, agentPort, openAgain) {
+async function start(stops, base, agentPort, openAgain) {
   const probe = createServer().listen(0, '127.0.0.1');
   await once(probe, 'listening');
   const { port } = probe.address();
@@ -96,7 +105,7 @@ async function start(t, base, agentPort, openAgain) {
       AGENT_PORT: String(agentPort), COMPOSE_PACKAGED_UI: '1', MADE_UP_WIKI_TOKEN: 'made-up', COMPOSE_HOST: '127.0.0.1', COMPOSE_API_TOKEN: KEY, CC_PROJECTS_ROOT: at('home/records'), COMPOSE_TEST_ROUTES: at('routes.json'), COMPOSE_TEST_STARTED: at('started'), COMPOSE_TEST_OPEN_AGAIN: openAgain ?? '' } });
   let said = '';
   for (const out of [child.stdout, child.stderr]) out.on('data', chunk => { said += chunk; });
-  t.after(async () => { if (child.exitCode === null) { child.kill('SIGTERM'); await once(child, 'exit'); } });
+  stops.push(async () => { if (child.exitCode === null && child.signalCode === null) { child.kill('SIGTERM'); await once(child, 'exit'); } });
   for (let left = 300; !existsSync(at('routes.json')); left--) {
     if (!left || child.exitCode !== null) throw new Error('The server did not start: ' + said.slice(-2000));
     await pause(100);
@@ -118,14 +127,16 @@ async function request(url, method, path, body, headers) {
 /** A running server with work, an open approval, a build folder and a session that has enough in it for a journal entry. */
 export async function everyRouteServer(t, { openAgain } = {}) {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'every-route-')));
-  t.after(() => rmSync(base, { recursive: true, force: true }));
+  // Clean-up runs in the order it was registered: the server stops first, or it still writes while its folder goes.
+  const stops = [];
+  t.after(async () => { for (const stop of stops) await stop(); await removeFolder(base); });
   const [root, home] = [join(base, 'project'), join(base, 'home')];
   for (const name of ['project', 'home', 'tmp']) mkdirSync(join(base, name));
   standIns(join(base, 'bin'), join(base, 'started'));
   const agentPort = await neighbour(t);
   fillProject(root, home, 'http://127.0.0.1:' + agentPort);
   const work = buildFolder(root, home);
-  const { url, said } = await start(t, base, agentPort, openAgain);
+  const { url, said } = await start(stops, base, agentPort, openAgain);
   let named = {};
   const asPerson = async (method, path, body) => {
     const { status, text } = await request(url, method, path, body, { ...named, 'x-compose-token': KEY });

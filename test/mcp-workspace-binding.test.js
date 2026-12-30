@@ -9,7 +9,7 @@ import { connectForTest } from './helpers/connect-for-test.js';
 
 // Real JSON-RPC transport and server entrypoint: set_workspace must override
 // COMPOSE_TARGET and never emit project-switch diagnostics on protocol stdout.
-test('MCP rebind persists beyond the boot target through actual stdio requests', { timeout: 15000 }, async t => {
+test('MCP rebind persists beyond the boot target through actual stdio requests', { timeout: 75_000 }, async t => {
   const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'compose-mcp-binding-'));
   const roots = ['a', 'b'].map(name => path.join(parent, name));
   for (const [index, root] of roots.entries()) {

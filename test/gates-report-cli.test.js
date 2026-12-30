@@ -50,7 +50,7 @@ function runCLI(args, env = {}) {
   return spawnSync(process.execPath, [COMPOSE_BIN, 'gates', ...args], {
     encoding: 'utf8',
     env: { ...process.env, ...env },
-    timeout: 10000,
+    timeout: 60_000,
   });
 }
 

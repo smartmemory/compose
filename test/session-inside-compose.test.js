@@ -36,8 +36,11 @@ test('a session inside Compose keeps its place in the list, its work and its jou
   session(server, 'inside-1', { transcript: join(server.home, 'other/secret') });
   const listed = await history(server, 'inside-1');
   assert.deepEqual([listed.featureCode, listed.attemptId, listed.toolCount], [CODE, 'attempt-1', 24]);
-  const found = await server.changes(500);
-  const journal = found.filter(what => what.includes('developer journal entry'));
+  // The journal entry is a program of its own. A busy computer starts it late, so wait for it and not for a fixed time.
+  const isJournal = what => what.includes('developer journal entry');
+  const found = [];
+  for (let left = 20; left && !found.some(isJournal); left--) found.push(...await server.changes(500));
+  const journal = found.filter(isJournal);
   assert.equal(journal.length, 1, found.join('\n'));
   assert.ok(journal[0].includes(join(server.home, 'records/some-project/inside-1.jsonl')), journal[0]);
   // The copy in the folder of the work is the record that the server found, whatever file the caller named.

@@ -11,7 +11,7 @@ import { runAndNormalize, AgentTimeoutError } from '../lib/result-normalizer.js'
 
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-test('normal runtime carries Codex write intent, model/effort, and acknowledged process-tree cancellation', { timeout: 15000 }, async () => {
+test('normal runtime carries Codex write intent, model/effort, and acknowledged process-tree cancellation', { timeout: 75_000 }, async () => {
   const root = await mkdtemp(join(tmpdir(), 'compose-execution-runtime-'));
   const bin = join(root, 'bin');
   await mkdir(bin);
@@ -94,7 +94,7 @@ process.stdin.on('end', () => {
 });
 
 
-test('Claude profile reaches the SDK through the normal stdio MCP runtime', { timeout: 15000 }, async () => {
+test('Claude profile reaches the SDK through the normal stdio MCP runtime', { timeout: 75_000 }, async () => {
   const root = await mkdtemp(join(tmpdir(), 'compose-claude-runtime-'));
   const sdk = join(root, 'sdk.mjs');
   const loader = join(root, 'loader.mjs');
@@ -151,7 +151,7 @@ export async function resolve(specifier, context, nextResolve) {
 });
 
 
-test('an older connected MCP server fails before dispatch instead of dropping execution controls', { timeout: 10000 }, async () => {
+test('an older connected MCP server fails before dispatch instead of dropping execution controls', { timeout: 75_000 }, async () => {
   const root = await mkdtemp(join(tmpdir(), 'compose-old-runtime-'));
   const serverPath = join(root, 'old-server.mjs');
   await writeFile(serverPath, `

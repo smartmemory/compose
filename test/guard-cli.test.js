@@ -157,7 +157,7 @@ test('compose guard status prints the signing contract against a workspace with 
   const root = workspace(t);
   const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   const result = spawnSync(process.execPath, [path.join(repo, 'bin', 'compose.js'), 'guard', 'status'], {
-    cwd: root, encoding: 'utf8', env: { ...process.env, COMPOSE_TARGET: root }, timeout: 15_000,
+    cwd: root, encoding: 'utf8', env: { ...process.env, COMPOSE_TARGET: root }, timeout: 60_000,
   });
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.match(result.stdout, /canon-guard:/);

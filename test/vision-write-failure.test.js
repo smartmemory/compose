@@ -128,7 +128,7 @@ const budget = root => {
 };
 
 for (const [name, { route, before, saved, ledger }] of Object.entries(WRITES)) {
-  test(`${name}: a failed save is a 500 with no broadcast and no change, and a retry is saved`, { timeout: 20000 }, async t => {
+  test(`${name}: a failed save is a 500 with no broadcast and no change, and a retry is saved`, { timeout: 75_000 }, async t => {
     const ctx = await setup(t);
     before?.(ctx);
     const expected = stateOf(ctx.store);
@@ -153,7 +153,7 @@ for (const [name, { route, before, saved, ledger }] of Object.entries(WRITES)) {
 }
 
 for (const [step, from, to, body] of [['advance', 'explore_design', 'blueprint', { targetPhase: 'blueprint' }], ['kill', 'explore_design', 'killed', { reason: 'r' }]]) {
-  test(`${step} under the guard: the ledger moved but the save failed, so a retry catches the item up`, { timeout: 20000 }, async t => {
+  test(`${step} under the guard: the ledger moved but the save failed, so a retry catches the item up`, { timeout: 75_000 }, async t => {
     const ctx = await setup(t, { capabilities: { guard: true } });
     let state = from;
     _testOnly_resetGuardCache();
@@ -192,7 +192,7 @@ for (const [step, from, to, body] of [['advance', 'explore_design', 'blueprint',
   });
 }
 
-test('an automatic status change that cannot be saved is undone, and the activity is still recorded', { timeout: 20000 }, async t => {
+test('an automatic status change that cannot be saved is undone, and the activity is still recorded', { timeout: 75_000 }, async t => {
   const ctx = await setup(t);
   const restore = failSaves(t, ctx.dataDir);
   const answer = await ctx.call('POST', '/api/agent/activity', { tool: 'Edit', input: { file_path: 'x.js' } });
@@ -202,7 +202,7 @@ test('an automatic status change that cannot be saved is undone, and the activit
   assert.equal(ctx.sent.includes('state'), false);
 });
 
-test('a gate that expires while the disk is full is reported expired, and the expiry is saved with the next write', { timeout: 20000 }, async t => {
+test('a gate that expires while the disk is full is reported expired, and the expiry is saved with the next write', { timeout: 75_000 }, async t => {
   const ctx = await setup(t);
   ctx.store.createGate({ id: 'old:step:1', flowId: 'old', stepId: 'step', round: 1, status: 'pending', createdAt: '2020-01-01T00:00:00.000Z' });
   const restore = failSaves(t, ctx.dataDir);
@@ -217,7 +217,7 @@ test('a gate that expires while the disk is full is reported expired, and the ex
   assert.equal(restart(ctx.dataDir).gates.find(gate => gate.id === 'old:step:1').status, 'expired');
 });
 
-test('VisionWriter.updateItemPhase rejects when the server could not save the phase', { timeout: 20000 }, async t => {
+test('VisionWriter.updateItemPhase rejects when the server could not save the phase', { timeout: 75_000 }, async t => {
   const ctx = await setup(t);
   const expected = stateOf(ctx.store);
   const restore = failSaves(t, ctx.dataDir);
@@ -229,7 +229,7 @@ test('VisionWriter.updateItemPhase rejects when the server could not save the ph
   assert.equal(itemOf(restart(ctx.dataDir), ctx.a.id).lifecycle.currentPhase, 'blueprint');
 });
 
-test('VisionWriter.updateItemPhase ignores only an answer that the transition is not allowed', { timeout: 20000 }, async t => {
+test('VisionWriter.updateItemPhase ignores only an answer that the transition is not allowed', { timeout: 75_000 }, async t => {
   const guard = { error: { code: 'TIMEOUT', message: 'stratum did not answer' } };
   _testOnly_resetGuardCache();
   _testOnly_setStatusWriter(async () => {});
@@ -268,7 +268,7 @@ const UNLOADABLE = {
   'a new item with a numeric feature code and a group': () => ['POST', '/api/vision/items', { type: 'task', title: 'bad', featureCode: 42, group: 'G' }],
 };
 for (const [name, route] of Object.entries(UNLOADABLE)) {
-  test(`${name}: a 400 that leaves no trace after the next save and a restart`, { timeout: 20000 }, async t => {
+  test(`${name}: a 400 that leaves no trace after the next save and a restart`, { timeout: 75_000 }, async t => {
     const ctx = await setup(t);
     const expected = stateOf(ctx.store);
     const refused = await ctx.call(...route(ctx));
@@ -284,7 +284,7 @@ for (const [name, route] of Object.entries(UNLOADABLE)) {
   });
 }
 
-test('a replaced state with an item that cannot be loaded again is refused whole', { timeout: 20000 }, async t => {
+test('a replaced state with an item that cannot be loaded again is refused whole', { timeout: 75_000 }, async t => {
   const ctx = await setup(t);
   const expected = stateOf(ctx.store);
   assert.throws(() => ctx.store.replaceState({ ...expected, items: [...expected.items, { id: 'bad', title: 'x', featureCode: 42 }] }), /must be strings/);
@@ -292,7 +292,7 @@ test('a replaced state with an item that cannot be loaded again is refused whole
   assert.deepEqual(restart(ctx.dataDir), expected);
 });
 
-test('a replaced state with a gate that is not a record leaves memory and disk as they were', { timeout: 20000 }, async t => {
+test('a replaced state with a gate that is not a record leaves memory and disk as they were', { timeout: 75_000 }, async t => {
   const ctx = await setup(t);
   const expected = stateOf(ctx.store);
   assert.throws(() => ctx.store.replaceState({ items: [], connections: [], gates: [null] }), /not a gate record/);

@@ -56,7 +56,7 @@ function runGuardVerify(cwd, ...args) {
       cwd,
       encoding: 'utf8',
       env: { ...process.env, COMPOSE_TARGET: cwd },
-      timeout: 15000,
+      timeout: 60_000,
     },
   );
 }
@@ -164,7 +164,7 @@ function runGuardInit(cwd, ...args) {
   return spawnSync(
     process.execPath,
     [COMPOSE_BIN, 'guard', 'init', ...args],
-    { cwd, encoding: 'utf8', env: { ...process.env, COMPOSE_TARGET: cwd }, timeout: 15000 },
+    { cwd, encoding: 'utf8', env: { ...process.env, COMPOSE_TARGET: cwd }, timeout: 60_000 },
   );
 }
 

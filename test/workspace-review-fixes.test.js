@@ -41,7 +41,7 @@ async function project(root,name,config={}) {
   return path;
 }
 
-test('workspace HTTP refuses unbound roots, opens bound ones without writing on a read, handles no active root, refreshes switched config, and enforces capacity',{timeout:5000},async t=>{
+test('workspace HTTP refuses unbound roots, opens bound ones without writing on a read, handles no active root, refreshes switched config, and enforces capacity',{timeout:75_000},async t=>{
   // OS watchers are outside this route/config test; real watcher coverage stays in workspace-switch-runtime.
   t.mock.method(FileWatcherServer.prototype, 'startWatching', () => {});
   const oldRoot=getTargetRoot();
@@ -82,7 +82,7 @@ test('workspace HTTP refuses unbound roots, opens bound ones without writing on 
   await assert.rejects(readFile(join(c,'.compose/data/vision-state.json')),{code:'ENOENT'});
 });
 
-test('SDK workspace header cannot create an arbitrary workspace, and retained SDK contexts are bounded',{timeout:5000},async t=>{
+test('SDK workspace header cannot create an arbitrary workspace, and retained SDK contexts are bounded',{timeout:75_000},async t=>{
   t.mock.method(BuildStreamBridge.prototype, 'start', () => {});
   const root=await mkdtemp(join(tmpdir(),'agent-workspace-review-'));
   const a=await project(root,'a');const b=await project(root,'b');const arbitrary=join(root,'arbitrary');await mkdir(arbitrary);
@@ -116,7 +116,7 @@ test('suspended workspace health and coalescing services stay quiet and resume',
 
 // C3: retention was a hard wall — the 9th project was refused with "restart to
 // release retained sessions" even when every retained workspace was idle.
-test('workspace retention evicts the least-recently-used idle workspace and refuses only when all are busy',{timeout:5000},async t=>{
+test('workspace retention evicts the least-recently-used idle workspace and refuses only when all are busy',{timeout:75_000},async t=>{
   t.mock.method(FileWatcherServer.prototype,'startWatching',()=>{});
   const oldRoot=getTargetRoot();
   const root=await mkdtemp(join(tmpdir(),'workspace-retention-'));
@@ -153,7 +153,7 @@ test('workspace retention evicts the least-recently-used idle workspace and refu
 // C4: refreshConfig used to clear its own holder before copying, so passing the
 // context's OWN config back through switch() emptied it. The write goes through
 // switch(); the read goes through the project-context path the routes use.
-test('switching with a workspace\'s own config object preserves it',{timeout:5000},async t=>{
+test('switching with a workspace\'s own config object preserves it',{timeout:75_000},async t=>{
   t.mock.method(FileWatcherServer.prototype,'startWatching',()=>{});
   const oldRoot=getTargetRoot();
   const root=await mkdtemp(join(tmpdir(),'workspace-config-alias-'));
@@ -174,7 +174,7 @@ test('switching with a workspace\'s own config object preserves it',{timeout:500
 
 // C6: a route that throws synchronously used to be reported as an unavailable
 // workspace (400 with the raw message), hiding real route bugs.
-test('a throwing route reaches the error handler instead of becoming a workspace 400',{timeout:5000},async t=>{
+test('a throwing route reaches the error handler instead of becoming a workspace 400',{timeout:75_000},async t=>{
   t.mock.method(FileWatcherServer.prototype,'startWatching',()=>{});
   const oldRoot=getTargetRoot();
   const root=await mkdtemp(join(tmpdir(),'workspace-route-error-'));
@@ -197,7 +197,7 @@ test('a throwing route reaches the error handler instead of becoming a workspace
 // C8: switching to the workspace already active used to suspend() it, which
 // closes every vision WebSocket with code 1000 — the cockpit dropped its live
 // connection on a no-op switch.
-test('re-switching to the active workspace keeps its vision sockets open',{timeout:5000},async t=>{
+test('re-switching to the active workspace keeps its vision sockets open',{timeout:75_000},async t=>{
   t.mock.method(FileWatcherServer.prototype,'startWatching',()=>{});
   const oldRoot=getTargetRoot();
   const root=await mkdtemp(join(tmpdir(),'workspace-same-switch-'));

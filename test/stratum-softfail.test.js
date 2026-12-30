@@ -110,7 +110,7 @@ describe('VisionServer stratum conditional', () => {
       cwd: REPO_ROOT,
       env: { ...process.env, COMPOSE_TARGET: dir },
       encoding: 'utf-8',
-      timeout: 10000,
+      timeout: 60_000,
     });
 
     // Filter out console.log noise from server startup

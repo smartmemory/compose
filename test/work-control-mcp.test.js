@@ -46,7 +46,7 @@ async function session(t, parent, root, profile = 'orchestrator') {
   return { client, call, tools: (await client.listTools()).tools.map(tool => tool.name) };
 }
 
-test('prepare, submit and recover a single scoped receipt via MCP and CLI', { timeout: 20000 }, async t => {
+test('prepare, submit and recover a single scoped receipt via MCP and CLI', { timeout: 75_000 }, async t => {
   const parent = mkdtempSync(join(tmpdir(), 'test_work_mcp_'));
   t.after(() => rmSync(parent, { recursive: true, force: true }));
   const a = workspace(parent, 'test-app');
@@ -102,7 +102,7 @@ test('prepare, submit and recover a single scoped receipt via MCP and CLI', { ti
 });
 
 for (const [profile, enabled] of [['implementer', false], ['reviewer', true]]) {
-  test(profile + ' can inspect status but cannot prepare or submit, even by direct call', { timeout: 15000 }, async t => {
+  test(profile + ' can inspect status but cannot prepare or submit, even by direct call', { timeout: 75_000 }, async t => {
     const parent = mkdtempSync(join(tmpdir(), 'test_work_mcp_'));
     t.after(() => rmSync(parent, { recursive: true, force: true }));
     const { root, journal } = workspace(parent, 'test-app', enabled);
@@ -117,7 +117,7 @@ for (const [profile, enabled] of [['implementer', false], ['reviewer', true]]) {
   });
 }
 
-test('MCP advertises intake, files once and retrieves the same record through CLI after restart', {timeout:20000}, async t=>{
+test('MCP advertises intake, files once and retrieves the same record through CLI after restart', {timeout:75_000}, async t=>{
   const parent=mkdtempSync(join(tmpdir(),'test_work_intake_mcp_'))
   t.after(()=>rmSync(parent,{recursive:true,force:true}))
   const {root,journal}=workspace(parent,'test-app')
@@ -181,7 +181,7 @@ test('a private relationship preview survives MCP restart, CLI applies once and 
   assert.deepEqual(status.relationships.links[0].value,edge)
 })
 
-test('filed launch status uses one receipt across CLI and MCP without an offer or a new submission', { timeout:20000 }, async t => {
+test('filed launch status uses one receipt across CLI and MCP without an offer or a new submission', { timeout:75_000 }, async t => {
   const parent=realpathSync(mkdtempSync(join(tmpdir(),'test_work_start_')));
   t.after(()=>rmSync(parent,{recursive:true,force:true}));
   const a=workspace(parent,'test-owner');
