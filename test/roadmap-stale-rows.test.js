@@ -171,7 +171,7 @@ test('a kill between the record and the roadmap: the check names the item, the r
   const cwd = project(t);
   assert.equal(cli(cwd, 'roadmap', 'check').status, 0);
   const before = roadmap(cwd);
-  killedWrite(join(cwd, 'ROADMAP.md'), `const { setFeatureStatus } = await load('lib/feature-writer.js');
+  await killedWrite(join(cwd, 'ROADMAP.md'), `const { setFeatureStatus } = await load('lib/feature-writer.js');
     await setFeatureStatus(process.cwd(), { code: 'AX-1', status: 'IN_PROGRESS' });`, { cwd });
   assert.equal(JSON.parse(readFileSync(recordOf(cwd, 'AX-1'))).status, 'IN_PROGRESS');
   assert.equal(roadmap(cwd), before);

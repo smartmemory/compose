@@ -63,25 +63,25 @@ const put = (name, text) => { mkdirSync(dirname(join(root, name)), { recursive: 
 
 describe('a killed save', () => {
   for (const [what, [name, before, code]] of Object.entries(KINDS)) {
-    test(`leaves ${what} as it was, and the next save works`, () => {
+    test(`leaves ${what} as it was, and the next save works`, async () => {
       const file = put(name, before);
       chmodSync(file, 0o640);
       const opts = { args: root, cwd: root, env: ENV() };
-      killedWrite(file, code, opts);
+      await killedWrite(file, code, opts);
       assert.equal(readFileSync(file, 'utf8'), before);
-      killedWrite(file, code, { ...opts, kill: false });
+      await killedWrite(file, code, { ...opts, kill: false });
       assert.notEqual(readFileSync(file, 'utf8'), before);
       assert.equal(statSync(file).mode & 0o777, 0o640);
       assert.deepEqual(unfinishedIn(dirname(file)), []);
     });
 
     if (name.endsWith('feature.json')) continue; // a record that is a link is refused, as before (lib/roadmap-reader/scope.js)
-    test(`keeps the link when ${what} is one`, () => {
+    test(`keeps the link when ${what} is one`, async () => {
       const file = join(root, name);
       const elsewhere = put('elsewhere/' + name.replaceAll('/', '-'), before);
       mkdirSync(dirname(file), { recursive: true });
       symlinkSync(elsewhere, file);
-      killedWrite(file, code, { args: root, cwd: root, env: ENV(), kill: false });
+      await killedWrite(file, code, { args: root, cwd: root, env: ENV(), kill: false });
       assert.ok(lstatSync(file).isSymbolicLink());
       assert.notEqual(readFileSync(elsewhere, 'utf8'), before);
     });
@@ -89,8 +89,8 @@ describe('a killed save', () => {
 });
 
 describe('a project file saved from a page', () => {
-  test('a new one is there whole or not at all, and a rest is neither listed nor given out', () => {
-    killedWrite(join(root, 'new.md'), `(await load('server/project-files.js')).writeProjectFile(args, 'new.md', 'text of a page', false);`, { args: root });
+  test('a new one is there whole or not at all, and a rest is neither listed nor given out', async () => {
+    await killedWrite(join(root, 'new.md'), `(await load('server/project-files.js')).writeProjectFile(args, 'new.md', 'text of a page', false);`, { args: root });
     assert.equal(existsSync(join(root, 'new.md')), false);
     const [rest] = unfinishedIn(root);
     assert.ok(rest);

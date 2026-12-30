@@ -53,9 +53,9 @@ test('preview pins the source and the exact enrollment, preserving links, origin
   assert.throws(() => enroll(root, review, receipt.digest), /source changed/);
 });
 
-test('a kill while the files of an enrollment are written does not lock it', (t) => {
+test('a kill while the files of an enrollment are written does not lock it', async (t) => {
   const { root, review, receipt } = source(t);
-  killedWrite(join(root, '.compose/roadmaps', receipt.digest, 'catalog.json'),
+  await killedWrite(join(root, '.compose/roadmaps', receipt.digest, 'catalog.json'),
     `(await load('lib/roadmap-enrollment.js')).enroll(args.root, args.review, args.digest);`, { args: { root, review, digest: receipt.digest }, cwd: root });
   assert.equal(enroll(root, review, receipt.digest).digest, receipt.digest);
 });

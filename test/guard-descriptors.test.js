@@ -457,7 +457,7 @@ test('a kill while the unsigned candidate is written does not lock it', async ()
   const workspace = await realpath(await mkdtemp(path.join(tmpdir(), 'guard-generations-')));
   const twin = await prepareUnsignedCandidate(await mkdtemp(path.join(tmpdir(), 'guard-generations-')), { enumerate: async () => [entry('a'.repeat(64))] });
   const { file } = generationPaths(workspace, twin.sha);
-  killedWrite(file, `await (await load('lib/guard-descriptors.js')).prepareUnsignedCandidate(args.workspace, { enumerate: async () => args.entries });`,
+  await killedWrite(file, `await (await load('lib/guard-descriptors.js')).prepareUnsignedCandidate(args.workspace, { enumerate: async () => args.entries });`,
     { args: { workspace, entries: [entry('a'.repeat(64))] }, cwd: workspace });
   const again = await prepareUnsignedCandidate(workspace, { enumerate: async () => [entry('a'.repeat(64))] });
   assert.equal(again.sha, twin.sha);

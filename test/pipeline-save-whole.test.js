@@ -132,7 +132,7 @@ describe('killed in the middle of', () => {
   });
   test('a save: the old workflow stands, its mode too, and the next save leaves nothing beside it', async () => {
     chmodSync(file(), 0o640);
-    killedAt(file(), '/api/pipeline/save', edited());
+    await killedAt(file(), '/api/pipeline/save', edited());
     assert.equal(read(), TEXT);
     assert.deepEqual((await (await fetch(`${url}/api/pipeline/specs`)).json()).specs.map((s) => s.file), [FILE]);
     assert.equal((await post('/api/pipeline/save', edited())).status, 200);
@@ -140,8 +140,8 @@ describe('killed in the middle of', () => {
     assert.equal(statSync(file()).mode & 0o777, 0o640);
     assert.deepEqual(readdirSync(pipelines), [FILE]);
   });
-  test('a save on a full disk: the page is told, the old workflow stands and nothing is left beside it', () => {
-    const run = killedWrite(file(), ASK, { full: true, args: { data, pipelines, path: '/api/pipeline/save', body: edited() } });
+  test('a save on a full disk: the page is told, the old workflow stands and nothing is left beside it', async () => {
+    const run = await killedWrite(file(), ASK, { full: true, args: { data, pipelines, path: '/api/pipeline/save', body: edited() } });
     assert.match(run.stdout, /^500 .*ENOSPC/, run.stderr);
     assert.equal(read(), TEXT);
     assert.deepEqual(readdirSync(pipelines), [FILE]);
@@ -149,7 +149,7 @@ describe('killed in the middle of', () => {
   test('a new template: no file, and the same save works afterwards', async () => {
     const name = 'mine.stratum.yaml';
     const body = { filename: name, model: edited().model, metadata: { id: 'mine' } };
-    killedAt(join(pipelines, name), '/api/pipeline/save-as-template', body);
+    await killedAt(join(pipelines, name), '/api/pipeline/save-as-template', body);
     assert.equal(existsSync(join(pipelines, name)), false);
     assert.equal((await post('/api/pipeline/save-as-template', body)).status, 200);
     assert.deepEqual(readdirSync(pipelines).sort(), [FILE, name]);
@@ -157,12 +157,12 @@ describe('killed in the middle of', () => {
   });
   test('a draft: no draft, and an approval: the draft still waits and can be approved', async () => {
     const draftFile = join(data, 'pipeline-draft.json');
-    killedAt(draftFile, '/api/pipeline/draft', { templateId: 'demo' });
+    await killedAt(draftFile, '/api/pipeline/draft', { templateId: 'demo' });
     assert.equal(existsSync(draftFile), false);
     const { draftId } = (await post('/api/pipeline/draft', { templateId: 'demo' })).data;
     const approved = join(data, 'approved-specs', `${draftId}.yaml`);
     mkdirSync(join(data, 'approved-specs'));
-    killedAt(approved, '/api/pipeline/draft/approve', { draftId });
+    await killedAt(approved, '/api/pipeline/draft/approve', { draftId });
     assert.equal(existsSync(approved), false);
     assert.equal((await post('/api/pipeline/draft/approve', { draftId })).status, 200);
     assert.deepEqual(readdirSync(join(data, 'approved-specs')), [`${draftId}.yaml`]);

@@ -23,11 +23,11 @@ const SAVE = `const { replaceFile } = await load('lib/replace-file.js'); replace
 /** A pid that belongs to no process any more. */
 const deadPid = () => spawnSync(process.execPath, ['-e', '']).pid;
 
-test('a kill in the middle leaves the old text, and the next save takes the rest away', (t) => {
+test('a kill in the middle leaves the old text, and the next save takes the rest away', async (t) => {
   const dir = folder(t);
   const file = join(dir, 'a.md');
   writeFileSync(file, 'old text');
-  killedWrite(file, SAVE, { args: { file, text: 'new text, longer' } });
+  await killedWrite(file, SAVE, { args: { file, text: 'new text, longer' } });
   assert.equal(readFileSync(file, 'utf8'), 'old text');
   assert.equal(unfinishedIn(dir).length, 1);
   replaceFile(file, 'third text');
@@ -46,10 +46,10 @@ test('a file behind a linked folder has one name, before and after it exists', (
   assert.equal(realTarget(file), before);
 });
 
-test('a new file is there whole or not at all, and never takes the place of another', (t) => {
+test('a new file is there whole or not at all, and never takes the place of another', async (t) => {
   const dir = folder(t);
   const file = join(dir, 'new.md');
-  killedWrite(file, SAVE, { args: { file, text: 'new text', opts: { create: true } } });
+  await killedWrite(file, SAVE, { args: { file, text: 'new text', opts: { create: true } } });
   assert.equal(existsSync(file), false);
   replaceFile(file, 'new text', { create: true, mode: 0o600, flush: true });
   assert.equal(readFileSync(file, 'utf8'), 'new text');
