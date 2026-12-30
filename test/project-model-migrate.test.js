@@ -1,3 +1,4 @@
+// not tree-wide: the script reads only the made-up projects it is given
 /**
  * COMP-COCKPIT-PROJECT-MODEL-1: the config migration (scripts/project-model-migrate.mjs). Throwaway host, roots and
  * backup dir; never the real configs. One row table.

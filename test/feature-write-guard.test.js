@@ -1,3 +1,4 @@
+// tree-wide: reads every record under docs/features
 /**
  * Tests for COMP-MCP-VALIDATE-1 — write-time feature.json validation.
  * Real temp-dir fixtures, no mocking (mirrors test/feature-validator.test.js).

@@ -1,3 +1,4 @@
+// tree-wide: reads every source file under lib, server and bin
 /**
  * test/completion-write-allowlist.test.js — COMP-COMPLETION-GATE AC-19.
  *

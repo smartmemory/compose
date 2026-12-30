@@ -1,3 +1,4 @@
+// tree-wide: copies the experiments under docs/features/COMP-MODEL-AB-DECISION
 /**
  * COMP-ROOM-LEARNING, LEARNING-21: from Process to the page of model comparisons and back, over the real routes. The
  * project holds the runs kept in this repository and one small made-up comparison with missing values.

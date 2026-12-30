@@ -1,3 +1,4 @@
+// tree-wide: reads every profile file under presets
 // COMPOSE-GOLDEN-LEAK-1: scrub inherited GIT_* redirection before any git call, even under a bare `node --test`.
 import './helpers/git-env-scrub.js';
 import { symbolicProfilesDigest, symbolicModelProjection } from './helpers/model-route-projection.js';

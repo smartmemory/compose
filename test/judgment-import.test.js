@@ -1,3 +1,4 @@
+// tree-wide: reads every file of a folder under test/fixtures/judgment-canon
 /**
  * judgment-import.test.js — coverage for bin/judgment-import.js (T7/S07):
  * import round-trip on fixture copies of the LIVE hand-written canon.

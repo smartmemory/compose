@@ -1,3 +1,4 @@
+// tree-wide: reads every source file under lib and server
 /**
  * lib/work-plan.js rules (COMP-PLAN-RECORD-BUILD-1): fold, refusals write nothing, corrupt files are refused by name,
  * import unchanged/changed/frozen, state kinds and aliases, and the one-door census.

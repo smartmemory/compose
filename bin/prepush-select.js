@@ -7,7 +7,10 @@
 //
 // Selection: (a) changed test files; (b) node test files that import a changed file,
 // directly or through one level of re-export; (c) vitest files the same way; plus any
-// test that names a changed path as a string (spawned bins, fixtures). Falls back to
+// test that names a changed path as a string (spawned bins, fixtures); (d) every test
+// marked "tree-wide: <reason>", whatever changed: its result depends on repository files it
+// neither imports nor names. test/tree-wide-marks.test.js goes red when a mark is missing.
+// Falls back to
 // "full" (the hook then runs `npm test`) when package.json / lockfile, test/helpers/**,
 // a test setup file, the hook template or a vitest config changes, when a range is
 // unreadable, on COMPOSE_PREPUSH_FULL=1, or with .compose/compose.json verify.prePush: full.
@@ -30,6 +33,10 @@ export function testKind(f) {
   if (/^tests\/.+\.test\.js$/.test(f)) return 'tracker';
   return null;
 }
+// A comment line in the test file. "not tree-wide:" matches neither. A test marked "tree-wide, full run only:" is too slow for a
+// push (it installs the package from the network): it is picked like any other test, and named as left out when it is not.
+const ALWAYS = /^\s*(?:\/\/|\/?\*+)\s*tree-wide: \S/m;
+const FULL_RUN_ONLY = /^\s*(?:\/\/|\/?\*+)\s*tree-wide, full run only: \S/m;
 const isDoc = (f) => f.startsWith('docs/') || f.endsWith('.md');
 
 // ── 2. Import scan ──────────────────────────────────────────────────────────
@@ -77,7 +84,7 @@ export function select(changed, files, readText) {
     const seg = f.split('/').map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
     return { f, re: new RegExp(seg.map((s) => "['\"]" + s + "['\"]").join('\\s*,\\s*')) };
   });
-  const picked = new Set();
+  const picked = new Set(), left = [];
   for (const t of tests) {
     if (changedSet.has(t)) { picked.add(t); continue; }
     const body = text(t);
@@ -86,10 +93,11 @@ export function select(changed, files, readText) {
       if (r && reach.has(r)) { picked.add(t); break; }
     }
     if (picked.has(t)) continue;
-    if (pathPats.some(({ f, re }) => body.includes(f) || re.test(body))) picked.add(t);
+    if (ALWAYS.test(body) || pathPats.some(({ f, re }) => body.includes(f) || re.test(body))) picked.add(t);
+    else if (FULL_RUN_ONLY.test(body)) left.push(t);
   }
   const by = (k) => [...picked].filter((t) => testKind(t) === k).sort();
-  return { node: by('node'), ui: by('ui'), tracker: by('tracker') };
+  return { node: by('node'), ui: by('ui'), tracker: by('tracker'), left: left.sort() };
 }
 
 // ── 3. Plan ─────────────────────────────────────────────────────────────────
@@ -131,17 +139,21 @@ export function plan(ranges, { env = process.env, setting = readSetting() } = {}
 }
 
 // ── 4. Run ──────────────────────────────────────────────────────────────────
-function run(cmd, args) {
+function spawnPart(cmd, args) {
   console.log('+ ' + cmd + ' ' + args.join(' '));
   return spawnSync(cmd, args, { stdio: 'inherit' }).status ?? 1;
 }
 
-export function runPlan(p) {
-  let bad = 0;
-  if (p.node.length) bad ||= run(process.execPath, ['--import', './test/suppress-expected-drift.js', '--test', '--test-concurrency=4', '--test-timeout=900000', ...p.node]);
-  if (p.ui.length) bad ||= run('npx', ['vitest', 'run', ...p.ui]);
-  if (p.tracker.length) bad ||= run('npx', ['vitest', 'run', '--config', 'vitest.tracker.config.js', ...p.tracker]);
-  return bad ? 1 : 0;
+/** Runs every part, also after a red one, and says how each ended. 1 when one of them is red. */
+export function runPlan(p, run = spawnPart) {
+  const parts = [
+    ['node', p.node, process.execPath, ['--import', './test/suppress-expected-drift.js', '--test', '--test-concurrency=4', '--test-timeout=900000']],
+    ['page', p.ui, 'npx', ['vitest', 'run']],
+    ['tracker', p.tracker, 'npx', ['vitest', 'run', '--config', 'vitest.tracker.config.js']],
+  ].filter(([, files]) => files.length);
+  const ended = parts.map(([name, files, cmd, args]) => ({ name, files: files.length, code: run(cmd, [...args, ...files]) }));
+  for (const { name, files, code } of ended) console.log('pre-push ' + name + ' tests (' + files + ' files): ' + (code ? 'FAILED, exit ' + code : 'passed'));
+  return ended.some(({ code }) => code) ? 1 : 0;
 }
 
 // ── 5. CLI ──────────────────────────────────────────────────────────────────
@@ -150,6 +162,7 @@ function main(argv) {
     const p = JSON.parse(readFileSync(argv[1], 'utf8'));
     console.log('pre-push touched mode: ' + (p.node.length + p.ui.length + p.tracker.length) + ' test files');
     for (const f of [...p.node, ...p.ui, ...p.tracker]) console.log('  ' + f);
+    for (const f of p.left ?? []) console.log('  left to the full run: ' + f);
     return runPlan(p);
   }
   if (argv[0] === '--plan') {

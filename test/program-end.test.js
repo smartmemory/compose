@@ -1,3 +1,4 @@
+// tree-wide: runs the program in a copy laid out like an install
 /**
  * test/program-end.test.js: the end of a program is no wish to stop its builds (COMP-V2-ACCEPTANCE-FIXES-1, fix20 point 5).
  *

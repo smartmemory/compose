@@ -1,3 +1,4 @@
+// tree-wide: copies test/fixtures/efforts
 /**
  * efforts.test.js — COMP-EFFORTS-MODEL-1: the efforts model and its routes, on made-up fixtures
  * (test/fixtures/efforts/, in the shape of real files). Every test works in an mkdtemp copy; nothing reads or

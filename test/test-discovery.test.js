@@ -1,3 +1,4 @@
+// tree-wide: lists the test files under test, tests and src
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';

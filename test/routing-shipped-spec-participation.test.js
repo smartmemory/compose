@@ -1,3 +1,4 @@
+// tree-wide: reads every pipeline under pipelines and presets
 /** Shipped routing contracts: real files, never fixture-authored replacements. */
 import test from 'node:test';
 import assert from 'node:assert/strict';

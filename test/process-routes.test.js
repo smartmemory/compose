@@ -1,3 +1,4 @@
+// tree-wide: copies test/fixtures/process
 /**
  * COMP-COCKPIT-13 U1: GET /api/process over a fixture tree (test/fixtures/process). Real route on a loopback
  * ephemeral port; each row copies the fixture tree to a temp dir (so mtimes are controllable), optionally mutates it,

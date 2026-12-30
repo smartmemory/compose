@@ -1,3 +1,4 @@
+// tree-wide: runs the program in a copy laid out like an install
 import './helpers/git-env-scrub.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';

@@ -1,3 +1,4 @@
+// tree-wide: reads every pipeline under pipelines and presets
 /**
  * COMP-PIPELINE-QUARANTINE — every shipped spec is either runnable or quarantined.
  *

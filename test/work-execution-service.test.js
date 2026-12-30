@@ -1,3 +1,4 @@
+// not tree-wide: copies the installed Stratum package, not a folder of this repository
 // COMP-WORK-CONTROL-1 Phase 1 slice 1.5, end to end: the real CLI, a local HTTP listener on an
 // ephemeral port and the real stdio MCP server share one service. Every client is a separate
 // process of a disposable installation with the locally packed Stratum evaluator.

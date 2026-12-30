@@ -1,3 +1,4 @@
+// tree-wide: reads every file under test, tests and scripts
 /**
  * COMPOSE-GOLDEN-LEAK-1 guard: git-calling tests must not be able to write to the real repo.
  * The scrub is an ALLOWLIST (fix2): every GIT_* variable is stripped except identity/dates and UI knobs.

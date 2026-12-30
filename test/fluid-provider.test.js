@@ -1,3 +1,4 @@
+// tree-wide: asks Git what this checkout ignores
 /**
  * test/fluid-provider.test.js — the fluid-store provider seam (COMP-PLAN-IDEA-UNIFY S1).
  *

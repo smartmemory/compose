@@ -1,3 +1,4 @@
+// tree-wide: reads every source file under bin, lib and server
 /** lib/build-record.js: one place that finds and writes the record of a build, also for programs that write at the same moment (C9-G11-6). */
 import './helpers/git-env-scrub.js';
 import { test } from 'node:test';

@@ -1,3 +1,4 @@
+// tree-wide: copies a folder under test/fixtures/cc-sessions
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

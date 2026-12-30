@@ -1,3 +1,4 @@
+// tree-wide: starts the server and asks every route it has
 /** Who may change something through the API of this computer: the person's page or key, or a program that may write their files. */
 import './helpers/git-env-scrub.js';
 import test, { after } from 'node:test';

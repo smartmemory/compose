@@ -1,3 +1,4 @@
+// tree-wide: reads every source file under bin, lib and server
 /** Git on a private copy stays inside the limits of the build, whatever the build wrote into that copy. */
 import './helpers/git-env-scrub.js';
 import test from 'node:test';

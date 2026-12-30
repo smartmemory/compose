@@ -1,3 +1,4 @@
+// tree-wide: asks Git for the files of this checkout and reads them
 // COMP-PREPUSH-TOUCHED-TESTS-1: the pre-push touched-test selector.
 import './helpers/git-env-scrub.js';
 import { test } from 'node:test';
@@ -7,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { select, plan, testKind } from '../bin/prepush-select.js';
+import { select, plan, runPlan, testKind } from '../bin/prepush-select.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const trackedFiles = () => new Set(spawnSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).stdout.split('\n').filter(Boolean));
@@ -17,7 +18,13 @@ test('positive control on the real tree: lib/status-projection.js selects its te
   const sel = select(['lib/status-projection.js'], files, (f) => readFileSync(join(ROOT, f), 'utf8'));
   assert.ok(sel.node.includes('test/status-projection.test.js'), JSON.stringify(sel.node));
   assert.ok(!sel.node.includes('test/package-start.test.js'));
-  assert.ok(sel.node.length < 40, 'a handful of files, not the suite: ' + sel.node.length);
+  // The tests marked tree-wide come with every push; they are what a push that touches nothing known gets.
+  const always = select([], files, (f) => readFileSync(join(ROOT, f), 'utf8'));
+  for (const name of ['compose-readiness', 'test-discovery', 'write-authority', 'tree-wide-marks']) assert.ok(always.node.includes('test/' + name + '.test.js'), name);
+  assert.deepEqual(always.left, ['test/package-start.test.js']);
+  assert.ok(always.node.length < 60, 'tree-wide tests, not the suite: ' + always.node.length);
+  const more = sel.node.filter((f) => !always.node.includes(f));
+  assert.ok(more.length < 40, 'a handful of files, not the suite: ' + more.length);
 });
 
 test('classification matches the npm test globs', () => {
@@ -47,6 +54,32 @@ test('direct import, one-level re-export, path string, changed test; not two-lev
   assert.deepEqual(sel.node, ['test/direct.test.js', 'test/spawn.test.js', 'test/viaReexport.test.js']);
   assert.deepEqual(select(['test/other.test.js'], files, (f) => src[f]).node, ['test/other.test.js']);
   assert.deepEqual(select(['src/A.jsx'], files, (f) => src[f]).ui, ['src/A.test.jsx']);
+});
+
+test('a test marked tree-wide always comes along; a mark that says no, or stands inside a text, does not count', () => {
+  const src = {
+    'lib/a.js': '',
+    'test/all.test.js': '// tree-wide: lists lib',
+    'test/ui/all.test.jsx': '/**\n * tree-wide: lists src\n */',
+    'test/not.test.js': '// not tree-wide: lists its own folder',
+    'test/said.test.js': "const mark = '// tree-wide: lists lib'",
+    'test/empty.test.js': '// tree-wide:',
+    'test/slow.test.js': '// tree-wide, full run only: installs the package',
+  };
+  const files = new Set(Object.keys(src)), read = (f) => src[f];
+  assert.deepEqual(select(['lib/a.js'], files, read), { node: ['test/all.test.js'], ui: ['test/ui/all.test.jsx'], tracker: [], left: ['test/slow.test.js'] });
+  assert.deepEqual(select(['test/slow.test.js'], files, read).node, ['test/all.test.js', 'test/slow.test.js']);
+  assert.deepEqual(select(['test/slow.test.js'], files, read).left, []);
+});
+
+test('runPlan runs every part after a red one, says how each ended, and is red when one is', (t) => {
+  const p = { node: ['n'], ui: ['u'], tracker: ['t'] }, said = [];
+  t.mock.method(console, 'log', (line) => said.push(line));
+  const run = (red) => { const ran = []; return { code: runPlan(p, (_cmd, args) => { const f = args.at(-1); ran.push(f); return red.includes(f) ? 7 : 0; }), ran }; };
+  assert.deepEqual(run(['n']), { code: 1, ran: ['n', 'u', 't'] });
+  assert.deepEqual(said, ['pre-push node tests (1 files): FAILED, exit 7', 'pre-push page tests (1 files): passed', 'pre-push tracker tests (1 files): passed']);
+  assert.deepEqual(run(['t']), { code: 1, ran: ['n', 'u', 't'] });
+  assert.deepEqual(run([]), { code: 0, ran: ['n', 'u', 't'] });
 });
 
 function repo() {

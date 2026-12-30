@@ -1,3 +1,4 @@
+// tree-wide: reads every file directly under server
 /**
  * Tests for stratum-client.js — single Stratum TS CLI adapter.
  *

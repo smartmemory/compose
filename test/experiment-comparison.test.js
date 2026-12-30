@@ -1,3 +1,4 @@
+// tree-wide: copies docs/features/COMP-MODEL-AB-DECISION
 /**
  * COMP-ROOM-LEARNING, LEARNING-21: finished model comparisons from the stored runs, with sample size and missing values.
  * Disposable projects on disk, the real route over them, and the runs kept in this repository.

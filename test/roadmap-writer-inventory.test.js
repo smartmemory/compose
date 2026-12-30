@@ -1,3 +1,4 @@
+// tree-wide: reads every source file under bin, lib, server and scripts
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';

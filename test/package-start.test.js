@@ -1,3 +1,4 @@
+// tree-wide, full run only: builds the pages, packs everything and installs it from the network
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {

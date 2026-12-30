@@ -1,3 +1,4 @@
+// tree-wide: reads every file under test
 /**
  * COMP-TEST-WAIT-POLL-1 guard: tests that wait on async delivery (fs.watch / FSEvents,
  * SSE or WebSocket frames, child-process startup) poll their CONDITION against a long

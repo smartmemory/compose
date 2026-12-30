@@ -1,3 +1,4 @@
+// tree-wide: scripts/compose-readiness.mjs reads the documents and tests it counts
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

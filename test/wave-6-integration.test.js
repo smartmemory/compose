@@ -1,3 +1,4 @@
+// tree-wide: copies a folder under test/fixtures/cc-sessions
 /**
  * Wave 6 integration — COMP-OBS-BRANCH slice.
  *

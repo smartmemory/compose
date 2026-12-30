@@ -1,3 +1,4 @@
+// tree-wide: reads every pipeline under pipelines
 /**
  * COMP-PIPE-EDIT-EDGES-1: the Flow editor reads Stratum v1 `after:` as its edges and
  * writes `after:` back. Before the fix the model surfaced only `depends_on`, so every

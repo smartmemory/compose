@@ -1,3 +1,4 @@
+// not tree-wide: starts the server with every route, but asks only the session routes it names
 /** A session inside Compose: its hooks still report with the key, and only the server says where the record of a session lies. */
 import './helpers/git-env-scrub.js';
 import test from 'node:test';

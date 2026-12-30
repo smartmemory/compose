@@ -1,3 +1,4 @@
+// tree-wide: reads every pipeline under pipelines and presets
 /**
  * COMP-V2-ACCEPTANCE-FIXES-1 N5: a save or an approval the engine would refuse is refused with the place, and the file stays as it
  * was. The judge is the installed engine's own validateSpec. A check that could not happen is said, never passed off as done.

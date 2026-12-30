@@ -1,3 +1,4 @@
+// tree-wide: copies test/fixtures/efforts
 /**
  * C9-G08-3, C9-G08-1: a step of a wave that is only TAKEN is not work that runs. The Overview (lib/efforts.js) and the initiative
  * paths (lib/initiative-paths.js) ask the job itself how it is, by the one rule of lib/job-life.js, as Lanes, Flow and Board do.

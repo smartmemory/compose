@@ -1,3 +1,4 @@
+// tree-wide: runs the program in a copy laid out like an install
 // Ending the `compose start` process ends what it started, and only that. The real command, in a copy laid out like an install.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

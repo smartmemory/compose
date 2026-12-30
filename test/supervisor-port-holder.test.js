@@ -1,3 +1,4 @@
+// tree-wide: runs the program in a copy laid out like an install
 // The real supervisor, in a copy laid out like an install: it never ends a program that is not its own, and still cleans up after itself.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

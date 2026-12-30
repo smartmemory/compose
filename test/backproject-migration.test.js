@@ -1,3 +1,4 @@
+// not tree-wide: the script reads only the made-up project it is given
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';

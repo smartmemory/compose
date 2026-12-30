@@ -1,3 +1,4 @@
+// tree-wide: copies test/fixtures/efforts
 /**
  * effort-summaries.test.js — COMP-EFFORT-SUMMARIES-1: the citation checker, the digest cache, the daily cap, the
  * model-off fallback and the no-real-spawn guard, on the efforts fixtures copied from real files (test/fixtures/efforts/).

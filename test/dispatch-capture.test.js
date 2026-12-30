@@ -1,3 +1,4 @@
+// tree-wide: runs the command in a copy of lib, server and contracts
 import { tier, codexDefault } from './helpers/model-catalog.js';
 /**
  * Phase 2 dispatch ownership and context capture.

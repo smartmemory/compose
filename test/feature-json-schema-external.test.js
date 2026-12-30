@@ -1,3 +1,4 @@
+// tree-wide: reads every record under docs/features
 /**
  * feature-json-schema-external.test.js — contract test for the external
  * link variant added to contracts/feature-json.schema.json

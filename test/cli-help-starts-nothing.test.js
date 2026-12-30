@@ -1,3 +1,4 @@
+// tree-wide: runs the command in a copy of the whole program
 // `--help` prints help and an unknown option is refused; neither ever runs the command (`compose start --help` used to start a server).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -1,3 +1,4 @@
+// not tree-wide: asks Git only in repositories it makes itself
 /**
  * initiative-paths-ownership.test.js (COMP-INITIATIVE-PATHS fix r2, H2): a build plan step counts only for the project it
  * belongs to. Two invented projects use one unit code; nothing reads a live store.

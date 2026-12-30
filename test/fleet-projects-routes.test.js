@@ -1,3 +1,4 @@
+// tree-wide: copies test/fixtures/process
 /**
  * COMP-COCKPIT-FLEET-PROJECTS-1: POST /api/fleet/projects writes `fleet.projects` into the active project's
  * `.compose/compose.json`, and GET /api/process reads it back in its `fleet` block. Real route on a loopback ephemeral

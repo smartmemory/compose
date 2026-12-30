@@ -1,3 +1,4 @@
+// tree-wide: copies test/fixtures/process
 /**
  * COMP-COCKPIT-FLEET-PROJECTS-2: the PROJECTS list lives in the compose.json of the project the server STARTED on
  * (captured at mount), so a later project switch never moves it; GET /api/fleet/roots maps each known lane to its
