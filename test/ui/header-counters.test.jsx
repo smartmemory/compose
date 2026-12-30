@@ -259,6 +259,7 @@ const ROWS = [
     routeFetch({ '/api/fleet': fleetBody(), '/api/units/index': indexOf([]) });
     render(<WhatLine onOpenFleet={vi.fn()} onNavigate={vi.fn()} />);
     await screen.findByTestId('what-line');
+    await act(async () => {}); // the line is drawn first and tells the visit what it shows a moment later
     expect(localStorage.getItem(lastVisitKey('/w/a'))).toBeNull();
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
     act(() => { document.dispatchEvent(new Event('visibilitychange')); });
