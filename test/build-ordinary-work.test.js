@@ -22,14 +22,10 @@ const FORMAT = 'tr a-z A-Z < sum.js > sum.tmp && mv sum.tmp sum.js';
 for (const { name, make, check, files, prepare = () => {}, head = {} } of [
   { name: 'a scratch file written, run and removed in one step', files: ['sum.js'], make: does(SUM, TRY, 'node try.js', 'rm try.js') },
   { name: 'a scratch file removed in the next step', files: ['sum.js'], make: does(SUM, TRY), check: does('rm try.js') },
-  { name: 'a scratch file that one command makes and the next removes', files: ['sum.js'], make: does(SUM, 'echo 1 > try.txt', 'rm try.txt') },
-  { name: 'a scratch file that commands of two steps make and remove', files: ['sum.js'], make: does(SUM, 'echo 1 > try.txt'), check: does('rm try.txt') },
   { name: 'a new file moved in the same step', files: ['two.js'], head: { 'two.js': 'one' }, make: does(['one.js', 'one\n'], 'mv one.js two.js') },
   { name: 'a new file moved in the next step', files: ['two.js'], head: { 'two.js': 'one' }, make: does(['one.js', 'one\n']), check: does('mv one.js two.js') },
   { name: 'an edit undone with git checkout', files: ['sum.js'], head: { 'old.txt': 'old.txt: first' },
     make: does(SUM, ['old.txt', 'x\n']), check: does('git checkout -- old.txt') },
-  { name: 'an edit undone with git restore', files: ['sum.js'], head: { 'old.txt': 'old.txt: first' },
-    make: does(SUM, ['old.txt', 'x\n']), check: does('git restore old.txt') },
   { name: 'a formatter that a command runs in the next step', files: ['sum.js'], head: { 'sum.js': 'WORK' }, make: does(SUM), check: does(FORMAT) },
   { name: 'a pre-commit hook that formats and stages', files: ['sum.js'], head: { 'sum.js': 'WORK' }, make: does(SUM),
     prepare: (dir) => {

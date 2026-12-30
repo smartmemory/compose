@@ -101,7 +101,8 @@ for (const when of ['before both began', 'while both were at work', 'between the
 
 // 2. The other documents
 
-const DOCUMENTS = { 'docs/context/decisions.md': '# Decisions\n\n## One\n\nFirst.\n', 'docs/journal/README.md': '# Journal\n\n| Date | Entry |\n|---|---|\n| 1 | first |\n', 'docs/bugs/INDEX.md': '# Bugs\n\n- BUG-0 — first\n' };
+// Only CHANGELOG.md has a merge rule of its own; every other document takes one path.
+const DOCUMENTS = { 'docs/context/decisions.md': '# Decisions\n\n## One\n\nFirst.\n' };
 for (const [file, text] of Object.entries(DOCUMENTS)) {
   const adds = (code) => (dir) => { makes(code)(dir); put(dir, file, `${read(dir, file)}${line(code)}`); };
 

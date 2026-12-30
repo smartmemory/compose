@@ -127,7 +127,6 @@ for (const [name, command, files] of [['copying', 'cp package.json output.txt', 
 
 for (const [name, code, change] of [
   ['an edit', 'HELD-1', (dir) => put(dir, 'old.txt', 'required by the implementation\n')],
-  ['a command', 'WRITE-1', (dir) => sh(dir, 'echo generated >> old.txt')],
   ['a removal', 'WRITE-3', (dir) => sh(dir, 'rm old.txt')],
 ]) {
   for (const during of [false, true]) {

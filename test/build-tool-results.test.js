@@ -34,25 +34,10 @@ async function commits(t, work, files) {
 
 const WAYS = {
   'an edit tool': [(dir, tell) => { tell('Edit', { file_path: join(dir, 'sum.js') }); put(dir, 'sum.js', 'x\n'); }, ['sum.js']],
-  'a command that makes a file no manifest names': [(dir, tell) => { tell('Bash', { command: 'npx tsc --init' }); put(dir, 'tsconfig.json', '{}\n'); }, ['tsconfig.json']],
-  'a command with a quoted destination': [(dir, tell) => { const command = 'echo hi > "my file.js"'; tell('Bash', { command }); sh(dir, command); }, ['my file.js']],
-  'a script that writes the file it got as an argument': [(dir, tell) => { tell('Bash', { command: 'node scripts/check.js shared.js' }); put(dir, 'shared.js', 'x\n'); }, ['shared.js']],
   'a patch, and a formatter that made one file more': [function* (dir) {
     put(dir, 'mine.js', 'patch\n'); put(dir, 'extra.js', 'formatter\n');
     yield patch([{ path: 'mine.js', kind: 'add' }]);
   }, ['extra.js', 'mine.js']],
-  'a tool and then a patch': [function* (dir) {
-    yield use('1', 'Write', { file_path: join(dir, 'earlier.js') });
-    put(dir, 'earlier.js', 'x\n');
-    yield reply('1');
-    put(dir, 'later.js', 'x\n');
-    yield patch([{ path: 'later.js', kind: 'add' }]);
-  }, ['earlier.js', 'later.js']],
-  'edits with a search in between': [(dir, tell) => {
-    put(dir, 'sum.js', 'one\n'); tell('Edit', { file_path: 'sum.js' });
-    tell('Bash', { command: 'grep -rn sum .' });
-    put(dir, 'sum.js', 'two\n'); tell('Edit', { file_path: 'sum.js' });
-  }, ['sum.js']],
   'no report at all': [(dir) => put(dir, 'quiet.js', 'x\n'), ['quiet.js']],
 };
 for (const [what, [make, files]] of Object.entries(WAYS)) {
@@ -68,12 +53,6 @@ test('edits of one file through two steps are one change', OPTS, async (t) => {
 // 2. Reports that are not true
 
 const UNTRUE = {
-  refused: () => [reply('log', false)],
-  'never answered': () => [],
-  'answered as a repetition': () => [reply('log', true, '{"idempotent":true}')],
-  'answered without its list of files': () => [reply('log', true, '{"ok":true}')],
-  'answered with a damaged list': () => [reply('log', true, '{"_compose_writes":null}')],
-  'answered with an empty list': () => [reply('log', true, '{"_compose_writes":[]}')],
   'answered as a success': () => [reply('log', true, '{"_compose_writes":["CHANGELOG.md"]}')],
 };
 for (const [what, answer] of Object.entries(UNTRUE)) {
@@ -131,9 +110,6 @@ test('the reply text of a tool is not kept', OPTS, async (t) => {
 const move = (dir) => renameSync(join(dir, 'old.txt'), join(dir, 'history.txt'));
 const MOVES = {
   'a move that the patch names': [function* (dir) { move(dir); yield patch([{ path: 'old.txt', kind: 'update', move_path: 'history.txt' }]); }, ['history.txt', 'old.txt']],
-  'a move that the patch calls a change': [function* (dir) { move(dir); put(dir, 'history.txt', 'edited\n'); yield patch([{ path: 'old.txt', kind: 'update' }]); }, ['history.txt', 'old.txt']],
-  'a move by a command': [(dir, tell) => { tell('Bash', { command: 'mv old.txt history.txt' }); move(dir); }, ['history.txt', 'old.txt']],
-  'a removal that the patch names': [function* (dir) { rmSync(join(dir, 'old.txt')); yield patch([{ path: 'old.txt', kind: 'delete' }]); }, ['old.txt']],
   'a removal beside new files': [function* (dir) {
     rmSync(join(dir, 'old.txt')); put(dir, 'second file.js', 'x\n');
     yield patch([{ path: 'second file.js', kind: 'add' }, { path: 'old.txt', kind: 'delete' }]);

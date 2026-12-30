@@ -257,21 +257,19 @@ test('real-engine GSD refuses routing_start in decompose do before plan and mode
   await assert.rejects(f.run(), { code: 'ROUTING_TRANSPORT_EXPOSED' });
   assert.equal(f.plans.length, 0); assert.equal(f.calls.length, 0);
 });
-for (const runner of ['GSD', 'Build']) for (const policy of ['consumer', 'tier']) for (const mixed of [false, true]) {
-  test(`real ${runner} shadow preserves ${policy} multi-stage wave${mixed ? ' mixed with ordinary and single-stage' : ''}`, async t => {
+for (const runner of ['GSD', 'Build']) for (const policy of ['consumer', 'tier']) {
+  test(`real ${runner} shadow preserves ${policy} multi-stage wave mixed with ordinary and single-stage`, async t => {
     const spec = YAML.parse(readFileSync('pipelines/gsd.stratum.yaml', 'utf8'));
     const flow = spec.flows.gsd;
     // Build supplies its feature envelope; only this unused-before-merge field differs.
     if (runner === 'Build') Object.assign(flow.input, { gateCommands: 'string[]?', description: 'string', implementer_agent: 'string?', reviewer_agent: 'string?' });
     const execute = flow.steps.find(s => s.id === 'execute');
     execute.fanout.steps.push(structuredClone(execute.fanout.steps[0]));
-    if (mixed) {
-      const single = structuredClone(execute); single.id = 'inspect';
-      single.fanout.steps.pop();
-      execute.after = ['inspect_merge']; flow.steps.splice(1, 0, single, {
-        id: 'inspect_merge', after: ['inspect'], gate: { on_approve: 'execute', on_revise: 'inspect', on_kill: null, max_rounds: 2 },
-      });
-    }
+    const single = structuredClone(execute); single.id = 'inspect';
+    single.fanout.steps.pop();
+    execute.after = ['inspect_merge']; flow.steps.splice(1, 0, single, {
+      id: 'inspect_merge', after: ['inspect'], gate: { on_approve: 'execute', on_revise: 'inspect', on_kill: null, max_rounds: 2 },
+    });
     const profiles = policy === 'consumer' ? { _consumer: { execute: {} } } : { execute: { default: 'claude', tier_from: 'item.tier' } };
     const runToMerge = async f => {
       if (runner === 'Build') await assert.rejects(f.run(), { code: 'FIXTURE_MERGE_STOP' });
@@ -279,7 +277,7 @@ for (const runner of ['GSD', 'Build']) for (const policy of ['consumer', 'tier']
     };
     const off = await gsdFixture(t, { route: 'off', runner, spec, profiles }); await runToMerge(off);
     const shadow = await gsdFixture(t, { runner, spec, profiles }); await runToMerge(shadow);
-    assert.equal(off.calls.length, mixed ? 10 : 7); assert.equal(shadow.calls.length, off.calls.length);
+    assert.equal(off.calls.length, 10); assert.equal(shadow.calls.length, off.calls.length);
     const project = f => f.calls.map(c => ({ provider: c.provider, step: c.opts.telemetry?.step_id, modelID: c.opts.modelID,
       prompt: c.prompt.replaceAll(c.opts.cwd, '<dispatch-cwd>').replaceAll(f.folder(), '<workspace>').replaceAll(f.cwd, '<project>') }));
     assert.deepEqual(project(shadow), project(off));
@@ -291,15 +289,13 @@ for (const runner of ['GSD', 'Build']) for (const policy of ['consumer', 'tier']
     const admissions = Object.values(journal.routing.records).filter(r => r.type === 'admission');
     assert.ok(admissions.some(a => a.scopedStep === 'decompose_gsd'));
     assert.equal(admissions.filter(a => a.scopedStep === 'execute').length, 0);
-    if (mixed) {
-      assert.equal(bindings.filter(b => b.routing).length, 3);
-      const routing = await resumeRouting({ runId, cwd: shadow.cwd, targetCwd: shadow.folder(), artifactRoot: shadow.artifactRoot,
-        localSpec: spec, profiles, stratum: shadow.stratum });
-      const [token, binding] = Object.entries(journal.dispatchBindings).find(([, b]) => b.routing);
-      assert.throws(() => routing.artifacts.recordDispatchBinding({ dispatchToken: token,
-        itemBinding: binding.itemBinding, resolvedProfile: binding.resolvedProfile,
-        deferred: { flow: 'gsd', step: 'inspect', stage: 0 } }), { code: 'ROUTING_BINDING_MISSING' });
-    }
+    assert.equal(bindings.filter(b => b.routing).length, 3);
+    const routing = await resumeRouting({ runId, cwd: shadow.cwd, targetCwd: shadow.folder(), artifactRoot: shadow.artifactRoot,
+      localSpec: spec, profiles, stratum: shadow.stratum });
+    const [token, binding] = Object.entries(journal.dispatchBindings).find(([, b]) => b.routing);
+    assert.throws(() => routing.artifacts.recordDispatchBinding({ dispatchToken: token,
+      itemBinding: binding.itemBinding, resolvedProfile: binding.resolvedProfile,
+      deferred: { flow: 'gsd', step: 'inspect', stage: 0 } }), { code: 'ROUTING_BINDING_MISSING' });
   });
 }
 

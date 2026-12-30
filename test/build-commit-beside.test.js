@@ -19,15 +19,16 @@ import { files, makes, sideBySide, source } from './helpers/private-pairs.js';
 const own = (p, code) => p.commitOf(code).filter((file) => !isRecord(file));
 const bothMerged = (p, ...runs) => { for (const run of runs) { assert.equal(run.status, 'complete', run.why()); assertMerged(p, run); assert.ok(!run.result.completionHeld, run.why()); } };
 
-// 1. Each commit holds its own work, whoever ends first and whatever the agents say
+// 1. Each commit holds its own work, whoever ends first and whatever the agents say. No code of Compose reads these reports, so one
+// pair with wrong ones is enough.
 
 const REPORTS = {
   right: (code) => (dir, tell) => { makes(code)(dir); for (const file of files(code)) tell('Write', { file_path: join(dir, file) }); },
-  none: (code) => makes(code),
   'of the files of the other': (code, other, p) => (dir, tell) => { makes(code)(dir); for (const file of files(other)) { tell('Write', { file_path: join(p.dir, file) }); tell('Write', { file_path: join(dir, file) }); } },
 };
-for (const [first, second] of [['FE-1', 'FE-2'], ['FE-2', 'FE-1'], ['FE-1', 'BUG-1'], ['BUG-1', 'FE-1']]) {
-  for (const [reports, work] of Object.entries(REPORTS)) {
+for (const [first, second, told] of [['FE-1', 'FE-2', ['right', 'of the files of the other']], ['FE-1', 'BUG-1', ['right']], ['BUG-1', 'FE-1', ['right']]]) {
+  for (const reports of told) {
+    const work = REPORTS[reports];
     test(`two at once: ${first} ends while ${second} is at work (reports: ${reports}), each commit holds its own work`, OPTS, async (t) => {
       const p = project(t, { codes: ['FE-1', 'FE-2', 'BUG-1'] });
       let seen;

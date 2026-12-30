@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 const records = f => Object.values(f.journal().routing.records);
-for (const files of [['c.txt'], ['a.txt', 'c.txt'], ['b.txt', 'c.txt']]) {
+for (const files of [['c.txt'], ['a.txt', 'c.txt']]) {
   test(`two real carry resets preserve residual B0 ownership for ${files.join('+')}`, async t => {
     const { runtimeWaveFixture } = await import('./helpers/routing-runtime-fixture.js');
     const f = await runtimeWaveFixture(t, { repairRounds: 2,

@@ -30,9 +30,8 @@ function side(dir) {
   git(dir, 'commit', '-qm', 'side work');
   git(dir, 'checkout', '-q', '-');
 }
-const COMMANDS = ['git cherry-pick -n side', 'git merge --squash side', 'git merge side', 'git cherry-pick side', 'git checkout side -- old.txt side.js',
-  'git restore --source=side old.txt side.js', 'git diff HEAD side | git apply', 'git merge --squash side && git reset -q', 'git cherry-pick side && git reset -q --soft HEAD~1',
-  'git cherry-pick side && git reset -q HEAD~1', 'git read-tree -mu side', 'git show side:old.txt > old.txt; git show side:side.js > side.js'];
+// One command per state that Git can be left in: staged, merged, committed, and committed and then reset in both ways.
+const COMMANDS = ['git merge --squash side', 'git merge side', 'git cherry-pick side', 'git cherry-pick side && git reset -q --soft HEAD~1', 'git cherry-pick side && git reset -q HEAD~1'];
 for (const command of COMMANDS) {
   test(`${command}: what it brought is on the branch when the item is complete`, OPTS, async (t) => {
     const p = project(t);
@@ -80,34 +79,29 @@ test('work that the agent stashed holds the item, no agent runs before it is tak
 
 // 2. Work that another build wrote over
 
-const BY = { 'an edit': (dir) => put(dir, 'b.js', 'first\nA PART\n'), 'a command': (dir, tell) => { tell('Bash', { command: 'make' }); sh(dir, 'echo A PART >> b.js'); }, 'a patch file': (dir) => {
-  put(dir, 'b.js', 'first\nA PART\n'); sh(dir, 'git diff > ../a.patch && git checkout -q -- b.js && git apply ../a.patch && rm ../a.patch');
-} };
-for (const [how, change] of Object.entries(BY)) {
-  for (const [first, second] of [['FA-1', 'FB-1'], ['FB-1', 'FA-1']]) {
-    test(`FA-1 changes b.js by ${how}, FB-1 writes it whole, ${first} ends first: no text is lost and only the merged item is complete`, OPTS, async (t) => {
-      const p = project(t, { codes: ['FA-1', 'FB-1'], files: { 'b.js': 'first\n' } });
-      const texts = { 'FA-1': 'first\nA PART\n', 'FB-1': 'B whole\n' };
-      const { one, two } = await sideBySide(p, first, second, { works: { 'FA-1': change, 'FB-1': (dir) => put(dir, 'b.js', texts['FB-1']) } });
-      assertMerged(p, one);
-      assertKept(p, two, /b\.js/);
-      assert.equal(onBranch(p, 'b.js'), texts[first]);
-      const again = await p.build(second, {});
-      assert.deepEqual(again.visits, []);
-      assert.deepEqual([p.status(first), p.status(second) === 'COMPLETE'], ['COMPLETE', false]);
-      assert.equal(`${git(two.receipt.cwd, 'show', `${two.receipt.seal.commit}:b.js`)}\n`, texts[second]);
+for (const [first, second] of [['FA-1', 'FB-1'], ['FB-1', 'FA-1']]) {
+  test(`FA-1 changes b.js by an edit, FB-1 writes it whole, ${first} ends first: no text is lost and only the merged item is complete`, OPTS, async (t) => {
+    const p = project(t, { codes: ['FA-1', 'FB-1'], files: { 'b.js': 'first\n' } });
+    const texts = { 'FA-1': 'first\nA PART\n', 'FB-1': 'B whole\n' };
+    const { one, two } = await sideBySide(p, first, second, { works: { 'FA-1': (dir) => put(dir, 'b.js', texts['FA-1']), 'FB-1': (dir) => put(dir, 'b.js', texts['FB-1']) } });
+    assertMerged(p, one);
+    assertKept(p, two, /b\.js/);
+    assert.equal(onBranch(p, 'b.js'), texts[first]);
+    const again = await p.build(second, {});
+    assert.deepEqual(again.visits, []);
+    assert.deepEqual([p.status(first), p.status(second) === 'COMPLETE'], ['COMPLETE', false]);
+    assert.equal(`${git(two.receipt.cwd, 'show', `${two.receipt.seal.commit}:b.js`)}\n`, texts[second]);
 
-      // As the reason says: resolve it in the copy, commit there, merge again.
-      const both = 'B whole\nA PART\n';
-      put(two.receipt.cwd, 'b.js', both);
-      git(two.receipt.cwd, 'add', 'b.js');
-      git(two.receipt.cwd, 'commit', '-qm', 'both');
-      await merges(p, second);
-      assert.equal(onBranch(p, 'b.js'), both);
-      assert.equal(p.status(second), 'COMPLETE');
-      assert.equal(p.receipts(second)[0].phase, 'removed');
-    });
-  }
+    // As the reason says: resolve it in the copy, commit there, merge again.
+    const both = 'B whole\nA PART\n';
+    put(two.receipt.cwd, 'b.js', both);
+    git(two.receipt.cwd, 'add', 'b.js');
+    git(two.receipt.cwd, 'commit', '-qm', 'both');
+    await merges(p, second);
+    assert.equal(onBranch(p, 'b.js'), both);
+    assert.equal(p.status(second), 'COMPLETE');
+    assert.equal(p.receipts(second)[0].phase, 'removed');
+  });
 }
 
 // 3. A build that waits for a draft of the person

@@ -237,7 +237,7 @@ for (const [name, kind, withRecord] of [['a feature', FEATURE, true], ['a featur
   });
 }
 
-for (const word of ['killed', 'superseded', 'parked', 'blocked']) {
+for (const word of ['killed', 'blocked']) { // superseded and parked take the line of killed
   for (const end of ['turned down', 'failed']) {
     test(`a person sets the feature to ${word} while its build waits: ${end}, the build changes neither item nor record`, LIMIT, async (t) => {
       const it = project(t, FEATURE);
