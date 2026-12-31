@@ -420,6 +420,27 @@ Multiple trailers call `record_completion` in order. A bare trailer leaves the t
 
 **Path independence:** the installed hook calls the absolute `node` and `bin/compose.js` paths baked in at install time. It does not require `compose` or `node` on PATH. Re-run `compose hooks install` after a compose upgrade to refresh the paths.
 
+#### The check before a push
+
+`compose hooks install --pre-push` installs a second hook. It runs the tests that your push touches and stops the push when one is red. `COMPOSE_PREPUSH_FULL=1 git push` runs the full suite instead.
+
+After a red push you can repair the test and push again without starting over. The hook keeps the green results of the last run and runs only:
+
+- the test files that changed, the tests that import or name them, and the tests marked `tree-wide`
+- every file that was red or did not end
+- every file that is new in this push
+
+It does this only when all of these hold:
+
+- the other side is still at the same commit, and one branch is pushed
+- the new commit builds on the tested one or starts from the same point
+- only test files changed since that run. A helper, a fixture, a setup file, a configuration, a package file or a document counts as another change
+- the pushed commit is the one checked out, without uncommitted changes, now and in that run
+- Node, the Stratum engine and the installed packages are the same
+- the results are less than 24 hours old and can be read
+
+Otherwise it runs every test the push touches and prints the reason after `no earlier result is kept`. A result always stays with the commit it was measured on. The results of the last run are in `.compose/data/pre-push-results.jsonl`. Delete the file to start over.
+
 ## Setup
 
 ### `compose init`

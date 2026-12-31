@@ -471,6 +471,29 @@ test('touched mode: a new branch counts from where it left main, and without a m
   // The commit on the other side is not in this clone: the same answer, and no wrong word about receipts.
   const unknown = runHookWithStdin(root, hookRefLine('1'.repeat(40), gitSha(root, 'HEAD')), TOUCHED);
   assert.equal(unknown.code, 0, unknown.stderr);
-  assert.match(unknown.stderr, /running 1 test files for 1 changed files/);
+  assert.match(unknown.stderr, /running 1 \(no earlier result is kept: the last run had no green file\) test files for 1 changed files/);
   assert.equal(testSuiteRunCount(root), 0, 'npm test must not run');
+});
+
+test('touched mode: after a red push a repaired test does not start the run over, and the hook says what it keeps', async () => {
+  const body = (check) => "import { a } from '../lib/status-source.js'; import { test } from 'node:test'; test('one', () => { if (" + check + ") throw new Error('red') })\n";
+  const root = setupTouchedFixture(body('a > 1'));
+  writeFileSync(join(root, 'test/kept.test.js'), body('a < 1'));
+  const commit = () => { spawnSync('git', ['add', 'lib', 'test'], { cwd: root }); spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-m', 'edit'], { cwd: root }); return gitSha(root, 'HEAD'); };
+  writeFileSync(join(root, '.gitignore'), '.compose/data/\n');
+  spawnSync('git', ['add', '.gitignore'], { cwd: root });
+  const base = commit();
+  await runHooks(['install', '--pre-push'], root);
+  writeFileSync(join(root, 'lib/status-source.js'), 'export const a = 2\n');
+  const tested = commit();
+  const red = runHookWithStdin(root, hookRefLine(base, tested), TOUCHED);
+  assert.notEqual(red.code, 0);
+  assert.match(red.stderr, /running 2 test files for 1 changed files/);
+  writeFileSync(join(root, 'test/status-source.test.js'), body('a < 1'));
+  const repaired = commit();
+  const r = runHookWithStdin(root, hookRefLine(base, repaired), TOUCHED);
+  assert.equal(r.code, 0, r.stderr);
+  assert.match(r.stderr, new RegExp('running 1 \\(1 green results kept from ' + tested.slice(0, 12) + ', [-0-9]+ [0-9:]+ UTC\\) test files for 2 changed files \\(touched mode\\)'));
+  assert.equal(testSuiteRunCount(root), 0, 'npm test must not run');
+  assert.ok(!existsSync(join(root, '.compose/data/pre-push-verified', repaired)), 'only a full run vouches for the whole version');
 });

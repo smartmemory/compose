@@ -3,10 +3,10 @@
 import './helpers/git-env-scrub.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { select, plan, runPlan, testKind } from '../bin/prepush-select.js';
 
@@ -141,4 +141,217 @@ test('plan: a deleted or renamed file still brings the tests that import it, an 
   assert.deepEqual(touched('0'.repeat(40) + ':' + last).node, ['test/e.test.js']);
   rmSync(join(r, 'test/x.test.js'));
   assert.throws(() => touched(odd + ':' + last), /cannot read test\/x\.test\.js/);
+});
+
+// ── After a red push: a repair in test files only keeps the green results ───
+const SELECT = join(ROOT, 'bin/prepush-select.js');
+const RECORD = '.compose/data/pre-push-results.jsonl';
+
+/** A test file that writes down that it ran. Every one of them imports lib/x.js, so a change there plans them all. */
+const probe = (name, body = '', top = '') => top + "import '../lib/x.js'\nimport { appendFileSync } from 'node:fs'\nimport { test } from 'node:test'\nimport assert from 'node:assert/strict'\n"
+  + "appendFileSync(process.env.RAN, '" + name + "\\n')\n// " + name + "\ntest('one', async () => { " + body + ' })\n';
+const RED = 'assert.ok(false)';
+
+/** A repository with a pushed base and one commit on top that changes lib/x.js; b is red. */
+function world(t, { tests = {}, files = {} } = {}) {
+  const top = realpathSync(mkdtempSync(join(tmpdir(), 'prepush-keep-')));
+  t.after(() => rmSync(top, { recursive: true, force: true }));
+  const r = join(top, 'repo'), ran = join(top, 'ran'), planFile = join(top, 'plan.json');
+  const env = { ...process.env, RAN: ran, COMPOSE_PREPUSH_FULL: '' };
+  for (const k of ['NODE_TEST_CONTEXT', 'COMPOSE_STRATUM_TS_CLI_BIN', 'COMPOSE_STRATUM_TS_MCP_BIN']) delete env[k];
+  const g = (...a) => { const x = spawnSync('git', a, { cwd: r, encoding: 'utf8' }); assert.equal(x.status, 0, a.join(' ') + ': ' + x.stderr); return x.stdout.trim(); };
+  const put = (f, text) => { mkdirSync(dirname(join(r, f)), { recursive: true }); writeFileSync(join(r, f), text); };
+  const commit = (what = {}) => { for (const [f, text] of Object.entries(what)) if (text === null) g('rm', '-q', f); else put(f, text); g('add', '-A'); g('commit', '-q', '--allow-empty', '-m', 'c'); return g('rev-parse', 'HEAD'); };
+  mkdirSync(r); g('init', '-q', '--initial-branch=main'); g('config', 'user.email', 't@t'); g('config', 'user.name', 't');
+  // The real guard: it refuses every path under this repository's .compose/data to the tests.
+  const guard = readFileSync(join(ROOT, 'test/helpers/compose-data-guard.js'), 'utf8');
+  const root = commit({ 'package.json': '{}' });
+  const base = commit({
+    '.gitignore': '.compose/data/\n', 'package.json': '{"type":"module"}', 'lib/x.js': 'export const x = 1\n',
+    'test/helpers/compose-data-guard.js': guard,
+    'test/suppress-expected-drift.js': "import './helpers/compose-data-guard.js'\n",
+    'test/a.test.js': probe('a'), 'test/b.test.js': probe('b', RED), 'test/c.test.js': probe('c'),
+    'test/names.test.js': probe('names', '', "const other = 'b.test.js'\n"),
+    'test/all.test.js': "// tree-wide: made up\n" + probe('all'), ...files, ...tests,
+  });
+  const first = commit({ 'lib/x.js': 'export const x = 2\n' });
+  const run = (args) => spawnSync(process.execPath, [SELECT, ...args], { cwd: r, env, encoding: 'utf8' });
+  const planPush = (...ranges) => {
+    const x = run(['--plan', planFile, ...(ranges.length ? ranges : [base + ':' + g('rev-parse', 'HEAD')])]);
+    assert.equal(x.status, 0, x.stderr);
+    const p = JSON.parse(readFileSync(planFile, 'utf8'));
+    return { p, words: x.stdout.split('\t')[1], files: [...p.node, ...p.ui, ...p.tracker], kept: Object.keys(p.kept ?? {}) };
+  };
+  const runPlanned = () => { rmSync(ran, { force: true }); const x = run(['--run', planFile]); return { ...x, ran: existsSync(ran) ? readFileSync(ran, 'utf8').trim().split('\n').sort() : [] }; };
+  const push = (...ranges) => { const planned = planPush(...ranges); return { ...planned, ...runPlanned() }; };
+  const record = () => readFileSync(join(r, RECORD), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const rewrite = (change) => { const [head, ...rest] = record(); writeFileSync(join(r, RECORD), [change(head) ?? head, ...rest].map((l) => JSON.stringify(l)).join('\n') + '\n'); };
+  return { top, r, env, g, put, commit, root, base, first, planFile, planPush, runPlanned, push, record, rewrite };
+}
+const T = (...names) => names.map((n) => 'test/' + n + '.test.js');
+const ALL = T('a', 'all', 'b', 'c', 'names');
+const greens = (w) => w.record().filter((l) => l.green).map((l) => l.file).sort();
+
+test('keep green: after a red push a repaired test runs with what names it and the tree-wide ones, the others are kept', (t) => {
+  const w = world(t);
+  const red = w.push();
+  assert.equal(red.status, 1, red.stdout + red.stderr);
+  assert.deepEqual(red.files, ALL);
+  assert.equal(red.words, '5', 'without an earlier run there is nothing to say');
+  assert.deepEqual(greens(w), T('a', 'all', 'c', 'names'), red.stdout + red.stderr);
+  w.commit({ 'test/b.test.js': probe('b') });
+  const next = w.push();
+  assert.deepEqual(next.files, T('all', 'b', 'names'));
+  assert.deepEqual(next.ran, ['all', 'b', 'names']);
+  assert.deepEqual(next.kept, T('a', 'c'));
+  assert.match(next.words, new RegExp('^3 \\(2 green results kept from ' + w.first.slice(0, 12) + ', \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d UTC\\)$'));
+  assert.equal(next.status, 0, next.stdout + next.stderr);
+  assert.match(next.stdout, /green already at \w{12}: test\/a\.test\.js/);
+});
+
+test('keep green: an amended commit has the same starting point, and the same version again runs only what was not green', (t) => {
+  const w = world(t); w.push();
+  assert.deepEqual(w.planPush().files, T('all', 'b'));
+  w.put('test/b.test.js', probe('b')); w.g('commit', '-q', '-a', '--amend', '-m', 'again');
+  assert.deepEqual(w.planPush().kept, T('a', 'c'));
+});
+
+test('keep green: a helper that names the changed test, a new test and a deleted or renamed test count', (t) => {
+  const w = world(t, { files: { 'test/helpers/h.js': "export const file = 'b.test.js'\n" }, tests: { 'test/c.test.js': probe('c', '', "import './helpers/h.js'\n"), 'test/d.test.js': probe('d') } });
+  w.push();
+  w.commit({ 'test/b.test.js': null, 'test/b2.test.js': probe('b2'), 'test/e.test.js': "import { test } from 'node:test'\ntest('new', () => {})\n" });
+  const next = w.planPush();
+  assert.deepEqual(next.files, T('all', 'b2', 'c', 'e', 'names'));
+  assert.deepEqual(next.kept, T('a', 'd'));
+});
+
+/** One reason to run the whole plan. `spoil` works between the red push and the next one and may return the ranges of it. */
+function wholeWhen(name, why, spoil, options) {
+  test('keep green: the whole plan runs when ' + name, (t) => {
+    const w = world(t, options); w.push();
+    const fixed = w.commit({ 'test/b.test.js': probe('b') });
+    assert.ok(w.planPush().kept.length, 'control: kept without the change');
+    const next = w.planPush(...(spoil(w, fixed) ?? []));
+    for (const f of ALL) assert.ok(next.files.includes(f), f + ' in ' + next.files);
+    assert.deepEqual(next.kept, []);
+    assert.match(next.words, new RegExp('^\\d+ \\(no earlier result is kept: .*' + why));
+  });
+}
+wholeWhen('the other side is at another commit', 'another commit of the other side', (w, fixed) => {
+  w.g('checkout', '-q', '-b', 'side', w.base); const other = w.commit({ 'docs/a.md': 'a' }); w.g('checkout', '-q', 'main');
+  return [other + ':' + fixed];
+});
+wholeWhen('two branches are pushed', 'more than one branch', (w, fixed) => [w.base + ':' + fixed, w.base + ':' + w.first]);
+wholeWhen('the tested commit has another starting point', 'another starting point', (w) => {
+  w.g('checkout', '-q', '-b', 'side', w.root); w.g('checkout', 'main', '--', '.'); w.commit();
+});
+wholeWhen('the pushed commit has nothing in common with the tested one', 'another starting point', (w) => { w.g('checkout', '-q', '--orphan', 'fresh'); w.commit(); });
+wholeWhen('the difference holds a source file', 'lib/x\\.js changed since', (w) => { w.commit({ 'lib/x.js': 'export const x = 3\n' }); });
+wholeWhen('the difference holds a test helper', 'test/helpers/new\\.js changed since', (w) => { w.commit({ 'test/helpers/new.js': '' }); });
+wholeWhen('the difference holds a package file', 'package\\.json changed since', (w) => { w.commit({ 'package.json': '{"type":"module","a":1}' }); });
+wholeWhen('there are changes that are not committed', 'not committed', (w) => { w.put('lib/extra.js', ''); });
+wholeWhen('the last run had such changes', 'the last run had changes', (w) => { w.rewrite((h) => { h.clean = false; }); });
+wholeWhen('the pushed commit is not the one checked out', 'not the one checked out', (w, fixed) => { w.commit(); return [w.base + ':' + fixed]; });
+wholeWhen('the last run tested another version than the pushed one', 'tested another version', (w) => { w.rewrite((h) => { h.pushed = false; }); });
+wholeWhen('node is another one', 'used node v1', (w) => { w.rewrite((h) => { h.node = 'v1'; }); });
+wholeWhen('the packages are in another place', 'packages are in another place', (w) => { mkdirSync(join(w.top, 'modules')); symlinkSync(join(w.top, 'modules'), join(w.r, 'node_modules')); });
+wholeWhen('the record is a day old', 'not from the last 24 hours', (w) => { w.rewrite((h) => { h.at = new Date(Date.now() - 24 * 3600 * 1000 - 1000).toISOString(); }); });
+wholeWhen('the record is from the future', 'not from the last 24 hours', (w) => { w.rewrite((h) => { h.at = new Date(Date.now() + 60000).toISOString(); }); });
+wholeWhen('the record is damaged', 'the record is damaged', (w) => { writeFileSync(join(w.r, RECORD), readFileSync(join(w.r, RECORD), 'utf8').slice(0, -9)); });
+wholeWhen('two runs wrote the record', 'two runs wrote', (w) => { appendFileSync(join(w.r, RECORD), '{"id":"x","file":"test/b.test.js","green":true}\n'); });
+
+test('keep green: the whole plan runs when the engine is another one', (t) => {
+  const w = world(t, { files: { 'package.json': '{"type":"module","dependencies":{"@smartmemory/stratum":"1"}}' } });
+  const bin = join(w.top, 'engine.js'); writeFileSync(bin, '1');
+  w.env.COMPOSE_STRATUM_TS_CLI_BIN = bin; w.env.COMPOSE_STRATUM_TS_MCP_BIN = bin;
+  w.push(); w.commit({ 'test/b.test.js': probe('b') });
+  assert.deepEqual(w.planPush().kept, T('a', 'c'));
+  writeFileSync(bin, '2');
+  const next = w.planPush();
+  assert.deepEqual(next.files, ALL); assert.match(next.words, /the Stratum engine changed/);
+});
+
+test('keep green: the last run tells the truth about itself: changes, another version, and what moved while it ran', (t) => {
+  const w = world(t);
+  w.put('lib/extra.js', ''); w.push();
+  assert.equal(w.record()[0].clean, false);
+  w.commit(); w.push(w.base + ':' + w.first);
+  assert.deepEqual([w.record()[0].clean, w.record()[0].pushed], [true, false]);
+  w.commit({ 'test/a.test.js': probe('a', "appendFileSync('lib/x.js', '// touched')") });
+  w.push();
+  w.g('checkout', '-q', 'lib/x.js');
+  assert.match(w.planPush().words, /no earlier result is kept: the files, the checked-out commit or the engine changed during the last run/);
+});
+
+test('keep green: green takes a good end, exit 0 and no failed test; a silent red run keeps nothing', (t) => {
+  const w = world(t, { tests: {
+    'test/late.test.js': probe('late', '', "process.on('exit', () => { process.exitCode = 1 })\n"),
+    'test/left.test.js': probe('left', 'process.exit(0)'),
+    'test/hook.test.js': probe('hook') + "import { describe, after } from 'node:test'\ndescribe('d', () => { test('in', () => {}); after(() => { throw new Error('late') }) })\n",
+    'test/skip.test.js': probe('skip') + "test.skip('later', () => {})\n",
+  } });
+  const x = w.push();
+  assert.deepEqual(greens(w), T('a', 'all', 'c', 'names', 'skip'), x.stdout + x.stderr);
+  w.commit({ 'test/b.test.js': probe('b'), 'test/late.test.js': null, 'test/hook.test.js': null });
+  // The runner ends red and no file is: only the process that has --test in its own arguments gets another exit code.
+  writeFileSync(join(w.top, 'silent.cjs'), "if (process.execArgv.includes('--test') && !process.env.NODE_TEST_CONTEXT) process.on('exit', () => { process.exitCode = 1 })\n");
+  const before = w.env.NODE_OPTIONS ?? '';
+  w.env.NODE_OPTIONS = (before + ' --require=' + join(w.top, 'silent.cjs')).trim();
+  const silent = w.push();
+  assert.equal(silent.status, 1, silent.stdout + silent.stderr);
+  assert.match(silent.stdout, /WARNING: the node tests failed and no file was named/);
+  w.env.NODE_OPTIONS = before;
+  const next = w.planPush();
+  assert.deepEqual(next.files, T('all', 'b', 'left', 'names'));
+  assert.deepEqual(next.kept, T('a', 'c', 'skip'), 'kept from the first run');
+});
+
+// node reports the files in their order: what comes after a file that hangs has no result, also when it ended.
+test('keep green: a run that is broken off keeps only the files that ended', async (t) => {
+  const w = world(t, { tests: { 'test/b.test.js': probe('b', 'await new Promise((r) => setTimeout(r, 60000))') } });
+  w.planPush();
+  const child = spawn(process.execPath, [SELECT, '--run', w.planFile], { cwd: w.r, env: w.env, stdio: 'ignore', detached: true });
+  const gone = new Promise((done) => child.on('exit', done));
+  try {
+    for (let i = 0; i < 300 && !(existsSync(join(w.r, RECORD)) && greens(w).length === 2); i++) await new Promise((r) => setTimeout(r, 100));
+  } finally { process.kill(-child.pid, 'SIGKILL'); await gone; }
+  assert.deepEqual(greens(w), T('a', 'all'));
+  w.commit({ 'test/c.test.js': probe('c', '1') });
+  const next = w.planPush();
+  assert.deepEqual(next.files, T('all', 'b', 'c', 'names'));
+  assert.deepEqual(next.kept, T('a'));
+});
+
+test('keep green: after a second red each result stays with its own commit, and the difference counts from there', (t) => {
+  const w = world(t); w.push();
+  const second = w.commit({ 'test/b.test.js': probe('b', RED + '; 1') });
+  assert.equal(w.push().status, 1);
+  w.commit({ 'test/c.test.js': probe('c', '1') });
+  const third = w.push();
+  assert.deepEqual(third.files, T('all', 'b', 'c'), 'b was red, c changed after the first run');
+  assert.deepEqual(Object.fromEntries(Object.entries(third.p.kept).map(([f, { commit }]) => [f, commit])), { 'test/a.test.js': w.first, 'test/names.test.js': second });
+  assert.equal(third.status, 1);
+  // Older than a day is counted from the measurement, not from the last run.
+  w.rewrite((h) => { h.kept['test/a.test.js'].at = new Date(Date.now() - 25 * 3600 * 1000).toISOString(); });
+  assert.match(w.planPush().words, /not from the last 24 hours/);
+});
+
+test('keep green: page tests are recorded by vitest, and an error outside of a test keeps none of them', (t) => {
+  const page = (body) => "import { x } from '../lib/x.js'\nimport { test, expect } from 'vitest'\ntest('one', async () => { " + body + ' })\n';
+  const w = world(t, { files: { 'vitest.config.js': "export default { test: { include: ['src/**/*.test.js'], maxWorkers: 1 } }\n",
+    'src/good.test.js': page('expect(x).toBe(2)'), 'src/bad.test.js': page('expect(x).toBe(3)') } });
+  symlinkSync(join(ROOT, 'node_modules'), join(w.r, 'node_modules')); // as in a linked checkout: no change of the version
+  const red = w.push();
+  assert.ok(greens(w).includes('src/good.test.js'), red.stdout + red.stderr);
+  assert.ok(!greens(w).includes('src/bad.test.js'));
+  w.put('src/bad.test.js', page('expect(x).toBe(2)')); w.g('commit', '-q', '-a', '-m', 'c'); // the link stays untracked
+  const next = w.planPush();
+  assert.deepEqual(next.p.ui, ['src/bad.test.js']);
+  assert.ok(next.kept.includes('src/good.test.js'));
+  w.put('src/bad.test.js', page("setTimeout(() => { throw new Error('loose') }, 0); await new Promise((r) => setTimeout(r, 50))")); w.g('commit', '-q', '-a', '-m', 'c');
+  w.g('commit', '-q', '--allow-empty', '-m', 'c');
+  rmSync(join(w.r, RECORD));
+  const loose = w.push();
+  assert.equal(loose.status, 1, loose.stdout + loose.stderr);
+  assert.deepEqual(greens(w).filter((f) => f.startsWith('src/')), []);
 });

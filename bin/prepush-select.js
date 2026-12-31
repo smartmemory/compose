@@ -15,11 +15,15 @@
 // a test setup file, the hook template or a vitest config changes, the plan says that the
 // other tests are left to the nightly run. A new branch, or a range that cannot be read, is
 // compared with the point where it left the main branch. Without such a point the push stops.
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+// After a red push that is repaired in test files only, the green results of that run are kept
+// (section 4): the plan is then what the repair reaches, what was not green, and what is new.
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { gitSync } from '../lib/git-process.js';
+import { checkEngine, repoUsesEngine } from '../lib/preflight.js';
+import { dropRecord, readRecord, startRecord } from './prepush-results.js';
 import { spawnSync } from 'node:child_process';
-import { dirname, join, posix } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { join, posix, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ZERO = /^0+$/;
 const CODE = /\.(?:m?js|cjs|jsx|ts|tsx)$/;
@@ -81,16 +85,20 @@ export function resolveSpec(fromFile, spec, files) {
   return null;
 }
 
-export function select(changed, files, readText) {
+/** `named`: a changed test file also brings the tests that name it, and those that use a helper under test/ that names it. */
+export function select(changed, files, readText, { named = false } = {}) {
   const changedSet = new Set(changed);
   const tests = [...files].filter(testKind);
   const known = new Set([...files, ...changed]); // a deleted file is still what a test imports
   const texts = new Map();
   const text = (f) => { if (!texts.has(f)) texts.set(f, readText(f)); return texts.get(f); };
+  const names = named ? changed.filter(testKind).map((f) => posix.basename(f)) : [];
+  const namesOne = (body) => names.some((name) => body.includes(name));
   // one level of re-export: a file that re-exports a changed file counts as changed
   const reexporters = new Set();
   for (const f of files) {
     if (!CODE.test(f) || changedSet.has(f)) continue;
+    if (names.length && /^tests?\//.test(f) && !testKind(f) && namesOne(text(f))) reexporters.add(f);
     for (const m of text(f).matchAll(REEXPORT_RE)) {
       const r = resolveSpec(f, m[1], known);
       if (r && changedSet.has(r)) reexporters.add(f);
@@ -111,7 +119,7 @@ export function select(changed, files, readText) {
     }
     if (picked.has(t)) continue;
     const marked = marks(body);
-    if (marked.includes('tree-wide') || pathPats.some(({ f, re }) => body.includes(f) || re.test(body))) picked.add(t);
+    if (marked.includes('tree-wide') || pathPats.some(({ f, re }) => body.includes(f) || re.test(body)) || namesOne(body)) picked.add(t);
     // Too slow for a push (it installs the package from the network): picked like any other test, else named as left out.
     else if (marked.includes('tree-wide, full run only')) left.push(t);
   }
@@ -136,14 +144,14 @@ export function readSetting(root = '.') {
 }
 
 const MAIN = ['origin/main', 'origin/master', 'origin/HEAD'];
-/** The files between two commits. A new branch, or a commit that is not here, is compared with the point where `to` left main. */
+const between = (a, b) => git(['diff', '--name-only', '--no-renames', '-z', a + '..' + b]).split('\0').filter(Boolean);
+/** The files between two commits, and the commit compared with. A new branch, or a commit that is not here, is compared with the point where `to` left main. */
 function changedFiles(from, to) {
-  const between = (a) => git(['diff', '--name-only', '--no-renames', '-z', a + '..' + to]).split('\0').filter(Boolean);
-  if (from && !ZERO.test(from)) try { return between(from); } catch { /* not here: compared with main below */ }
+  if (from && !ZERO.test(from)) try { return { base: from, names: between(from, to) }; } catch { /* not here: compared with main below */ }
   for (const main of MAIN) {
     let base;
     try { base = git(['merge-base', main, to]).trim(); } catch { continue; }
-    return between(base);
+    return { base, names: between(base, to) };
   }
   throw new Error('cannot tell what this push changes: ' + to.slice(0, 12) + ' has no commit in common with ' + MAIN.join(', ') +
     '. Run `git fetch origin` and push again, or run every test with COMPOSE_PREPUSH_FULL=1 git push.');
@@ -158,12 +166,14 @@ export function plan(ranges, { env = process.env, setting = readSetting() } = {}
   const full = (reason) => ({ mode: 'full', reason });
   if (env.COMPOSE_PREPUSH_FULL === '1') return full('COMPOSE_PREPUSH_FULL=1');
   if (setting === 'full') return full('verify.prePush: full');
-  const changed = new Set(), tips = [];
+  const changed = new Set(), tips = [], pushes = [];
   for (const pair of ranges) {
     const [from, to] = pair.split(':');
     if (!to || ZERO.test(to)) continue; // a branch that is deleted brings no code
     tips.push(to);
-    for (const f of changedFiles(from, to)) changed.add(f);
+    const { base, names } = changedFiles(from, to);
+    pushes.push({ base, tip: git(['rev-parse', to + '^{commit}']).trim() });
+    for (const f of names) changed.add(f);
   }
   const list = [...changed].sort();
   const files = new Set(git(['ls-files', '-z']).split('\0').filter(Boolean));
@@ -173,17 +183,144 @@ export function plan(ranges, { env = process.env, setting = readSetting() } = {}
   const shared = code.filter((f) => SHARED.some((re) => re.test(f)));
   const head = git(['rev-parse', 'HEAD']).trim();
   const other = tips.filter((tip) => git(['rev-parse', tip + '^{commit}']).trim() !== head);
-  return { mode: 'touched', reason: 'touched', changed: code.length, ...sel, ...(shared.length && { shared }), ...(other.length && { other }) };
+  const p = { mode: 'touched', reason: 'touched', changed: code.length, ...sel, ...(shared.length && { shared }), ...(other.length && { other }), pushes };
+  return { ...p, ...keepGreen(p, files) };
 }
 
-// ── 4. Run ──────────────────────────────────────────────────────────────────
-function spawnPart(cmd, args) {
+// ── 4. Green results of the run before ──────────────────────────────────────
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** What a result depends on besides the commit: the files as they lie here, node, the Stratum engine, the installed packages. */
+function surroundings() {
+  // The hook's own data, and a link to the packages of another checkout, are no part of the version.
+  const dirty = git(['status', '--porcelain', '-z', '--untracked-files=all', '--ignore-submodules=none']).split('\0')
+    .some((line) => line && line !== '?? node_modules' && !line.startsWith('?? .compose/data/'));
+  let engine = null, modules = null;
+  if (repoUsesEngine('.')) {
+    const seen = checkEngine({ requireFrom: resolve('package.json'), probe: false });
+    if (!seen.ok) throw new Error('the Stratum engine cannot be read');
+    engine = JSON.stringify(seen.fingerprint);
+  }
+  try { modules = realpathSync('node_modules'); } catch { /* none installed */ }
+  return { head: git(['rev-parse', 'HEAD']).trim(), clean: !dirty, node: process.version, engine, modules };
+}
+
+/** The tests that the changes since `commit` reach. Throws when its results may not be used for this push. */
+function reachedSince(commit, at, { base, tip }, files) {
+  const age = Date.now() - Date.parse(at), short = commit.slice(0, 12);
+  if (!(age >= 0 && age < DAY_MS)) throw new Error('the results of ' + short + ' are not from the last 24 hours');
+  const meet = (a, b) => { try { return git(['merge-base', a, b]).trim(); } catch { return null; } }; // null: nothing in common
+  const start = meet(base, commit);
+  if (meet(commit, tip) !== commit && (!start || start !== meet(base, tip))) throw new Error('the tested ' + short + ' has another starting point');
+  const names = between(commit, tip), other = names.find((f) => !testKind(f));
+  if (other) throw new Error(other + ' changed since ' + short + ' and is not a test file');
+  const sel = select(names, files, readTracked, { named: true });
+  return new Set([...sel.node, ...sel.ui, ...sel.tracker]);
+}
+
+function checkSame({ head: then, spoiled }, pushes) {
+  const must = (ok, why) => { if (!ok) throw new Error(why); };
+  must(!spoiled, spoiled);
+  must(pushes.length === 1, 'more than one branch is pushed');
+  must(then.base === pushes[0].base, 'the last run compared with another commit of the other side');
+  must(then.pushed === true, 'the last run tested another version than the pushed one');
+  must(then.clean === true, 'the last run had changes that were not committed');
+  const now = surroundings();
+  must(now.head === pushes[0].tip, 'the pushed version is not the one checked out');
+  must(now.clean, 'there are changes that are not committed');
+  must(now.node === then.node, 'the last run used node ' + then.node);
+  must(now.engine === then.engine, 'the Stratum engine changed');
+  must(now.modules === then.modules, 'the installed packages are in another place');
+}
+
+/**
+ * The plan without the files that are green already, or the whole plan (`notKept` says why). A result stays with the commit it was
+ * measured on, and the difference is measured from there. Everything that is not certain ends here as an error, and the whole plan runs.
+ */
+function keepGreen(p, files) {
+  try {
+    const last = readRecord();
+    if (!last) return {};
+    checkSame(last, p.pushes);
+    const { green } = last, reached = new Map();
+    for (const { commit, at } of green.values()) if (!reached.has(commit)) reached.set(commit, reachedSince(commit, at, p.pushes[0], files));
+    if (!reached.size) return { notKept: 'the last run had no green file' };
+    const again = [...reached.values()].flatMap((set) => [...set]);
+    const wanted = new Set([...p.node, ...p.ui, ...p.tracker, ...again, ...last.files.filter((f) => files.has(f) && !green.has(f))]);
+    const kept = {}, run = [];
+    for (const f of [...wanted].sort()) {
+      const from = green.get(f);
+      if (from && !reached.get(from.commit).has(f)) kept[f] = from; else run.push(f);
+    }
+    const by = (k) => run.filter((f) => testKind(f) === k);
+    return { node: by('node'), ui: by('ui'), tracker: by('tracker'), left: p.left.filter((f) => !run.includes(f)), kept };
+  } catch (e) { return { notKept: e.message }; }
+}
+
+/** Opens the record of this run, or null: then nothing is recorded, and the next push runs its whole plan. */
+function openRecord(p) {
+  try {
+    const now = surroundings(), one = p.pushes?.length === 1 ? p.pushes[0] : null;
+    const record = startRecord({
+      base: one?.base ?? null, tested: now.head, pushed: one?.tip === now.head,
+      clean: now.clean, node: now.node, engine: now.engine, modules: now.modules, at: new Date().toISOString(),
+      files: [...p.node, ...p.ui, ...p.tracker], kept: p.kept ?? {},
+    });
+    return { ...record, close() {
+      let after;
+      try { after = JSON.stringify(surroundings()); } catch { /* counts as changed */ }
+      if (after !== JSON.stringify(now)) record.spoil('the files, the checked-out commit or the engine changed during the last run');
+      record.close();
+    } };
+  } catch (e) {
+    dropRecord();
+    console.error('WARNING: the results of this run are not recorded (' + e.message + '); the next push runs its whole plan');
+    return null;
+  }
+}
+
+// ── 5. Run ──────────────────────────────────────────────────────────────────
+function spawnPart(cmd, args, options = {}) {
   console.log('+ ' + cmd + ' ' + args.join(' '));
-  return spawnSync(cmd, args, { stdio: 'inherit' }).status ?? 1;
+  return spawnSync(cmd, args, { stdio: 'inherit', ...options }).status ?? 1;
+}
+
+const REPORTER = fileURLToPath(new URL('./prepush-results.js', import.meta.url));
+/** Runs one part with the reporter that writes the result of each file, beside the output it always had. */
+const spawnRecorded = (record) => (cmd, args) => {
+  const node = cmd === process.execPath;
+  const shown = process.stdout.isTTY || Number(process.versions.node.split('.')[0]) >= 23 ? 'spec' : 'tap'; // what node takes by itself
+  const reporters = node
+    ? ['--test-reporter=' + shown, '--test-reporter-destination=stdout', '--test-reporter=' + pathToFileURL(REPORTER).href, '--test-reporter-destination=stderr']
+    : ['--reporter=default', '--reporter=' + REPORTER];
+  const at = args.findIndex((a) => testKind(a));
+  return spawnPart(cmd, [...args.slice(0, at), ...reporters, ...args.slice(at)], { env: record.env });
+};
+
+/** A part that is red without a red file: nobody knows which result is wrong, so none of them counts. */
+function distrustSilentRed(p, ended, record) {
+  const { red } = readRecord();
+  for (const { name, code } of ended) {
+    const files = { node: p.node, page: p.ui, tracker: p.tracker }[name];
+    if (!code || files.some((f) => red.has(f))) continue;
+    console.log('WARNING: the ' + name + ' tests failed and no file was named: none of their results is kept');
+    for (const f of files) record.red(f);
+  }
+}
+
+/** Runs the plan and records what each file did. */
+function runRecorded(p) {
+  const record = openRecord(p);
+  if (!record) return runPlan(p);
+  let ended = [];
+  const code = runPlan(p, spawnRecorded(record), (all) => { ended = all; });
+  try { distrustSilentRed(p, ended, record); record.close(); }
+  catch (e) { dropRecord(); console.error('WARNING: the results of this run are not kept (' + e.message + ')'); }
+  return code;
 }
 
 /** Runs every part, also after a red one, and says how each ended. 1 when one of them is red. */
-export function runPlan(p, run = spawnPart) {
+export function runPlan(p, run = spawnPart, tell = () => {}) {
   const parts = [
     ['node', p.node, process.execPath, ['--import', './test/suppress-expected-drift.js', '--test', '--test-concurrency=4', '--test-timeout=900000']],
     ['page', p.ui, 'npx', ['vitest', 'run']],
@@ -191,17 +328,28 @@ export function runPlan(p, run = spawnPart) {
   ].filter(([, files]) => files.length);
   const ended = parts.map(([name, files, cmd, args]) => ({ name, files: files.length, code: run(cmd, [...args, ...files]) }));
   for (const { name, files, code } of ended) console.log('pre-push ' + name + ' tests (' + files + ' files): ' + (code ? 'FAILED, exit ' + code : 'passed'));
+  tell(ended);
   return ended.some(({ code }) => code) ? 1 : 0;
 }
 
-// ── 5. CLI ──────────────────────────────────────────────────────────────────
+// ── 6. CLI ──────────────────────────────────────────────────────────────────
+/** For the push: how many results are kept, from which commit and when, or why none is. */
+function keptWords(p) {
+  if (p.notKept) return ' (no earlier result is kept: ' + p.notKept + ')';
+  const from = new Map();
+  for (const { commit, at } of Object.values(p.kept ?? {})) from.set(commit, { at, n: (from.get(commit)?.n ?? 0) + 1 });
+  if (!from.size) return '';
+  return ' (' + [...from].map(([commit, { at, n }]) => n + ' green results kept from ' + commit.slice(0, 12) + ', ' + at.slice(0, 16).replace('T', ' ') + ' UTC').join('; ') + ')';
+}
+
 function main(argv) {
   if (argv[0] === '--run') {
     const p = JSON.parse(readFileSync(argv[1], 'utf8'));
     console.log('pre-push touched mode: ' + (p.node.length + p.ui.length + p.tracker.length) + ' test files');
     for (const f of [...p.node, ...p.ui, ...p.tracker]) console.log('  ' + f);
     for (const f of p.left ?? []) console.log('  left to the full run: ' + f);
-    return runPlan(p);
+    for (const [f, { commit }] of Object.entries(p.kept ?? {})) console.log('  green already at ' + commit.slice(0, 12) + ': ' + f);
+    return runRecorded(p);
   }
   if (argv[0] === '--plan') {
     const out = argv[1];
@@ -213,7 +361,7 @@ function main(argv) {
     const left = p.left?.length ? ' (left to the full run: ' + p.left.join(', ') + ')' : '';
     const rest = p.shared ? ' (' + p.shared.join(', ') + ' can reach any test: the others are left to the nightly run)' : '';
     const other = p.other ? ' (WARNING: tests run on the files checked out here, not on the pushed ' + p.other.map((tip) => tip.slice(0, 12)).join(', ') + ')' : '';
-    console.log(p.mode + '\t' + n + left + rest + other + '\t' + (p.changed ?? 0) + '\t' + p.reason);
+    console.log(p.mode + '\t' + n + keptWords(p) + left + rest + other + '\t' + (p.changed ?? 0) + '\t' + p.reason);
     return 0;
   }
   console.error('usage: prepush-select.js --plan <out.json> <remote:local>... | --run <plan.json>');
