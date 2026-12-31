@@ -74,8 +74,9 @@ export const guidedProject = (t, { codes, files = {}, after = '' }) => project(t
  * @param {{id: string}[]} a.tasks  what the plan step answers
  * @param {Record<string, (dir: string) => void>} a.lane  what the agent of a task writes in its folder
  * @param {(id: string) => void} a.beside  what happens in the project while a step works
+ * @param {AbortSignal} a.signal  what stops the run
  */
-export async function runGuided(p, code, { tasks, lane, beside = () => {} }) {
+export async function runGuided(p, code, { tasks, lane, beside = () => {}, signal }) {
   const visits = [];
   const connectorFactory = (_type, { cwd } = {}) => ({
     async *run(prompt) {
@@ -90,7 +91,7 @@ export async function runGuided(p, code, { tasks, lane, beside = () => {} }) {
   let result = null;
   let error = null;
   try {
-    result = await runGsdWithAgentFactory(runGsd, code, { cwd: p.dir, connectorFactory, allowDirtyWorkspace: true, gateCommands: ['true'], preMergeGate: ['true'] });
+    result = await runGsdWithAgentFactory(runGsd, code, { cwd: p.dir, connectorFactory, allowDirtyWorkspace: true, gateCommands: ['true'], preMergeGate: ['true'], signal });
   } catch (caught) { error = caught; }
   for (const { cwd } of visits) assert.notEqual(cwd, p.dir, 'no agent worked in the project');
   const [receipt] = p.receipts(code);

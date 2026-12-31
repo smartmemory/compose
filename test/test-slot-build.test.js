@@ -1,6 +1,7 @@
 /** Whole builds under a made-up limiter: which steps hold a slot, what a stop does while one waits, and what a build without a slot keeps. */
 import { limiter, until } from './helpers/test-slots.js';
 import './helpers/own-port.js';
+import { guidedProject, runGuided, SPEC } from './helpers/guided-case.js';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -132,6 +133,27 @@ test('a check of a parallel task that cannot be protected keeps the finished wor
   writeFileSync(repaired, '');
   assertTaskMerged(p, await p.build('FE-1', { fan }, runs));
 });
+
+for (const [wait, check] of [['the check of a task', true], ['the tests of the saved revision', false]]) {
+  test('the signal of a guided build ends its wait for ' + wait, OPTS, async t => {
+    const slots = limiter(t);
+    const p = guidedProject(t, { codes: ['FE-1'], files: check ? { 'pipelines/gsd.stratum.yaml':
+      SPEC.replace('merge: sequential,', () => 'merge: sequential, pre_merge: "$.input.pre_merge_gate",') } : {} });
+    slots.fill();
+    const stop = new AbortController();
+    const building = runGuided(p, 'FE-1', { tasks: [{ id: 'one' }], lane: { one: dir => put(dir, 'one.js', 'one\n') }, signal: stop.signal });
+    let run;
+    try {
+      await until(() => slots.count('waits'), 'the limiter waits', 20_000);
+      stop.abort(new Error('a person stopped it'));
+      run = await Promise.race([building, new Promise(done => setTimeout(done, 8000, null))]);
+    } finally { slots.free(); await building; }
+    assert.ok(run, 'the wait ends at once');
+    assert.match(run.error?.message ?? '', /a person stopped it/, run.why());
+    assert.equal(slots.count('takes'), 0);
+    assertKept(p, run, /a person stopped it/);
+  });
+}
 
 test('the second engine of a slot gets its variables, also one that looks like a credential', OPTS, async t => {
   const p = project(t);
