@@ -10,6 +10,9 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, cleanup } from '@testing-library/react';
+// The store connects while it is imported, before beforeEach. A real socket closes at some later moment and then takes the
+// project off the items a test has set.
+vi.hoisted(() => { globalThis.WebSocket = class { close() {} }; });
 import { projectRoadmap } from '../../lib/roadmap-reader/relationships.js';
 import RoadmapReader from '../../src/components/roadmap/reader/RoadmapReader.jsx';
 import ItemDetailPanel from '../../src/components/vision/ItemDetailPanel.jsx';

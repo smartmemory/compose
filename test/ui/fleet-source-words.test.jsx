@@ -35,8 +35,11 @@ let warned;
 beforeEach(() => { warned = vi.spyOn(console, 'warn').mockImplementation(() => {}); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); wsFetch.mockReset(); });
 
+// The panels come from the Cadence checkout. Without it Compose shows a stand-in that has no words.
+const linked = typeof __CADENCE_UI__ !== 'undefined' && __CADENCE_UI__;
+
 describe('with Cadence', () => {
-  it('names each missing source in a sentence, and never says there are no questions', async () => {
+  it.skipIf(!linked)('names each missing source in a sentence, and never says there are no questions', async () => {
     serve();
     const { container } = render(<CadenceFleet fleet={{ data: null }} />);
     await vi.waitFor(() => expect(container.querySelectorAll('.cb-errors').length).toBeGreaterThan(4));
@@ -53,7 +56,7 @@ describe('with Cadence', () => {
     expect(warned.mock.calls.flat().join('\n')).toContain('owner_queue.py');
   });
 
-  it('a queue that was read and is empty still says there are no questions', async () => {
+  it.skipIf(!linked)('a queue that was read and is empty still says there are no questions', async () => {
     serve({ '/attention': { ...BODIES['/attention'], errors: [`belt: ${LANE}`] } });
     render(<CadenceFleet fleet={{ data: null }} />);
     expect(await screen.findByText('No open questions.')).toBeTruthy();

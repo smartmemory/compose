@@ -1,3 +1,4 @@
+// tree-wide: reads every source file under src/components/cockpit/notify and src/overview
 // Two page bindings and two real Stratum gates in disposable private Git copies.
 import './helpers/git-env-scrub.js';
 import test from 'node:test';
