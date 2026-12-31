@@ -280,7 +280,7 @@ export function OverviewView({ data, handoffs, roadmap = null, refresh, busy, er
           </FlowViews> : <>
             {page === 'home' && <BlockedTasks {...props} />}
             {page === 'home' && workspaceId && !hidden && !isRemoteMode() && !data.workElsewhere &&
-              <ActivityProfile key={workspaceId} {...props} />}
+              <ActivityProfile key={workspaceId} {...props} roadmap={roadmap} />}
             {page === 'home' && <Handoffs {...props} />}
             {page === 'home' && <LatestChange roadmap={roadmap} workspaceId={workspaceId} onNavigate={onNavigate} />}
             <Content {...props} />

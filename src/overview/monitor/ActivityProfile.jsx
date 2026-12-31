@@ -13,6 +13,7 @@ import { dayKey, daysEnding, inspectIndex, kinds, labels, profile, recentChanges
 import { LaneGrid, StateBoard, TimeGrid } from './MonitorCharts.jsx';
 import { MonitorRecords } from './MonitorRecords.jsx';
 import './monitor.css';
+import { ProductMonitor } from './ProductMonitor.jsx';
 
 const fmt = n => n.toLocaleString('en-US');
 const charts = { skyline: 'Skyline', trend: 'Trend', calendar: 'Calendar', board: 'Board' };
@@ -109,7 +110,7 @@ function Activity({ result, selection, change, workspaceId, asOf }) {
   </div>;
 }
 
-function Dashboard({ read, selection, workspaceId, data, open, source, since, shown }) {
+function Dashboard({ read, roadmap, selection, workspaceId, data, open, source, since, shown }) {
   const days = selection.days ?? 14;
   const end = selection.end ?? dayKey(new Date(read.asOf));
   const period = useMemo(() => daysEnding(end, days), [end, days]);
@@ -121,7 +122,7 @@ function Dashboard({ read, selection, workspaceId, data, open, source, since, sh
     return next;
   }, [read, period, selection]);
   const change = (patch, keepRecord = false) => {
-    const next = { ...selection, end, days, ...(!keepRecord && { page: null, record: null }), ...patch };
+    const next = { ...selection, layout: null, status: null, product: null, end, days, ...(!keepRecord && { page: null, record: null }), ...patch };
     history.replaceState(history.state, '', withMonitor(location.search, workspaceId, next));
     window.dispatchEvent(new Event('compose:reader-place'));
   };
@@ -140,6 +141,7 @@ function Dashboard({ read, selection, workspaceId, data, open, source, since, sh
   }
   const shared = { selection, result, change, workspaceId, reset: () => reset(workspaceId) };
   return <section className="mon-profile" aria-label="Project activity">
+    <ProductMonitor {...{ read, roadmap, selection, workspaceId, data, open }} />
     <Filters {...{ ...shared, read, end, days }} />
     <div className="mon-caption">
       <span>Queue milestones · {Intl.DateTimeFormat().resolvedOptions().timeZone} · Read {new Date(read.asOf).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}</span>

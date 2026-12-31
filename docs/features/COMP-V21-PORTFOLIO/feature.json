@@ -1,0 +1,17 @@
+{
+  "code": "COMP-V21-PORTFOLIO",
+  "description": "[Product-first Monitor with Landscape and Command center](docs/features/COMP-V21-PORTFOLIO/plan.md)",
+  "status": "IN_PROGRESS",
+  "phase": "COMP-V21: Locked suite implementation",
+  "created": "2026-12-31",
+  "updated": "2026-12-31",
+  "complexity": "M",
+  "position": 8,
+  "parent": "COMP-V21-2",
+  "tags": [
+    "v2.1",
+    "ux",
+    "monitor"
+  ],
+  "impact": "high"
+}

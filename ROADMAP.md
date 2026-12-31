@@ -1979,11 +1979,12 @@ Source: ops `units/COMP-UI-WIRING-AUDIT-1/report-wiring.md` (row numbers `W<n>`)
 | 5 | COMP-V21-DECISIONS | [Decisions with inline actions and history](docs/features/COMP-V21-DECISIONS/plan.md) | IN_PROGRESS |
 | 6 | COMP-V21-PROPOSAL | [Review a multi-feature proposal and its deliverables](docs/features/COMP-V21-PROPOSAL/plan.md) | IN_PROGRESS |
 | 7 | COMP-V21-WAVES | [Explain target scope, parallel work and capacity](docs/features/COMP-V21-WAVES/plan.md) | IN_PROGRESS |
-| 8 | COMP-V21-REPLAN | [Approve the target and safely revise the active plan](docs/features/COMP-V21-REPLAN/plan.md) | PLANNED |
-| 9 | COMP-V21-3 | [Delivery assurance and measurable learning](docs/features/COMP-V21-3/plan.md) | PLANNED |
-| 10 | COMP-V21-4 | [SmartMemory across the lifecycle](docs/features/COMP-V21-4/plan.md) | PLANNED |
-| 11 | COMP-V21-5 | [Stratum, Cadence and Wiki integration](docs/features/COMP-V21-5/plan.md) | PLANNED |
-| 12 | COMP-V21-6 | [End-to-end usability and performance](docs/features/COMP-V21-6/plan.md) | PLANNED |
+| 8 | COMP-V21-PORTFOLIO | [Product-first Monitor with Landscape and Command center](docs/features/COMP-V21-PORTFOLIO/plan.md) | IN_PROGRESS |
+| 9 | COMP-V21-REPLAN | [Approve the target and safely revise the active plan](docs/features/COMP-V21-REPLAN/plan.md) | PLANNED |
+| 10 | COMP-V21-3 | [Delivery assurance and measurable learning](docs/features/COMP-V21-3/plan.md) | PLANNED |
+| 11 | COMP-V21-4 | [SmartMemory across the lifecycle](docs/features/COMP-V21-4/plan.md) | PLANNED |
+| 12 | COMP-V21-5 | [Stratum, Cadence and Wiki integration](docs/features/COMP-V21-5/plan.md) | PLANNED |
+| 13 | COMP-V21-6 | [End-to-end usability and performance](docs/features/COMP-V21-6/plan.md) | PLANNED |
 
 ---
 

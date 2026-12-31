@@ -7,7 +7,7 @@ const fmt = ms => new Date(ms).toLocaleString('en-US', { month: 'short', day: 'n
 const stamp = ms => new Date(ms).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'long' });
 const color = state => ({ landed: 'done', review: 'next', held: 'held', waiting: 'held', dispatched: 'blue' })[state];
 
-function RecordDetails({ row, data, open, change }) {
+export function RecordDetails({ row, data, open, change }) {
   const { unit, features, events } = row;
   const matches = row.duplicate ? [] : data.efforts.flatMap(e => e.pieces.filter(p =>
     p.unit === unit.id && !p.gone && (!p.lane || p.lane === unit.lane)).map(p => ({ e, p })));
