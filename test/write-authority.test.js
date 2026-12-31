@@ -178,7 +178,8 @@ test('the same look sees what each closed route would do if it were open again',
       assert.equal(status, 200, text);
       found.push(...changed);
     }
-    found.push(...await server.changes(1500));
+    // What a request leaves running starts when the machine gets to it, so this waits for the thing itself.
+    for (const until = Date.now() + 30_000; !found.some(what => does.test(what)) && Date.now() < until;) found.push(...await server.changes(500));
     assert.ok(found.some(what => does.test(what)), found.join('\n') || 'nothing');
     t.diagnostic(`${route} open again: ${found.find(what => does.test(what)).slice(0, 110)}`);
   });
