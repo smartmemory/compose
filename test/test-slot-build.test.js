@@ -2,7 +2,7 @@
 import { limiter, until } from './helpers/test-slots.js';
 import './helpers/own-port.js';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -87,21 +87,50 @@ test('a stop while the step waits ends the build at once, and nobody is left in 
   assert.equal(slots.count('takes'), 0);
 });
 
-test('the check of a parallel task holds a slot, and without one its work is not taken over', OPTS, async t => {
-  const slots = limiter(t, { waitMinutes: 0.02 });
+/** A project with one parallel task that has a check of its own. */
+function parallelTask(t, check) {
   const p = project(t, { steps: ['lanes', 'fan', 'fan_gate', 'ship'] });
   const file = 'pipelines/local-check.stratum.yaml';
-  put(p.dir, file, readFileSync(join(p.dir, file), 'utf8').replace('merge: sequential,', 'merge: sequential, pre_merge: [\'test -n "$DEMO_SLOT"\'],'));
+  put(p.dir, file, readFileSync(join(p.dir, file), 'utf8').replace('merge: sequential,', () => 'merge: sequential, pre_merge: [' + JSON.stringify(check) + '],'));
   git(p.dir, 'commit', '-qam', 'each task is checked');
+  return p;
+}
+const USED = { type: 'usage', input_tokens: 30, output_tokens: 10, cost_usd: 0.02, model: 'made-up' };
+/** What the agent of the task does: a changed, a new and a removed file. It says what it cost. */
+const fan = async function* (dir) { yield* does(['sum.js', 'right\n'], ['new.js', 'new\n'], 'rm old.txt')(dir); yield USED; };
+function assertTaskMerged(p, run) {
+  assert.equal(run.status, 'complete', run.why());
+  assert.deepEqual(names(run), [], 'no agent is asked again');
+  assert.equal(git(p.dir, 'show', 'HEAD:sum.js'), 'right');
+  assert.equal(git(p.dir, 'show', 'HEAD:new.js'), 'new');
+  assert.equal(git(p.dir, 'ls-files', 'old.txt'), '');
+  assert.deepEqual([run.row.input_tokens, run.row.output_tokens, run.row.cost_usd], [30, 10, 0.02], 'the agent is paid once');
+}
+
+test('no slot for the check of a parallel task: its finished work is kept, and a retry runs only the check', OPTS, async t => {
+  const slots = limiter(t, { waitMinutes: 0.02 });
+  const p = parallelTask(t, 'test -n "$DEMO_SLOT"');
   slots.fill();
   const runs = engineRuns(t);
-  const fan = does(['sum.js', 'right\n']);
   const first = await p.failed('FE-1', { fan }, runs);
   assertKept(p, first, /No test slot was free/);
+  assert.deepEqual(names(first), ['lanes', 'fan']);
+  const again = await p.failed('FE-1', { fan }, runs);
+  assert.deepEqual(names(again), [], 'also when there is no slot a second time');
   slots.free();
-  const second = await p.build('FE-1', { fan }, runs);
-  assert.equal(second.status, 'complete', second.why());
-  assert.equal(git(p.dir, 'show', 'HEAD:sum.js'), 'right');
+  const last = await p.build('FE-1', { fan }, runs);
+  assertTaskMerged(p, last);
+});
+
+test('a check of a parallel task that cannot be protected keeps the finished work too', OPTS, async t => {
+  const runs = engineRuns(t);
+  const repaired = join(runs.stateRoot, 'repaired');
+  const p = parallelTask(t, 'test -f ' + repaired + ' || { echo "sandbox-exec: sandbox_apply: Operation not permitted" >&2; exit 71; }');
+  const first = await p.failed('FE-1', { fan }, runs);
+  assert.equal(first.error?.code, 'BUILD_COMMAND_UNAVAILABLE', first.why());
+  assert.deepEqual(names(first), ['lanes', 'fan']);
+  writeFileSync(repaired, '');
+  assertTaskMerged(p, await p.build('FE-1', { fan }, runs));
 });
 
 test('the second engine of a slot gets its variables, also one that looks like a credential', OPTS, async t => {
