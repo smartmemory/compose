@@ -92,3 +92,36 @@ test('a shared filter waits for grouping and a failed refresh retains marked, wo
   rerender(view({ status: 'unread', error: 'offline' }));
   expect(screen.queryByText('Check routes')).toBeNull();
 });
+
+test.each(['portfolio', 'landscape', 'command'])('a failed first read offers retry instead of a false zero in %s', layout => {
+  const selection = { layout, product: 'atlas', status: 'review' };
+  const view = roadmap => <ProductMonitor workspaceId="sample" read={read} roadmap={roadmap} selection={selection} />;
+  const portfolio = { products: [{ id: 'atlas', name: 'Atlas' }], projects: [{ id: 'map', product: 'atlas', name: 'Map' }] };
+  let retries = 0;
+  const { rerender } = render(view({ status: 'unread', error: 'HTTP 500', refresh: () => { retries++; } }));
+  expect(screen.queryAllByText(/No matching records|^0 records/)).toHaveLength(0);
+  expect(screen.getByRole('alert').textContent).toMatch(/could not load/i);
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(retries).toBe(1);
+  rerender(view({ status: 'ready', features: [], portfolio }));
+  expect(screen.getByText('Check routes')).toBeTruthy();
+  expect(screen.queryByText('Update signs')).toBeNull();
+  expect(screen.queryByText('Review changes')).toBeNull();
+  expect(screen.getByLabelText('Product').value).toBe('atlas');
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+test('a label-only match waits for a first reading, but a project with no roadmap can use its queue', () => {
+  const view = roadmap => <ProductMonitor workspaceId="sample" read={read} roadmap={roadmap}
+    selection={{ layout: 'portfolio', product: 'Atlas' }} />;
+  const { rerender } = render(view({ status: 'reading' }));
+  expect(screen.getByText(/Reading roadmap links for this product/)).toBeTruthy();
+  expect(screen.queryByText(/2 records/)).toBeNull();
+  rerender(view({ status: 'unread', error: 'HTTP 500' }));
+  expect(screen.queryByText(/2 records/)).toBeNull();
+  expect(screen.getByRole('alert')).toBeTruthy();
+  rerender(view({ status: 'unread', error: 'HTTP 404' }));
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.getByText('2 records')).toBeTruthy();
+  expect(screen.getByText('Check routes')).toBeTruthy();
+});

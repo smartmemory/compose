@@ -2,6 +2,7 @@
 // their original activity view and reuse the existing record-to-task handoff.
 import React, { useMemo, useState } from 'react';
 import { monitorScope, withMonitor } from '../../../lib/monitor-location.js';
+import { noRoadmapYet } from '../../lib/roadmapStart.js';
 import ExpandVisual from '../../components/ExpandVisual.jsx';
 import { portfolio } from './portfolio.js';
 import { ProductViews, Evidence } from './ProductViews.jsx';
@@ -38,7 +39,9 @@ export function ProductMonitor({ read, roadmap, selection, workspaceId, data, op
   // Existing shared links may name a product by its former display label.
   const match = groups.find(g => g.productId === selection.product) ||
     groups.find(g => g.product === selection.product);
-  const waiting = !features && status === 'reading' && selection.product && !match;
+  // Even a matching queue label can represent only part of a product until the links arrive.
+  const pending = selection.product && !features && status === 'reading';
+  const unavailable = !features && status === 'unread' && !noRoadmapYet(error);
   const scope = match ? { ...selection, product: match.productId } : selection;
   const { layout } = monitorScope(selection);
   const [detail, inspect] = useState(null);
@@ -53,14 +56,19 @@ export function ProductMonitor({ read, roadmap, selection, workspaceId, data, op
     </div>
     {!activity && <>
       {error && features && <p className="caution" role="status">Showing last known roadmap links. Refresh failed.</p>}
-      {waiting ? <p role="status">Reading roadmap links for this product…</p> : <ProductViews key={JSON.stringify([layout, selection.product, selection.status])}
-        {...{ groups, layout, inspect, selection: scope, read, update }} />}
+      {pending && <p role="status">Reading roadmap links for this product…</p>}
+      {unavailable && <p className="caution" role="alert">
+        Could not load roadmap links. {selection.product ? 'The product count is unknown.' : 'Product groups may be incomplete.'}{' '}
+        {roadmap.refresh && <button type="button" onClick={roadmap.refresh}>Retry</button>}
+      </p>}
+      {!pending && !(unavailable && selection.product) &&
+        <ProductViews key={JSON.stringify([layout, selection.product, selection.status])}
+          {...{ groups, layout, inspect, selection: scope, read, update }} />}
       {detail && <Evidence {...{ detail, groups, inspect, data, open }}
         change={patch => select(workspaceId, patch)} />}
       <small className="pm-foot">* Suggested by work ID · Progress counts queue records, not releases.
         {read.partial && ' Partial coverage.'}{read.stale && ' Last known reading.'}
-        {!waiting && status === 'reading' && ' Reading roadmap links…'}
-        {!features && (error || status === 'unread') && ' Roadmap links unavailable.'}</small>
+        {!pending && status === 'reading' && ' Reading roadmap links…'}</small>
       <h2 className="pm-all">Workspace activity · separate filters</h2>
     </>}
   </div>;

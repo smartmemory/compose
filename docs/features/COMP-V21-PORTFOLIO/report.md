@@ -24,3 +24,16 @@ Verified in local Chromium at 1280 × 720. With SmartMemory and review selected 
 The existing roadmap reading now supplies the portfolio directory. Monitor resolves IDs, unique display labels and qualified feature aliases. Ambiguous evidence stays unassigned. Product filters use stable IDs. The last known workspace reading remains visible with a warning if refresh fails. A selected product awaiting its first reading no longer reports zero records prematurely.
 
 Regressions cover linked and label-only work, a renamed code, conflicting names and aliases, pending reads, failed refresh and loss of a previous reading. The duration and URL checks also passed after this change.
+
+## Opening a product before the first roadmap reading
+
+A slow first read used to count label-only rows too soon. An unsuccessful first read could turn a selected product into zero records. Monitor now waits even if the label already matches some queue rows. A failed reading offers Retry without a product count. With all products selected, the queue remains accessible with a warning. A project with no roadmap uses the queue alone. After a successful reading the previous grouping remains available on refresh failure.
+
+Verified in Chromium against a temporary project and the Compose roadmap reader. Failed the first roadmap call in Portfolio and Landscape and the history call in Command center. Each retry restored the selected review record with the same product and state. Removing the temporary roadmap preserved the queue-only view. The eight Monitor UI checks include both initial and subsequent failures.
+
+Follow-up from the grouping review
+
+- Indicate how old the product links are when the queue refreshes independently.
+- Check differences in capitalization against the registry and distinguish ambiguous former display names from empty products.
+- Preserve an open record when its group changes during the first reading.
+- Extend integration coverage for registry propagation, conflicting labels, and workspace changes.

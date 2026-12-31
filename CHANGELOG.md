@@ -4,6 +4,8 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 ## [Unreleased]
 
+- Monitor offers Retry when it cannot load roadmap links. A selected product keeps its count hidden until the links are available. Projects without a roadmap still show their queue.
+
 - Monitor keeps work together across roadmap IDs, display names and renamed features. A failed refresh labels the last known grouping until the next successful reading.
 
 - Changing the Workspace activity period, search or filters keeps your Monitor layout, product and queue state. Switching layouts keeps your activity filters. Reset clears only the activity filters.
