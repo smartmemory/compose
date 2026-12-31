@@ -488,6 +488,18 @@ test('lane opt stamps the local-claude path tool_use write (C2)', async () => {
   assert.deepEqual(toolUse.lane, LANE, 'local-path tool_use must carry the lane envelope');
 });
 
+test('a local agent gets the variables of the test slot its step holds', async () => {
+  let given = null;
+  const localQuery = ({ options }) => (async function* () {
+    given = options.env;
+    yield { type: 'system', subtype: 'init', model: 'claude-test' };
+    yield { type: 'result', subtype: 'success', result: 'done', total_cost_usd: 0, usage: { input_tokens: 1, output_tokens: 1 }, duration_ms: 1 };
+  })();
+  await runAndNormalize(null, 'p', { step_id: 'run_tests', agent: 'claude', output_fields: {} },
+    { stratum: fakeStratum({ text: 'unused' }), localExecution: true, localQuery, env: { ...process.env, DEMO_SLOT: '1' } });
+  assert.equal(given?.DEMO_SLOT, '1');
+});
+
 test('local path relays assistant text with lane stamp; without lane it stays silent', async () => {
   const mkQuery = () => function () {
     return (async function* () {

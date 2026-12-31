@@ -193,7 +193,7 @@ test('the slot comes back when the tests fail', async t => {
   const slots = limiter(t);
   const work = finished(t);
   await assert.rejects(withTestSlot({ work, project: work.project }, () => { throw new Error('red'); }), /red/);
-  assert.deepEqual(slots.held(), []);
+  assert.deepEqual([slots.held(), slots.log()], [[], ['takes 1', 'gives 1']]);
 });
 
 test('two builds take a slot each, and a third waits for one of them', async t => {
