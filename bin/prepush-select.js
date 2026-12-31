@@ -85,33 +85,53 @@ export function resolveSpec(fromFile, spec, files) {
   return null;
 }
 
-/** `named`: a changed test file also brings the tests that name it, and those that use a helper under test/ that names it. */
+/**
+ * What a changed test reaches by its name: the files under test/ that name it, then what imports one of those or names such a helper,
+ * and so on until no file is new. A test passes it on only to what imports that test.
+ */
+function reachedByName(changed, files, text, known) {
+  const reached = new Set(changed);
+  const names = new Set(changed.filter(testKind).map((f) => posix.basename(f)));
+  let open = [...files].filter((f) => CODE.test(f) && !reached.has(f)).map((f) => ({
+    f, body: text(f), kind: testKind(f), imports: [...specifiers(text(f))].map((s) => resolveSpec(f, s, known)),
+  }));
+  for (let before = -1; before !== reached.size;) {
+    before = reached.size;
+    open = open.filter(({ f, body, kind, imports }) => {
+      const helper = !kind && /^tests?\//.test(f);
+      if (!imports.some((i) => reached.has(i)) && !((kind || helper) && [...names].some((name) => body.includes(name)))) return true;
+      reached.add(f);
+      if (helper) names.add(posix.basename(f));
+      return false;
+    });
+  }
+  return reached;
+}
+
+/** `named`: a changed test file also brings everything that names it or uses a helper that does (reachedByName). */
 export function select(changed, files, readText, { named = false } = {}) {
   const changedSet = new Set(changed);
   const tests = [...files].filter(testKind);
   const known = new Set([...files, ...changed]); // a deleted file is still what a test imports
   const texts = new Map();
   const text = (f) => { if (!texts.has(f)) texts.set(f, readText(f)); return texts.get(f); };
-  const names = named ? changed.filter(testKind).map((f) => posix.basename(f)) : [];
-  const namesOne = (body) => names.some((name) => body.includes(name));
   // one level of re-export: a file that re-exports a changed file counts as changed
   const reexporters = new Set();
   for (const f of files) {
     if (!CODE.test(f) || changedSet.has(f)) continue;
-    if (names.length && /^tests?\//.test(f) && !testKind(f) && namesOne(text(f))) reexporters.add(f);
     for (const m of text(f).matchAll(REEXPORT_RE)) {
       const r = resolveSpec(f, m[1], known);
       if (r && changedSet.has(r)) reexporters.add(f);
     }
   }
-  const reach = new Set([...changedSet, ...reexporters]);
+  const reach = new Set([...changedSet, ...reexporters, ...(named ? reachedByName(changed, files, text, known) : [])]);
   const pathPats = changed.filter((f) => !CODE.test(f) || !testKind(f)).map((f) => {
     const seg = f.split('/').map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
     return { f, re: new RegExp(seg.map((s) => "['\"]" + s + "['\"]").join('\\s*,\\s*')) };
   });
   const picked = new Set(), left = [];
   for (const t of tests) {
-    if (changedSet.has(t)) { picked.add(t); continue; }
+    if (changedSet.has(t) || (named && reach.has(t))) { picked.add(t); continue; }
     const body = text(t);
     for (const s of specifiers(body)) {
       const r = resolveSpec(t, s, known);
@@ -119,7 +139,7 @@ export function select(changed, files, readText, { named = false } = {}) {
     }
     if (picked.has(t)) continue;
     const marked = marks(body);
-    if (marked.includes('tree-wide') || pathPats.some(({ f, re }) => body.includes(f) || re.test(body)) || namesOne(body)) picked.add(t);
+    if (marked.includes('tree-wide') || pathPats.some(({ f, re }) => body.includes(f) || re.test(body))) picked.add(t);
     // Too slow for a push (it installs the package from the network): picked like any other test, else named as left out.
     else if (marked.includes('tree-wide, full run only')) left.push(t);
   }

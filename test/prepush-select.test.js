@@ -225,6 +225,35 @@ test('keep green: a helper that names the changed test, a new test and a deleted
   assert.deepEqual(next.kept, T('a', 'd'));
 });
 
+test('keep green: a helper that reads the changed test is followed through every helper and re-export behind it', (t) => {
+  const version = (n, body = '') => probe('b', body) + 'export const version = ' + n + '\n';
+  const w = world(t, {
+    files: {
+      'test/helpers/h.js': "import { readFileSync } from 'node:fs'\nexport const version = Number(/version = (\\d)/.exec(readFileSync('test/b.test.js', 'utf8'))[1])\n",
+      'test/helpers/index.js': "export { version } from './h.js'\n",
+      'test/helpers/third.js': "import * as all from './index.js'\nexport const seen = all.version\n",
+      'test/helpers/other.js': 'export const seen = 1\n',
+    },
+    tests: {
+      'test/b.test.js': version(1, RED),
+      'test/a.test.js': probe('a', "assert.equal(version, 1, 'contract')", "import { version } from './helpers/index.js'\n"),
+      'test/c.test.js': probe('c', 'assert.ok(seen)', "import { seen } from './helpers/third.js'\n"),
+      'test/d.test.js': probe('d', '', "import { seen } from './helpers/other.js'\n"),
+      'test/spawns.test.js': probe('spawns', '', "const program = 'third.js'\n"),
+    },
+  });
+  w.push();
+  assert.deepEqual(greens(w), T('a', 'all', 'c', 'd', 'names', 'spawns'));
+  w.commit({ 'test/b.test.js': version(2) });
+  const next = w.push();
+  assert.deepEqual(next.files, T('a', 'all', 'b', 'c', 'names', 'spawns'));
+  assert.deepEqual(next.kept, T('d'));
+  assert.equal(next.status, 1, 'the consumer of the old version is red'); assert.match(next.stdout, /contract/);
+  // Only a repair follows the chain. The ordinary selection picks what it always picked.
+  const files = new Set(w.g('ls-files').split('\n')), read = (f) => readFileSync(join(w.r, f), 'utf8');
+  assert.deepEqual(select(['test/b.test.js'], files, read).node, T('all', 'b'));
+});
+
 /** One reason to run the whole plan. `spoil` works between the red push and the next one and may return the ranges of it. */
 function wholeWhen(name, why, spoil, options) {
   test('keep green: the whole plan runs when ' + name, (t) => {
