@@ -164,7 +164,8 @@ export function readSetting(root = '.') {
 }
 
 const MAIN = ['origin/main', 'origin/master', 'origin/HEAD'];
-const between = (a, b) => git(['diff', '--name-only', '--no-renames', '-z', a + '..' + b]).split('\0').filter(Boolean);
+// A submodule counts whatever .gitmodules or the Git settings say about ignoring it: here, and in surroundings().
+const between = (a, b) => git(['diff', '--name-only', '--no-renames', '--ignore-submodules=none', '-z', a + '..' + b]).split('\0').filter(Boolean);
 /** The files between two commits, and the commit compared with. A new branch, or a commit that is not here, is compared with the point where `to` left main. */
 function changedFiles(from, to) {
   if (from && !ZERO.test(from)) try { return { base: from, names: between(from, to) }; } catch { /* not here: compared with main below */ }

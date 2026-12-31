@@ -278,6 +278,13 @@ wholeWhen('the pushed commit has nothing in common with the tested one', 'anothe
 wholeWhen('the difference holds a source file', 'lib/x\\.js changed since', (w) => { w.commit({ 'lib/x.js': 'export const x = 3\n' }); });
 wholeWhen('the difference holds a test helper', 'test/helpers/new\\.js changed since', (w) => { w.commit({ 'test/helpers/new.js': '' }); });
 wholeWhen('the difference holds a package file', 'package\\.json changed since', (w) => { w.commit({ 'package.json': '{"type":"module","a":1}' }); });
+wholeWhen('the difference holds a submodule that Git is told to ignore', 'module changed since', (w) => {
+  mkdirSync(join(w.r, 'module')); // a pinned commit without its files: enough for a comparison
+  const pin = (commit) => { w.g('update-index', '--add', '--cacheinfo', '160000,' + commit + ',module'); w.g('commit', '-q', '-m', 'pin'); };
+  w.g('config', 'diff.ignoreSubmodules', 'all');
+  pin(w.root); const from = w.g('rev-parse', 'HEAD'); pin(w.base);
+  assert.equal(w.g('diff', '--name-only', from + '..HEAD'), '', 'control: Git hides it');
+});
 wholeWhen('there are changes that are not committed', 'not committed', (w) => { w.put('lib/extra.js', ''); });
 wholeWhen('the last run had such changes', 'the last run had changes', (w) => { w.rewrite((h) => { h.clean = false; }); });
 wholeWhen('the pushed commit is not the one checked out', 'not the one checked out', (w, fixed) => { w.commit(); return [w.base + ':' + fixed]; });
