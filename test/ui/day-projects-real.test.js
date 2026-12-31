@@ -5,15 +5,19 @@
  * Unassigned sum to All, and no block is dropped. Skipped where the stamp files or the host config are absent (CI).
  */
 import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { buildUnitIndex } from '../../lib/unit-index.js';
 import { resolveProcessSources } from '../../server/process-routes.js';
 import { readProjects } from '../../server/project-model.js';
+import { besideCheckoutFile, checkoutRepoFile } from '../helpers/smart-memory-checkout.js';
 import { buildLookData, projectsFrom, projectRows, projectView, itemsFor, quietFor } from '../../src/components/cockpit/ops/lookData.js';
 
-const src = resolveProcessSources({ ...process.env });
-const HOST = process.env.COMPOSE_PROJECTS_HOST || `${process.env.HOME}/work/forge/compose`;
-const real = existsSync(src.queuesDir) && existsSync(`${HOST}/.compose/compose.json`);
+const folderOf = (file, up) => (file ? join(file, up) : '');
+const queues = process.env.COMPOSE_PROCESS_QUEUES_DIR || folderOf(checkoutRepoFile('queues', 'main-units.json'), '..');
+const HOST = process.env.COMPOSE_PROJECTS_HOST || folderOf(besideCheckoutFile('compose', '.compose', 'compose.json'), '../..');
+const real = queues && HOST && existsSync(queues) && existsSync(join(HOST, '.compose/compose.json'));
+const src = resolveProcessSources({ ...process.env, ...(real && { COMPOSE_PROCESS_QUEUES_DIR: queues }) });
 
 describe.skipIf(!real)('projects list on the real stamp index (COMP-DAY-PROJECTS-LIST-1 note 3)', () => {
   it('each row count equals the blocks shown after focusing it, today and this week', async () => {
