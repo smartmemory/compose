@@ -163,6 +163,37 @@ test('a wait in the receipt of a program that has ended is not shown', t => {
   assert.equal(readBuildWork(work.project)[0].testSlot, null);
 });
 
+test('two waits of one build: the receipt names the oldest that is still open', async t => {
+  const slots = limiter(t);
+  slots.fill();
+  const work = finished(t);
+  const since = () => readWork(work.project, work.id).testSlot?.waitingSince;
+  checkpoint(work, work.phase, { testSlot: { waitingSince: new Date(0).toISOString() } }); // left behind by a killed program
+  const wait = stop => assert.rejects(withTestSlot({ work, project: work.project, say() {}, signal: stop.signal }, () => 'ran'), /stopped/);
+  const [one, two, three] = [1, 2, 3].map(() => new AbortController());
+  t.after(() => { for (const stop of [one, two, three]) stop.abort(new Error('stopped')); }); // also when a line below fails
+  const first = wait(one);
+  first.catch(() => {});
+  assert.equal(since(), undefined, 'the leftover is gone');
+  await until(since, 'the first wait is shown');
+  const shown = since();
+  const second = wait(two);
+  assert.equal(since(), shown, 'the second leaves it there');
+  await new Promise(done => setTimeout(done, 1300));
+  assert.equal(since(), shown, 'also once the second is worth a word');
+  const third = wait(three);
+  two.abort(new Error('stopped'));
+  await second;
+  assert.equal(since(), shown, 'the end of another wait changes nothing');
+  await new Promise(done => setTimeout(done, 1300));
+  one.abort(new Error('stopped'));
+  await first;
+  assert.ok(since() > shown, 'now the third is the oldest');
+  three.abort(new Error('stopped'));
+  await third;
+  assert.equal(readWork(work.project, work.id).testSlot, null);
+});
+
 test('no slot within the limit: no test, no merge', async t => {
   const slots = limiter(t, { waitMinutes: 0.02 });
   slots.fill();
