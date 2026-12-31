@@ -95,18 +95,31 @@ function repo() {
 }
 const inRepo = (r, fn) => { const c = process.cwd(); process.chdir(r); try { return fn(); } finally { process.chdir(c); } };
 
-test('plan: touched, none (docs only), and every full fallback', () => {
+test('plan: touched, none, and the full suite only for somebody who asks for it', () => {
   const { r, g, head } = repo();
   const base = head();
   writeFileSync(join(r, 'lib/x.js'), 'export const x = 2\n'); g('commit', '-am', 'src'); const s1 = head();
   writeFileSync(join(r, 'docs/a.md'), 'hi'); g('add', '-A'); g('commit', '-m', 'doc'); const s2 = head();
   writeFileSync(join(r, 'package.json'), '{"a":1}'); g('commit', '-am', 'pkg'); const s3 = head();
-  const p1 = inRepo(r, () => plan([base + ':' + s1], { env: {}, setting: 'touched' }));
-  assert.equal(p1.mode, 'touched'); assert.deepEqual(p1.node, ['test/x.test.js']);
-  assert.equal(inRepo(r, () => plan([s1 + ':' + s2], { env: {}, setting: 'touched' })).mode, 'none');
-  assert.equal(inRepo(r, () => plan([s2 + ':' + s3], { env: {}, setting: 'touched' })).mode, 'full');
-  assert.equal(inRepo(r, () => plan(['0'.repeat(40) + ':' + s1], { env: {}, setting: 'touched' })).mode, 'full');
+  const touched = (...ranges) => inRepo(r, () => plan(ranges, { env: {}, setting: 'touched' }));
+  const p1 = touched(base + ':' + s1);
+  assert.equal(p1.mode, 'touched'); assert.deepEqual(p1.node, ['test/x.test.js']); assert.equal(p1.shared, undefined);
+  assert.equal(touched(s1 + ':' + s2).mode, 'none');
+  assert.equal(touched().mode, 'none', 'only a branch was deleted');
   assert.equal(inRepo(r, () => plan([base + ':' + s1], { env: { COMPOSE_PREPUSH_FULL: '1' }, setting: 'touched' })).mode, 'full');
   assert.equal(inRepo(r, () => plan([base + ':' + s1], { env: {}, setting: 'full' })).mode, 'full');
-  assert.equal(inRepo(r, () => plan(['deadbeef:' + s1], { env: {}, setting: 'touched' })).mode, 'full'); // unreadable
+
+  // What every test shares: the touched tests, and the shared file by name.
+  const p2 = touched(s1 + ':' + s3);
+  assert.equal(p2.mode, 'touched'); assert.deepEqual(p2.shared, ['package.json']); assert.deepEqual(p2.node, []);
+
+  // A new branch, and a commit that is not here, count from where the branch left main. Without main there is no answer.
+  for (const from of ['0'.repeat(40), 'deadbeef']) {
+    g('update-ref', '-d', 'refs/remotes/origin/main');
+    assert.throws(() => touched(from + ':' + s1), /cannot tell what this push changes: .*COMPOSE_PREPUSH_FULL=1 git push/);
+    g('update-ref', 'refs/remotes/origin/main', base);
+    assert.deepEqual([touched(from + ':' + s1).mode, touched(from + ':' + s1).node], ['touched', ['test/x.test.js']]);
+    g('update-ref', 'refs/remotes/origin/main', s1);
+    assert.equal(touched(from + ':' + s1).mode, 'none', 'main has it already');
+  }
 });

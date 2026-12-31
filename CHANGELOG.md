@@ -4,6 +4,8 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 ## [Unreleased]
 
+- A push runs only the tests your change touches. The full suite no longer starts by itself: ask for it with `COMPOSE_PREPUSH_FULL=1 git push`, or set `verify.prePush` to `full`. A new branch is compared with the point where it left the main branch. Without such a point, the push stops and says why. Run `compose hooks install --pre-push` once to get the new hook.
+
 - In the Map's find box an arrow key counts as soon as the matches appear. Before, one pressed at that moment was lost.
 
 - The default checks of a guided build (`pnpm` lint, build and test) use only the `package.json` of the project folder. Before, a project without one ran the scripts of a `package.json` in a folder above it, and the checks counted as passed. If yours lies higher in the repository, set `preMergeGate` and `gateCommands` in `.compose/compose.json`.

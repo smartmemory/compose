@@ -10,10 +10,11 @@
 // test that names a changed path as a string (spawned bins, fixtures); (d) every test
 // marked "tree-wide: <reason>", whatever changed: its result depends on repository files it
 // neither imports nor names. test/tree-wide-marks.test.js goes red when a mark is missing.
-// Falls back to
-// "full" (the hook then runs `npm test`) when package.json / lockfile, test/helpers/**,
-// a test setup file, the hook template or a vitest config changes, when a range is
-// unreadable, on COMPOSE_PREPUSH_FULL=1, or with .compose/compose.json verify.prePush: full.
+// The full suite runs only when somebody asks for it: COMPOSE_PREPUSH_FULL=1, or
+// .compose/compose.json verify.prePush: full. When package.json / lockfile, test/helpers/**,
+// a test setup file, the hook template or a vitest config changes, the plan says that the
+// other tests are left to the nightly run. A new branch, or a range that cannot be read, is
+// compared with the point where it left the main branch. Without such a point the push stops.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { gitSync } from '../lib/git-process.js';
 import { spawnSync } from 'node:child_process';
@@ -21,7 +22,8 @@ import { dirname, join, posix } from 'node:path';
 
 const ZERO = /^0+$/;
 const CODE = /\.(?:m?js|cjs|jsx|ts|tsx)$/;
-const FULL_TRIGGERS = [
+/** A change here can reach any test. The push runs what names or imports the file, and says that the rest waits for the nightly run. */
+const SHARED = [
   /^package\.json$/, /^package-lock\.json$/, /^test\/helpers\//, /^test\/ui\/setup\.js$/,
   /^test\/suppress-expected-drift\.js$/, /^bin\/git-hooks\//, /^vitest[^/]*\.config\.[cm]?js$/,
 ];
@@ -131,26 +133,37 @@ export function readSetting(root = '.') {
   return 'touched';
 }
 
+const MAIN = ['origin/HEAD', 'origin/main', 'origin/master'];
+/** The files between two commits. A new branch, or a commit that is not here, is compared with the point where `to` left main. */
+function changedFiles(from, to) {
+  const between = (a) => git(['diff', '--name-only', a + '..' + to]).split('\n').filter(Boolean);
+  if (from && !ZERO.test(from)) try { return between(from); } catch { /* not here: compared with main below */ }
+  for (const main of MAIN) {
+    let base;
+    try { base = git(['merge-base', main, to]).trim(); } catch { continue; }
+    return between(base);
+  }
+  throw new Error('cannot tell what this push changes: ' + to.slice(0, 12) + ' has no commit in common with ' + MAIN.join(', ') +
+    '. Run `git fetch origin` and push again, or run every test with COMPOSE_PREPUSH_FULL=1 git push.');
+}
+
 export function plan(ranges, { env = process.env, setting = readSetting() } = {}) {
   const full = (reason) => ({ mode: 'full', reason });
   if (env.COMPOSE_PREPUSH_FULL === '1') return full('COMPOSE_PREPUSH_FULL=1');
   if (setting === 'full') return full('verify.prePush: full');
-  if (!ranges.length) return full('no pushed range');
   const changed = new Set();
   for (const pair of ranges) {
-    const [a, b] = pair.split(':');
-    if (!a || !b || ZERO.test(a) || ZERO.test(b)) return full('pushed range unbounded (new ref)');
-    try { for (const f of git(['diff', '--name-only', a + '..' + b]).split('\n')) if (f) changed.add(f); }
-    catch { return full('pushed range unreadable'); }
+    const [from, to] = pair.split(':');
+    if (!to || ZERO.test(to)) continue; // a branch that is deleted brings no code
+    for (const f of changedFiles(from, to)) changed.add(f);
   }
   const list = [...changed].sort();
-  const trig = list.find((f) => FULL_TRIGGERS.some((re) => re.test(f)));
-  if (trig) return full('shared test infrastructure changed: ' + trig);
   const files = new Set(git(['ls-files']).split('\n').filter(Boolean));
   const code = list.filter((f) => !isDoc(f));
-  if (!code.length) return { mode: 'none', reason: 'docs only', changed: list.length, node: [], ui: [], tracker: [] };
+  if (!code.length) return { mode: 'none', reason: list.length ? 'docs only' : 'nothing new', changed: list.length, node: [], ui: [], tracker: [] };
   const sel = select(code.filter((f) => files.has(f) || testKind(f)), files, (f) => readFileSync(f, 'utf8'));
-  return { mode: 'touched', reason: 'touched', changed: code.length, ...sel };
+  const shared = code.filter((f) => SHARED.some((re) => re.test(f)));
+  return { mode: 'touched', reason: 'touched', changed: code.length, ...sel, ...(shared.length && { shared }) };
 }
 
 // ── 4. Run ──────────────────────────────────────────────────────────────────
@@ -182,12 +195,14 @@ function main(argv) {
   }
   if (argv[0] === '--plan') {
     const out = argv[1];
-    const p = plan(argv.slice(2));
+    let p;
+    try { p = plan(argv.slice(2)); } catch (e) { console.error('pre-push: ' + e.message); return 1; }
     writeFileSync(out, JSON.stringify(p, null, 2));
     const n = (p.node?.length ?? 0) + (p.ui?.length ?? 0) + (p.tracker?.length ?? 0);
     // The hook prints the second field on every push, also a green one, so the tests that are left out are named in it.
     const left = p.left?.length ? ' (left to the full run: ' + p.left.join(', ') + ')' : '';
-    console.log(p.mode + '\t' + n + left + '\t' + (p.changed ?? 0) + '\t' + p.reason);
+    const rest = p.shared ? ' (' + p.shared.join(', ') + ' can reach any test: the others are left to the nightly run)' : '';
+    console.log(p.mode + '\t' + n + left + rest + '\t' + (p.changed ?? 0) + '\t' + p.reason);
     return 0;
   }
   console.error('usage: prepush-select.js --plan <out.json> <remote:local>... | --run <plan.json>');

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compose pre-push hook — blocks the push on a red `npm test` suite (HARD gate) and
+# Compose pre-push hook — blocks the push on a red test that the push touches (HARD gate) and
 # runs `compose validate` as an ADVISORY drift check (prints findings, does not
 # block — re-enable strict drift-blocking once the repo's drift backlog is
 # reconciled). Installed by `compose hooks install --pre-push`; placeholders
@@ -14,7 +14,7 @@
 # (no flag change needed below). XREF_TARGET_MISSING stays error and blocks.
 
 set -u
-HOOK_VERSION="2"
+HOOK_VERSION="3"
 COMPOSE_NODE="__COMPOSE_NODE__"
 COMPOSE_BIN="__COMPOSE_BIN__"
 COMPOSE_WORKSPACE_ID="__COMPOSE_WORKSPACE_ID__"
@@ -36,9 +36,9 @@ command -v perl >/dev/null 2>&1 && perl -MFcntl -e '
 # ── Docs-only detection ──────────────────────────────────────────────────────
 # Parse the ref updates git feeds on stdin (this MUST run before anything else
 # touches stdin). If every pushed commit touches only docs/** or *.md, the test
-# gate below is skipped — a roadmap/changelog push shouldn't pay for the full
-# suite. Anything we can't positively bound (new branch, unknown remote sha,
-# diff failure, empty stdin) fails CLOSED: the gate runs.
+# gate below is skipped — a roadmap/changelog push shouldn't pay for tests.
+# Anything we can't positively bound (new branch, unknown remote sha, diff
+# failure) goes to the gate, which finds the changed files from the main branch.
 ZERO_SHA="0000000000000000000000000000000000000000"
 DOCS_ONLY=1
 SAW_RANGE=0
@@ -118,9 +118,9 @@ fi
 # ── Test gate (COMP-RESUME follow-up) ───────────────────────────────────────
 # Block the push if the suite is red. This is the gate whose absence let a broken
 # integration test (and a stale-schema consumer bug) reach main — nothing ran the
-# suite before push. Heavy (full `npm test`) but authoritative. Auto-skips in a
+# suite before push. Runs the tests the push touches. Auto-skips in a
 # repo with no npm `test` script, and for docs-only pushes (docs/** + *.md,
-# detected fail-closed above). Emergency bypass (sparingly): git push --no-verify
+# detected above). Emergency bypass (sparingly): git push --no-verify
 TEST_CACHE_TTL_SECONDS=3600
 TEST_CACHE_DIR=".compose/data/pre-push-verified"
 if [ "$DOCS_ONLY" -eq 1 ]; then
@@ -163,21 +163,26 @@ elif [ -f package.json ]; then
       # $LOG, then re-checks the engine. Setup results get their own exit codes and
       # wording below, never the "npm test failed" path. Skip the checks (one
       # WARNING) with COMPOSE_SKIP_PREFLIGHT=1. Nothing is retried automatically.
-      # COMP-PREPUSH-TOUCHED-TESTS-1: default is touched mode, only the test files the
-      # pushed range touches (bin/prepush-select.js). Full `npm test` when the range or
-      # shared test infrastructure cannot be bounded, the selector fails (one WARNING),
+      # COMP-PREPUSH-TOUCHED-TESTS-1: only the test files the pushed range touches
+      # (bin/prepush-select.js). Full `npm test` only when somebody asks for it:
       # COMPOSE_PREPUSH_FULL=1, or .compose/compose.json verify.prePush is "full".
-      # The full suite stays the release gate.
+      # When the selection fails the push stops and says why. The full suite is for the
+      # nightly run and the release.
       RAN_FULL=1
       GATE_CMD=(npm test)
       SELECT="$(dirname "$COMPOSE_BIN")/prepush-select.js"
       PLAN_FILE="$(mktemp "${TMPDIR:-/tmp}/prepush-plan.XXXXXX" 2>/dev/null)" || PLAN_FILE=""
-      if [ -f "$SELECT" ] && [ -n "$PLAN_FILE" ]; then
+      if [ "${COMPOSE_PREPUSH_FULL:-}" = "1" ]; then
+        echo "pre-push: full suite (COMPOSE_PREPUSH_FULL=1)." >&2
+      else
         # shellcheck disable=SC2086
-        PLAN_LINE=$("$COMPOSE_NODE" "$SELECT" --plan "$PLAN_FILE" $RANGES 2>>"$LOG")
-        if [ $? -ne 0 ]; then
-          echo "pre-push: WARNING touched-test selection failed — running the full suite instead." >&2
+        if [ ! -f "$SELECT" ] || [ -z "$PLAN_FILE" ] || ! PLAN_LINE=$("$COMPOSE_NODE" "$SELECT" --plan "$PLAN_FILE" $RANGES 2>"$PLAN_FILE.err"); then
+          [ -n "$PLAN_FILE" ] && cat "$PLAN_FILE.err" >&2 2>/dev/null
+          echo "pre-push: the tests for this push could not be chosen — push aborted. COMPOSE_PREPUSH_FULL=1 git push runs every test instead." >&2
+          [ -n "$PLAN_FILE" ] && rm -f "$PLAN_FILE" "$PLAN_FILE.err"
+          exit 1
         else
+          cat "$PLAN_FILE.err" >> "$LOG" 2>/dev/null; rm -f "$PLAN_FILE.err"
           PLAN_MODE=${PLAN_LINE%%$'\t'*}
           IFS=$'\t' read -r _m PLAN_N PLAN_M PLAN_WHY <<EOF
 $PLAN_LINE

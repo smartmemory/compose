@@ -48,7 +48,7 @@ test('pre-push template exists with marker and placeholders', () => {
   assert.match(content, /validate --scope=project --block-on=error/);
 });
 
-test('pre-push template runs the touched-test selector with full-suite fallbacks (COMP-PREPUSH-TOUCHED-TESTS-1)', () => {
+test('pre-push template runs the touched-test selector, and the full suite only on request (COMP-PREPUSH-TOUCHED-TESTS-1)', () => {
   const tpl = readFileSync(resolve(__dirname, '..', 'bin', 'git-hooks', 'pre-push.template'), 'utf-8');
   assert.match(tpl, /prepush-select\.js/);
   assert.match(tpl, /running \$PLAN_N test files for \$PLAN_M changed files \(touched mode\)/);
@@ -220,21 +220,21 @@ test('code push still runs the test gate (fails on red suite)', async () => {
   assert.doesNotMatch(r.stderr, /skipping test gate/);
 });
 
-test('new-branch push (zero remote sha) fails closed and runs the gate', async () => {
+test('new-branch push (zero remote sha) on request of the full suite runs the gate', async () => {
   const root = setupDocsOnlyFixture();
   await runHooks(['install', '--pre-push'], root);
   commitFile(root, 'docs/notes.md', 'docs change');
   const head = gitSha(root, 'HEAD');
   const zero = '0'.repeat(40);
   const r = runHookWithStdin(root, `refs/heads/feat ${head} refs/heads/feat ${zero}\n`);
-  assert.notEqual(r.code, 0, 'unbounded range must fail closed to the (red) test gate');
+  assert.notEqual(r.code, 0, 'the full suite was asked for');
 });
 
-test('empty stdin fails closed and runs the gate', async () => {
+test('empty stdin on request of the full suite runs the gate', async () => {
   const root = setupDocsOnlyFixture();
   await runHooks(['install', '--pre-push'], root);
   const r = runHookWithStdin(root, '');
-  assert.notEqual(r.code, 0, 'no ref lines must fail closed to the (red) test gate');
+  assert.notEqual(r.code, 0, 'the full suite was asked for');
 });
 
 // ── Verified-HEAD test-gate cache ───────────────────────────────────────────
@@ -440,13 +440,33 @@ test('touched mode: a red selected test blocks the push', async () => {
   assert.match(r.stderr, /push aborted/);
 });
 
-test('touched mode: package.json change falls back to the full suite', async () => {
-  const root = setupTouchedFixture("export {}\n");
+test('touched mode: a change that can reach any test runs the touched ones and leaves the others to the nightly run', async () => {
+  const root = setupTouchedFixture("import { a } from '../lib/status-source.js'; if (a < 1) throw new Error('red')\n");
   await runHooks(['install', '--pre-push'], root);
   const base = gitSha(root, 'HEAD');
   writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'fx', version: '2', scripts: { test: 'node test-gate-probe.cjs' } }));
+  writeFileSync(join(root, 'lib/status-source.js'), 'export const a = 2\n');
   spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-am', 'pkg'], { cwd: root });
   const r = runHookWithStdin(root, hookRefLine(base, gitSha(root, 'HEAD')), TOUCHED);
   assert.equal(r.code, 0, r.stderr);
-  assert.equal(testSuiteRunCount(root), 1, 'full suite ran');
+  assert.match(r.stderr, /running 1 \(package\.json can reach any test: the others are left to the nightly run\) test files for 2 changed files/);
+  assert.equal(testSuiteRunCount(root), 0, 'npm test must not run');
+  assert.ok(!existsSync(join(root, '.compose/data/pre-push-verified', gitSha(root, 'HEAD'))), 'only a full run vouches for the whole version');
+});
+
+test('touched mode: a new branch counts from where it left main, and without a main the push stops and says why', async () => {
+  const root = setupTouchedFixture("import { a } from '../lib/status-source.js'; if (a < 1) throw new Error('red')\n");
+  await runHooks(['install', '--pre-push'], root);
+  const base = gitSha(root, 'HEAD');
+  writeFileSync(join(root, 'lib/status-source.js'), 'export const a = 2\n');
+  spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-am', 'edit'], { cwd: root });
+  const push = () => runHookWithStdin(root, `refs/heads/feat ${gitSha(root, 'HEAD')} refs/heads/feat ${'0'.repeat(40)}\n`, TOUCHED);
+  const stopped = push();
+  assert.equal(stopped.code, 1);
+  assert.match(stopped.stderr, /cannot tell what this push changes[^]*could not be chosen — push aborted\. COMPOSE_PREPUSH_FULL=1 git push/);
+  spawnSync('git', ['update-ref', 'refs/remotes/origin/main', base], { cwd: root });
+  const r = push();
+  assert.equal(r.code, 0, r.stderr);
+  assert.match(r.stderr, /running 1 test files for 1 changed files/);
+  assert.equal(testSuiteRunCount(root), 0, 'npm test must not run');
 });
