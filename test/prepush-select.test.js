@@ -1,6 +1,7 @@
 // tree-wide: asks Git for the files of this checkout and reads them
 // COMP-PREPUSH-TOUCHED-TESTS-1: the pre-push touched-test selector.
 import './helpers/git-env-scrub.js';
+import { pollUntil } from './helpers/poll-until.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { appendFileSync, existsSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -412,7 +413,7 @@ test('keep green: a run that is broken off keeps only the files that ended', asy
   const child = spawn(process.execPath, [SELECT, '--run', w.planFile], { cwd: w.r, env: w.env, stdio: 'ignore', detached: true });
   const gone = new Promise((done) => child.on('exit', done));
   try {
-    for (let i = 0; i < 300 && !(existsSync(join(w.r, RECORD)) && greens(w).length === 2); i++) await new Promise((r) => setTimeout(r, 100));
+    await pollUntil(() => existsSync(join(w.r, RECORD)) && greens(w).length === 2, 'the two files before the hanging one are recorded');
   } finally { process.kill(-child.pid, 'SIGKILL'); await gone; }
   assert.deepEqual(greens(w), T('a', 'all'));
   w.commit({ 'test/c.test.js': probe('c', '1') });
