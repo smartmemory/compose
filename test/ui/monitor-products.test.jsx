@@ -1,4 +1,5 @@
 import React from 'react';
+import { Dashboard } from '../../src/overview/monitor/ActivityProfile.jsx';
 import { expect, test } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { ProductMonitor } from '../../src/overview/monitor/ProductMonitor.jsx';
@@ -42,5 +43,33 @@ test('an existing activity selection still opens directly', () => {
   render(<Home />);
   expect(screen.getByText('Activity').getAttribute('aria-pressed')).toBe('true');
   expect(screen.queryByText('Check routes')).toBeNull();
+  history.replaceState(null, '', '/');
+});
+
+test('activity controls and product controls keep each other’s selections', () => {
+  function Monitor() {
+    return <Dashboard workspaceId="sample" read={read} source={{}} data={{ efforts: [] }}
+      selection={monitorLocation(useSuiteSearch(), 'sample')} />;
+  }
+  const change = (name, value) => fireEvent.change(screen.getByLabelText(name), { target: { value } });
+  const selected = label => expect(screen.getByText(label).getAttribute('aria-pressed')).toBe('true');
+  render(<Monitor />);
+  change('Monitor period', '7');
+  selected('Portfolio');
+  fireEvent.click(screen.getByText('Command center'));
+  change('Product', 'Atlas');
+  change('Queue state', 'review');
+  expect(screen.getByLabelText('Monitor period').value).toBe('7');
+  change('Monitor period', '1');
+  change('Find work records', 'routes');
+  selected('Command center');
+  fireEvent.click(screen.getByText('Landscape'));
+  expect(screen.getByLabelText('Find work records').value).toBe('routes');
+  expect(screen.getByLabelText('Monitor period').value).toBe('1');
+  fireEvent.click(screen.getByText('Reset'));
+  selected('Landscape');
+  expect(screen.getByLabelText('Monitor period').value).toBe('14');
+  expect(screen.getByLabelText('Product').value).toBe('Atlas');
+  expect(screen.getByLabelText('Queue state').value).toBe('review');
   history.replaceState(null, '', '/');
 });

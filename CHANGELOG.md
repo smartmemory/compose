@@ -4,6 +4,8 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 ## [Unreleased]
 
+- Changing the Workspace activity period, search or filters keeps your Monitor layout, product and queue state. Switching layouts keeps your activity filters. Reset clears only the activity filters.
+
 - [Monitor](docs/features/COMP-V21-PORTFOLIO/plan.md) opens on Portfolio for local queue activity. Switch to Landscape or Command center with the same product and state, inspect daily milestones and open linked tasks. Existing activity links retain their filters.
 
 - A build can wait for a [test slot](docs/private-builds.md#test-slots). If your computer lets only so many test runs go at once, name the command that hands out the slots in `~/.compose/settings/test-slot.json`. Compose then takes a slot for each step that runs tests and for the checks before a merge, and gives it back afterwards. The page and the command line say since when a build waits, and you can end the wait. Without a slot no test runs, nothing is merged and the work is kept. Without this file nothing changes.

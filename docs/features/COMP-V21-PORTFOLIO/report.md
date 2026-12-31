@@ -12,3 +12,9 @@ The existing local Monitor route now starts with the product overview when it ha
 The grouping uses unambiguous roadmap links and recorded product labels. For legacy SmartMemory and Forge work, known work ID prefixes suggest display groups. Unassigned covers unresolved work. The project registry can group records under the broader product. The queue does not consistently carry target releases or model names. Missing values stay unknown. Product group suggestions do not modify project membership.
 
 Trace 28f3af13-14af-4724-a305-b9c68a79ca7d completed scope, implementation and review.
+
+## Filter continuity
+
+Changing duration used to erase the layout and product filters. The reverse transition also dropped activity criteria. The two sets of filters now share a workspace-scoped URL and retain independent periods. Reset in Workspace activity clears only its own selection. Links created before Portfolio still open Activity.
+
+Verified in local Chromium at 1280 × 720. With SmartMemory and review selected in Command center, 14 → 7 → 1 day kept the duration control at the same viewport position. Also checked switching layouts, resetting, reloading and opening an older activity link. Covered by test/ui/monitor-products.test.jsx.

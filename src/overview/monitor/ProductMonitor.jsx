@@ -1,7 +1,7 @@
 // Workspace-scoped product orientation. Keep historical Monitor links on
 // their original activity view and reuse the existing record-to-task handoff.
 import React, { useMemo, useState } from 'react';
-import { withMonitor } from '../../../lib/monitor-location.js';
+import { monitorScope, withMonitor } from '../../../lib/monitor-location.js';
 import ExpandVisual from '../../components/ExpandVisual.jsx';
 import { portfolio } from './portfolio.js';
 import { ProductViews, Evidence } from './ProductViews.jsx';
@@ -34,9 +34,9 @@ function Filters({ groups, scope, update }) {
 export function ProductMonitor({ read, roadmap, selection, workspaceId, data, open }) {
   const features = roadmap?.status === 'ready' && !roadmap.error ? roadmap.features : null;
   const groups = useMemo(() => portfolio(read, features, workspaceId), [read, features, workspaceId]);
-  const layout = selection.layout || (Object.keys(selection).length ? 'activity' : 'portfolio');
+  const { layout } = monitorScope(selection);
   const [detail, inspect] = useState(null);
-  const update = patch => select(workspaceId, { layout, product: selection.product, status: selection.status, ...patch });
+  const update = patch => select(workspaceId, { ...selection, layout, ...patch });
   const activity = layout === 'activity';
   return <div className="pm" data-visual="panel">
     <div className="pm-top" role="group" aria-label="Monitor layout">

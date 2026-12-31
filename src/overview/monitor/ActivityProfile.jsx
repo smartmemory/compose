@@ -1,7 +1,7 @@
 // Monitor owns a time selection. Flow opens its own receipts for those instants.
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, ChevronLeft, ChevronRight, RotateCcw, X } from 'lucide-react';
-import { monitorLocation, withMonitor } from '../../../lib/monitor-location.js';
+import { monitorLocation, monitorScope, withMonitor } from '../../../lib/monitor-location.js';
 import { useUnitIndex, refreshUnitIndex } from '../../lib/useUnitIndex.js';
 import { useWorkspace } from '../../contexts/WorkspaceContext.jsx';
 import { newsAfter } from '../../components/cockpit/what/whatRules.js';
@@ -20,12 +20,12 @@ const charts = { skyline: 'Skyline', trend: 'Trend', calendar: 'Calendar', board
 const totals = ['Lane records', 'Dispatched', 'Reviewed', 'With fixes', 'Landed'];
 const hints = ['Dated activity', 'With start time', 'With review time', 'Dated fix entries', 'With landing time'];
 const list = (records, key) => [...new Set(records.map(r => r.unit[key]).filter(Boolean))].sort();
-const reset = id => {
-  history.replaceState(history.state, '', withMonitor(location.search, id, {}) || location.pathname);
+const reset = (id, scope = {}) => {
+  history.replaceState(history.state, '', withMonitor(location.search, id, scope) || location.pathname);
   window.dispatchEvent(new Event('compose:reader-place'));
 };
 
-function Filters({ read, selection: s, change, end, days, workspaceId }) {
+function Filters({ read, selection: s, change, end, days, reset }) {
   const lanes = useMemo(() => list(read.records, 'lane'), [read]);
   const repos = useMemo(() => list(read.records, 'repo'), [read]);
   const today = dayKey(new Date(read.asOf));
@@ -54,7 +54,7 @@ function Filters({ read, selection: s, change, end, days, workspaceId }) {
       }} />
       <button type="button" aria-label="Next period" disabled={end >= today} onClick={() => shift(1)}><ChevronRight /></button>
     </span>
-    <button type="button" onClick={() => reset(workspaceId)}><RotateCcw /> Reset</button>
+    <button type="button" onClick={reset}><RotateCcw /> Reset</button>
   </div>;
 }
 
@@ -110,7 +110,7 @@ function Activity({ result, selection, change, workspaceId, asOf }) {
   </div>;
 }
 
-function Dashboard({ read, roadmap, selection, workspaceId, data, open, source, since, shown }) {
+export function Dashboard({ read, roadmap, selection, workspaceId, data, open, source, since, shown }) {
   const days = selection.days ?? 14;
   const end = selection.end ?? dayKey(new Date(read.asOf));
   const period = useMemo(() => daysEnding(end, days), [end, days]);
@@ -122,7 +122,7 @@ function Dashboard({ read, roadmap, selection, workspaceId, data, open, source, 
     return next;
   }, [read, period, selection]);
   const change = (patch, keepRecord = false) => {
-    const next = { ...selection, layout: null, status: null, product: null, end, days, ...(!keepRecord && { page: null, record: null }), ...patch };
+    const next = { ...selection, ...monitorScope(selection), end, days, ...(!keepRecord && { page: null, record: null }), ...patch };
     history.replaceState(history.state, '', withMonitor(location.search, workspaceId, next));
     window.dispatchEvent(new Event('compose:reader-place'));
   };
@@ -139,7 +139,7 @@ function Dashboard({ read, roadmap, selection, workspaceId, data, open, source, 
     return <p className="caution" role="alert">This Monitor selection is outside the current project or period.
       <button type="button" onClick={() => reset(workspaceId)}>Reset selection</button></p>;
   }
-  const shared = { selection, result, change, workspaceId, reset: () => reset(workspaceId) };
+  const shared = { selection, result, change, workspaceId, reset: () => reset(workspaceId, monitorScope(selection)) };
   return <section className="mon-profile" aria-label="Project activity">
     <ProductMonitor {...{ read, roadmap, selection, workspaceId, data, open }} />
     <Filters {...{ ...shared, read, end, days }} />
