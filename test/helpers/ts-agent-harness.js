@@ -71,6 +71,14 @@ export function installAgentHarness(stratum, factory, defaultCwd) {
     };
   }
 
+  // The second engine of a test slot is a real one too. Its played agent is told the environment that engine was started with.
+  const { beside } = StratumMcpClient.prototype;
+  stratum.beside = async (env) => {
+    const twin = await beside.call(stratum, env);
+    installAgentHarness(twin, (type, opts) => factory(type, { ...opts, env }), defaultCwd);
+    return twin;
+  };
+
   stratum.agentRun = async (agentType, prompt, agentOpts = {}) => {
     const correlationId = agentOpts.correlationId ?? `mock-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     const connector = factory(agentType, { ...agentOpts, cwd: agentOpts.cwd ?? defaultCwd });
@@ -157,7 +165,7 @@ export function installAgentHarness(stratum, factory, defaultCwd) {
   stratum._localQuery = claudeStandIn(({ prompt, options }) => {
     const cwd = options?.cwd ?? defaultCwd;
     const signal = options?.abortController?.signal;
-    const connector = factory('claude', { cwd });
+    const connector = factory('claude', { cwd, env: options?.env });
     return (async function* sdkStream() {
       let text = '';
       let inputTokens = 0;
@@ -190,10 +198,10 @@ export function installAgentHarness(stratum, factory, defaultCwd) {
   });
 }
 
-/** Each invocation owns its MCP store, including callers without a fake agent. */
+/** Each invocation owns its MCP store, including callers without a fake agent. A test that stops or continues a run names a `stateRoot` of its own. */
 async function runWithIsolatedStratum(run, featureCode, options) {
-  const { connectorFactory, ...runtimeOptions } = options;
-  const stateRoot = mkdtempSync(join(tmpdir(), 'compose-harness-flows-'));
+  const { connectorFactory, stateRoot: kept, ...runtimeOptions } = options;
+  const stateRoot = kept ?? mkdtempSync(join(tmpdir(), 'compose-harness-flows-'));
   const stratum = new StratumMcpClient();
   try {
     await stratum.connect({
@@ -206,7 +214,7 @@ async function runWithIsolatedStratum(run, featureCode, options) {
     try {
       await stratum.close();
     } finally {
-      rmSync(stateRoot, { recursive: true, force: true });
+      if (!kept) rmSync(stateRoot, { recursive: true, force: true });
     }
   }
 }

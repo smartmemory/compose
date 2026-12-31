@@ -1,5 +1,5 @@
 /**
- * What a person asks of a kept private build: POST /api/build/work/:id/integrate and /discard. No agent and no model runs here.
+ * What a person asks of a kept private build: POST /api/build/work/:id/integrate, /discard and /stop-waiting. No agent and no model runs here.
  * Reading routes are in build-work-read.js. Contract: docs/private-builds.md.
  */
 import { readFileSync } from 'node:fs';
@@ -7,6 +7,7 @@ import Ajv2020 from 'ajv/dist/2020.js';
 import { discardSaved, integrateSaved } from '../lib/build-work/actions.js';
 import { reasonOf } from '../lib/build-work/held.js';
 import { recoverWorkspaces } from '../lib/build-work/recovery.js';
+import { stopWaiting } from '../lib/build-work/test-slot.js';
 import { maskSecrets } from '../lib/mask-secrets.js';
 import { getTargetRoot, onProjectSwitch, trackProjectWork } from './project-root.js';
 import { requireSensitiveOrPaired as requireSensitiveToken } from './security.js';
@@ -55,6 +56,8 @@ export function attachBuildWorkActions(app, { getProjectRoot = getTargetRoot, vi
     integrateSaved({ project: getProjectRoot(), id, expected, approve, visionWriter, stratum })));
   app.post('/api/build/work/:id/discard', requireSensitiveToken, answer('discard', ({ id, expected, confirm }) =>
     discardSaved({ project: getProjectRoot(), id, expected, confirm })));
+  app.post('/api/build/work/:id/stop-waiting', requireSensitiveToken, (req, res) => (stopWaiting(req.params.id) ? res.json({ ok: true })
+    : res.status(409).json({ error: 'This build does not wait for a test slot here any more. Look at its state.' })));
   if (!recover) return;
   recoverLater(getProjectRoot());
   onProjectSwitch(root => recoverLater(root));

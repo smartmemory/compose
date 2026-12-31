@@ -236,6 +236,19 @@ When Compose finds no command or runner, counts zero tests or cannot read a resu
 
 `delivery.testDecision` records `passed`, `person` or `project`. An exception allows the merge without recording a test pass. Completion has its own evidence requirements.
 
+### Test slots
+
+Some computers let only so many test runs go at once and hand out slots for them. An agent in a build cannot take such a slot, because its sandbox keeps it away from the files of the limiter. So Compose takes it. You name the command in `~/.compose/settings/test-slot.json`, for this computer or for one project. See [the settings](configuration.md#composesettingstest-slotjson).
+
+- **What runs in a slot.** The steps in which an agent runs the tests, the checks of each parallel task (`preMergeGate`) and the checks before a merge. Each takes a slot of its own and gives it back at its end. The rest of the build holds none. The steps are known by their names: `run_tests`, `test`, `tests`, `snapshot`, `sweep`, `reproduce`, `bisect` and `verify`. A step with another name gets no slot, also when its agent runs tests on the way.
+- **While it waits.** The command line, **Past builds** and the running build say since when. The wait does not count against the 120 seconds of the tests. Stopping the build ends the wait. **Stop waiting** in Past builds ends it too, when the server of the page is the one that waits.
+- **No slot.** When none is free within the time you allow, or the command is missing, fails or ends early, no test runs. Nothing is merged, the work is kept and the reason is shown (`hold.kind` `checks` with `hold.slot`). Try again with **Retry integration**, or start the build again when a step had to wait. Steps that ended well are not paid again. Compose never runs the tests without the slot.
+- **Giving it back.** A small program of Compose runs under your command and holds the slot. It ends when the step ends, when the build is stopped and when Compose itself is killed. If the slot is lost while the tests run, their result does not count.
+- **Variables.** What your command adds to the environment reaches the tests. A variable whose name or value looks like a credential may be kept from an agent. Compose then says its name. The checks before a merge get it.
+- **Who can change it.** Only you, in that file. It is not read from a project, and no page or request sets it. On a Mac and on Linux the commands of a build cannot write there.
+
+`POST /api/build/work/:id/stop-waiting` ends the wait. It needs no body, answers `200 { "ok": true }`, and 409 when this build does not wait in this server.
+
 Refused with 409 when:
 
 - the receipt changed since it was read
@@ -243,6 +256,7 @@ Refused with 409 when:
 - the run did not end well, so there is no checked result to merge
 - there are no changes to deliver
 - a command of the run was not seen to end (`hold.kind` `commands`)
+- no test slot was free or it was lost (`hold.kind` `checks` with `hold.slot`)
 - the work could not be saved, a check failed or did not end in time, or a program that a check before the merge needs is not installed (`hold.kind` `checks`)
 - the health score of the run is below the lowest score of the project, or was not measured (`hold.kind` `health`)
 - the merge clashes. `work.conflict` has `ours` (this build), `theirs` (your project) and `files`

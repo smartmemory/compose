@@ -100,6 +100,33 @@ describe('the list', () => {
     expect(document.getElementById(retry().getAttribute('aria-describedby')).textContent).toContain('no model');
   });
 
+  it('a build that waits for a test slot says since when, claims no running test, and the wait can be ended here', async () => {
+    const waitingSince = new Date(Date.now() - 3.5 * 60_000).toISOString();
+    rows = [row({ phase: 'checking', live: true, checks: 'running', reason: null, testSlot: { waitingSince, stop: true }, refused: { integrate: 'busy', discard: 'busy' } })];
+    const [li] = await show();
+    const at = new Date(waitingSince).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    expect(li.textContent).toContain('Waits for a test slot since ' + at + ' (3 minutes)');
+    expect(li.getAttribute('aria-label')).toBe('SHOP-1, Waiting for a test slot');
+    expect(li.textContent).not.toContain('Tests are running');
+    answers['stop-waiting'] = () => { rows = [row({ reason: 'You stopped the wait for a test slot.' })]; return json({ ok: true }); };
+    fireEvent.click(screen.getByRole('button', { name: 'Stop waiting for a test slot for SHOP-1' }));
+    await waitFor(() => expect(retry()).toBeTruthy());
+    expect(posts.map(({ path }) => path.split('/').slice(-2).join('/'))).toEqual(['w1/stop-waiting']);
+  });
+
+  it('the wait of a build in another program is shown without a button, and a refused end is said', async () => {
+    const waitingSince = new Date().toISOString();
+    rows = [row({ phase: 'running', live: true, testSlot: { waitingSince, stop: false } })];
+    const [li] = await show();
+    expect(li.textContent).toContain('To end the wait, stop the build where it was started.');
+    expect(screen.queryByRole('button', { name: /Stop waiting/ })).toBeNull();
+    rows = [row({ phase: 'running', live: true, testSlot: { waitingSince, stop: true } })];
+    await act(() => refreshBuildWork());
+    answers['stop-waiting'] = () => json({ error: 'It does not wait any more.' }, 409);
+    fireEvent.click(screen.getByRole('button', { name: /Stop waiting/ }));
+    expect((await screen.findByRole('alert')).textContent).toContain('It does not wait any more.');
+  });
+
   it('merged and cleaned up copies are not listed; merged ones with a folder left are, without actions', async () => {
     rows = [merged(), merged({ id: 'w2', code: 'SHOP-2', phase: 'delivering', folder: true })];
     const list = await show();

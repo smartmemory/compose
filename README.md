@@ -201,6 +201,8 @@ The build prints its folder and starting revision. A server already running in t
 
 Automatic merges require passing tests on the exact revision being delivered. A failure in one package still stops delivery when another package has no tests. Open **Settings → Phase Policies → Tests before merge** to check the command and its 120-second limit. If the test command is missing, runs zero tests or returns unreadable results, **Past builds** lets you retry or approve only the displayed revision without tests. A project with no tests can declare that once in Settings. Neither exception overrides a failed test, a timeout or a required check. [Merge checks and approvals](docs/private-builds.md#tests-before-merge)
 
+If your computer lets only so many test runs go at once, name the command that hands out the slots. A build then takes a slot for its test steps and for the checks before a merge, and shows since when it waits. Without a slot no test runs and nothing is merged. [Test slots](docs/private-builds.md#test-slots)
+
 Git can run commit and merge hooks in the private clone. Delivery skips the receiving project’s hooks and automatic maintenance. Review changes to the hook folder before running Git yourself. See [how to configure checks](docs/private-builds.md#git-and-hooks-in-a-build).
 
 When delivery succeeds, Compose records the integrated revision and can remove the private clone. If delivery stops, inspect the retained folder before starting over. Keep both copies until the changes are accounted for.

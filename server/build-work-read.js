@@ -23,6 +23,7 @@ import { git, head, line, repository } from '../lib/build-work/git.js';
 import { assertOwned, listWork, readWork } from '../lib/build-work/record.js';
 import { privateChanges } from '../lib/build-work/runtime.js';
 import { pendingFiles } from '../lib/build-work/seal.js';
+import { waitsHere } from '../lib/build-work/test-slot.js';
 import { devinProblem } from '../lib/devin-switch.js';
 import { gsdSpecPath } from '../lib/gsd.js';
 import { getTargetRoot } from './project-root.js';
@@ -54,6 +55,8 @@ function workView(work, live) {
     drafts: some(work.drafts),
     seal: seal ? { commit: seal.commit, ...some(seal.files ?? []) } : null,
     hook: seal?.hookFiles?.length ? { ...some(seal.hookFiles), unchecked: Boolean(work.hookChanged) } : null,
+    // A wait of a program that has ended is none. `stop`: this server waits, so a page can end it.
+    testSlot: live.here && work.testSlot ? { waitingSince: work.testSlot.waitingSince, stop: waitsHere(work.id) } : null,
     checks: checksOf(work), writeProtection: work.writeProtection ?? null,
     conflict: work.conflict ?? null,
     inputsChanged: work.inputsChanged?.length ? work.inputsChanged.map(({ file }) => file) : null,

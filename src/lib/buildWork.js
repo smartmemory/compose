@@ -31,6 +31,7 @@ export function workState(work) {
   if (work.phase === 'removed') return { word: 'Cleaned up, nothing merged', tone: 'gone' };
   if (!work.folder && !work.live) return { word: 'Folder missing', tone: 'wait' };
   if (work.interrupted) return { word: 'Interrupted, not merged', tone: 'wait' };
+  if (work.testSlot) return { word: 'Waiting for a test slot', tone: 'busy' };
   const word = PHASE_WORDS[work.phase] ?? 'Not merged';
   return { word, tone: work.live ? 'busy' : 'wait' };
 }
@@ -41,6 +42,14 @@ const RESULT_WORDS = {
 };
 export const resultWords = (work) => (work.interrupted && work.result === 'running' ? 'The program ended before the run did.'
   : RESULT_WORDS[work.result] ?? (work.phase === 'setup-failed' ? 'No agent ran.' : null));
+
+/** Its tests wait for other tests on this computer. Says since when and how long, or null. */
+export function slotWords({ testSlot }, now = Date.now()) {
+  if (!testSlot) return null;
+  const since = new Date(testSlot.waitingSince);
+  const waited = Math.max(0, Math.floor((now - since) / 60_000));
+  return 'Waits for a test slot since ' + since.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' (' + countWords(waited, 'minute') + '). No test runs until this computer has one free.';
+}
 
 /** The copy itself after the build: still there, or cleaned up. Said beside the merge, because neither proves the other. */
 export function cleanupWords(work) {
@@ -69,7 +78,7 @@ export function factsOf(work) {
   return [
     'From ' + work.branch + ' at ' + shortCommit(work.base),
     work.seal && 'Saved as ' + shortCommit(work.seal.commit) + (work.seal.files ? ' (' + countWords(work.seal.count, 'file') + ')' : ''),
-    work.checks === 'running' && 'Tests are running on the saved revision',
+    work.checks === 'running' && !work.testSlot && 'Tests are running on the saved revision',
     work.checks === 'passed' && 'Combined version checked',
     work.checks === 'no-signal' && 'Combined version put together, no test result for it',
     work.delivery && 'Merged as ' + shortCommit(work.delivery.commit),
@@ -99,6 +108,7 @@ function approvalWords({ hold, seal }) {
 /** What a person can do now, in one or two sentences. */
 export function nextStep(work) {
   if (work.phase === 'unreadable') return 'Look at ' + work.file + ' in .compose/data/build-work of the project. The folder it belongs to stays untouched.';
+  if (work.testSlot) return 'Compose goes on by itself when a slot is free.' + (work.testSlot.stop ? '' : ' To end the wait, stop the build where it was started.');
   if (work.live) return 'Compose is at work here.';
   if (openItemWords(work)) return 'Settle what keeps the item open. The work of this build is merged.';
   if (work.delivery) return 'Nothing to do. Compose cleans up the copy when the project is opened again.';
@@ -216,6 +226,10 @@ export const integrateWork = (work, approve = null) => ask(work, 'integrate', ap
   'Compose did not answer, so it is not known whether the work was merged. Look at its state below before you try again.');
 export const discardWork = (work) => ask(work, 'discard', { confirm: work.id },
   'Compose did not answer, so it is not known whether the copy was deleted. Look at its state before you try again.');
+
+/** Ends the wait for a test slot. The work is kept and nothing is merged. */
+export const stopSlotWait = (work) => ask(work, 'stop-waiting', {},
+  'Compose did not answer, so it is not known whether the wait has ended. Look at the state of the build before you try again.');
 
 export function integratedWords({ repeated, completion, work }, before) {
   const merged = before.code + (repeated ? ' was already merged' : ' is merged') + ' into ' + before.branch

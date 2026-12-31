@@ -51,7 +51,7 @@ In `.compose/compose.json`, enable the switch inside `capabilities` and put the 
 }
 ```
 
-The [ordinary build](../lib/build.js#L4066-L4074) reads the switch. The [command list](../lib/gsd.js#L620-L632) supplements the project's [tests on the combined revision](../lib/build-work/test-proof.js). See [private builds](private-builds.md#git-and-hooks-in-a-build) for how Git hooks run.
+The [ordinary build](../lib/build.js#L4073-L4081) reads the switch. The [command list](../lib/gsd.js#L620-L632) supplements the project's [tests on the combined revision](../lib/build-work/test-proof.js). See [private builds](private-builds.md#git-and-hooks-in-a-build) for how Git hooks run.
 
 ### `paths` block
 
@@ -232,6 +232,29 @@ keeps `verify_flows[]` (id, verdict, evidence id, log, commit). The flows run wh
 `capabilities.guard` and `--tests-pass` say: no flag completes a feature whose covering flow failed. The
 backfill path (`backfill_completions`) does not run flows, because they test today's tree, not a historical
 commit. Run them by hand with `compose verify`.
+
+## `~/.compose/settings/test-slot.json`
+
+Optional, in your home folder and not in a project. It names the command a build runs its tests under, for a computer that lets only so many test runs go at once.
+
+```json
+{
+  "command": ["test-queue", "run", "--"],
+  "waitMinutes": 30,
+  "projects": {
+    "/home/ada/shop": { "command": null },
+    "/home/ada/desk": { "waitMinutes": 60 }
+  }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `command` | The program and its arguments, as a list of words. Compose adds a program of its own at the end. The command waits for a slot, starts that program, passes its input and output through and keeps the slot until it ends. No shell reads the words. |
+| `waitMinutes` | How long a build waits for a slot. 30 when it is missing, at most 1440. |
+| `projects` | Another `command` or `waitMinutes` for a project, by the full path of its folder. `"command": null` means that this project needs no slot. |
+
+Without the file tests run as always. A file that cannot be read, or an entry Compose does not know, stops the tests and the merge until it is corrected. What happens while a build waits: [Test slots](private-builds.md#test-slots).
 
 ## `.compose/questionnaire.json`
 

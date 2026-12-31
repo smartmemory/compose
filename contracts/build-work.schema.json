@@ -532,6 +532,22 @@
         }
       }
     },
+    "testSlot": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "waitingSince"
+      ],
+      "properties": {
+        "waitingSince": {
+          "type": "string"
+        }
+      },
+      "description": "Set while the build waits for a test slot of this computer. Left behind by a program that was killed, so a reader believes it only while the build is live. See docs/private-builds.md, Test slots."
+    },
     "hold": {
       "type": [
         "object",
@@ -574,6 +590,10 @@
         "timedOut": {
           "type": "boolean",
           "description": "The test command reached its time limit without reporting a failure. The saved revision stays on hold."
+        },
+        "slot": {
+          "type": "boolean",
+          "description": "The build got no test slot, or lost it, so no result of its tests counts. The person can try again."
         },
         "testPath": {
           "type": "string",

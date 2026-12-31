@@ -297,7 +297,7 @@ test('a file introduced by the build explains the no-tests rule even when it mig
 test('a check that moves the private commit with a clean tree names what changed', async t => {
   const work = build(t, { script: 'git commit -qm moved --allow-empty' });
   const saved = await sealBuild(work, 'save');
-  assert.throws(() => testRevision(work, saved), /Review the changed commit in /);
+  await assert.rejects(testRevision(work, saved), /Review the changed commit in /);
   assert.equal(head(work.project), work.base);
 });
 
@@ -373,7 +373,7 @@ test('a passed private commit is reused once, but another commit with the same t
   const work = build(t, { script: command });
   put(work.root, 'sum.test.cjs', check + "require('node:fs').appendFileSync('.git/checks', require('node:child_process').execFileSync('git', ['rev-parse','HEAD']));\n");
   const saved = await sealBuild(work, 'save');
-  const proof = testRevision(work, saved);
+  const proof = await testRevision(work, saved);
   assert.equal(proof.testsAttested, 'passed');
   const kept = await held(work, { ready: { ...ready, approve: true } }, /passed its checks/i);
   assert.equal(read(work.root, '.git/checks'), saved.commit + '\n');
@@ -387,7 +387,7 @@ test('a passed private commit is reused once, but another commit with the same t
 test('a changed combination that breaks the tests cannot inherit a private pass', async t => {
   const work = build(t, { script: command });
   const saved = await sealBuild(work, 'save');
-  assert.equal(testRevision(work, saved).testsAttested, 'passed');
+  assert.equal((await testRevision(work, saved)).testsAttested, 'passed');
   put(work.project, 'sum.test.cjs', check.replace("'good'", "'changed'"));
   git(work.project, 'commit', '-qam', 'changed requirement');
   const kept = await held(work, { confirm: () => assert.fail('failure cannot be approved') }, /Tests failed/);

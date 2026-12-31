@@ -2,7 +2,7 @@ import React, { useCallback, useRef, useState } from 'react';
 import { cn } from '@/lib/utils.js';
 import {
   cleanupWords, conflictWords, factsOf, hookWords, integratedWords, integrateWork, isKept, isOpenWork, nextStep, openItemWords, openWorkWords, resultWords, shortCommit,
-  sizeWords, unprotectedWords, workOf, workState,
+  sizeWords, slotWords, stopSlotWait, unprotectedWords, workOf, workState,
 } from '../../lib/buildWork.js';
 import { openLocalFile } from '../../lib/openLocalFile.js';
 import { refreshBuildWork, useBuildWork } from '../../lib/useBuildWork.js';
@@ -32,6 +32,7 @@ export function CopyLine({ copy, className }) {
     <div className={cn('text-xs text-muted-foreground [overflow-wrap:anywhere]', className)} data-testid="build-copy">
       <StateChip work={copy} />{' '}
       <span>{[...factsOf(copy), cleanupWords(copy)].filter(Boolean).join(' · ').replace(/\.$/, '')}</span>
+      {slotWords(copy) && <p className="mt-1 text-foreground">{slotWords(copy)}</p>}
       {isKept(copy) && copy.reason && <p className="mt-1">{copy.reason}</p>}
       {openItemWords(copy) && <p className="mt-1 text-foreground">{openItemWords(copy)}</p>}
       {unprotectedWords(copy) && <p className="mt-1 text-foreground">{unprotectedWords(copy)}</p>}
@@ -86,6 +87,10 @@ function FolderRow({ work, sizes, phone, onSaid, onDiscard }) {
       setMerging(false);
     }
   }
+  async function stopWaiting() {
+    setRefused(null);
+    try { await stopSlotWait(work); } catch (error) { setRefused(error); } finally { await refreshBuildWork(); }
+  }
   async function open() {
     setRefused(null);
     const answer = await openLocalFile(work.path);
@@ -105,6 +110,7 @@ function FolderRow({ work, sizes, phone, onSaid, onDiscard }) {
         </span>
       </div>
       {(resultWords(work) || cleanupWords(work)) && <p>{[resultWords(work), cleanupWords(work)].filter(Boolean).join(' ')}</p>}
+      {slotWords(work) && <p className="text-foreground">{slotWords(work)}</p>}
       {work.reason && kept && <p className="text-foreground"><span className="text-muted-foreground">Why it is kept: </span>{work.reason}</p>}
       {conflict && <p>{conflict}</p>}
       {openItemWords(work) && <p className="text-foreground">{openItemWords(work)}</p>}
@@ -127,6 +133,9 @@ function FolderRow({ work, sizes, phone, onSaid, onDiscard }) {
               className={cn(button, withoutTests ? 'border-amber-500 text-foreground' : 'border-accent bg-accent/10 text-foreground')}>
               {merging && !withoutTests ? 'Merging…' : approvalLabel}
             </button>
+          )}
+          {work.testSlot?.stop && (
+            <button type="button" onClick={stopWaiting} aria-label={'Stop waiting for a test slot for ' + name} className={cn(button, 'border-border text-foreground')}>Stop waiting</button>
           )}
           {work.folder && !phone && <button type="button" onClick={open} aria-label={'Open the copy of ' + name} className={cn(button, 'border-border')}>Open</button>}
           {work.folder && <button type="button" onClick={copy} aria-label={'Copy the path of ' + name} className={cn(button, 'border-border')}>{copied ? 'Path copied' : 'Copy path'}</button>}

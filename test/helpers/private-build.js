@@ -131,14 +131,14 @@ function files(dir, { codes, steps, record, extra }) {
   for (const [file, text] of Object.entries(extra)) put(dir, file, text);
 }
 
-/** The agent of one try. `work` is what it does, by step: `work.make(folder, tell, prompt)`, a function or a generator of events. */
+/** The agent of one try. `work` is what it does, by step: `work.make(folder, tell, prompt, env)`, a function or a generator of events. */
 function agents(work, visits) {
-  return (_type, { cwd } = {}) => ({
+  return (_type, { cwd, env } = {}) => ({
     async *run(prompt) {
       const id = /do fan/.test(prompt) ? 'fan' : prompt.match(/step "([^"]+)"/)?.[1] ?? 'unknown';
       visits.push({ id, cwd });
       const told = [];
-      const events = await work[id]?.(cwd, (tool, input) => told.push({ type: 'tool_use', tool, input }), prompt);
+      const events = await work[id]?.(cwd, (tool, input) => told.push({ type: 'tool_use', tool, input }), prompt, env);
       if (typeof events?.next === 'function') yield* events;
       yield* told;
       const result = id === 'lanes' ? { tasks: ['one'] } : { phase: id, artifact: 'x', outcome: 'complete', summary: `${id} done` };

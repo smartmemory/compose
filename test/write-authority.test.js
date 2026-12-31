@@ -90,7 +90,7 @@ const DECISIONS = [
   ['POST', '/api/pipeline/draft/approve', {}], ['POST', '/api/pipeline/save', {}], ['POST', '/api/pipeline/chat', { message: 'x' }],
   ['POST', '/api/design/start', {}], ['POST', '/api/design/message', { message: 'x' }], ['PUT', '/api/lifecycle/budget/ceiling', { usd: 100 }],
   ['PUT', '/api/file', { path: 'other', content: 'written over the server' }], ['POST', '/api/project/switch', { path: '/' }], ['POST', '/api/maya/message', { text: 'x' }],
-  ['POST', '/api/build/start', { featureCode: 'X-1' }], ['POST', '/api/build/work/any/integrate', { approve: true }], ['POST', '/api/build/work/any/discard', { confirm: true }],
+  ['POST', '/api/build/start', { featureCode: 'X-1' }], ['POST', '/api/build/work/any/integrate', { approve: true }], ['POST', '/api/build/work/any/discard', { confirm: true }], ['POST', '/api/build/work/any/stop-waiting', {}],
   ['POST', '/api/settings/devin', { on: true }], ['PATCH', '/API/settings', { ui: { theme: 'dark' } }], ['POST', '/api/a-route-of-tomorrow', {}],
 ];
 

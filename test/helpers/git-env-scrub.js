@@ -69,3 +69,6 @@ export function installGitEnvScrub() {
 }
 
 installGitEnvScrub();
+
+// The person who runs these tests may have named a limiter for the tests of their builds. No test asks it: this file does not exist.
+process.env.COMPOSE_TEST_SLOT_FILE = join(configHome, 'no-test-slot.json');
