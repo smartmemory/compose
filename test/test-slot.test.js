@@ -15,7 +15,9 @@ import { selectBuildWork, withBuildIdentity } from '../lib/build-identity.js';
 import { runCheckedCommand } from '../lib/build-work/commands.js';
 import { integrateBuild, keepAttempt } from '../lib/build-work/finish.js';
 import { checkpoint, readWork } from '../lib/build-work/record.js';
+import { testRevision } from '../lib/build-work/test-proof.js';
 import { withTestSlot } from '../lib/build-work/test-slot.js';
+import { runPreMergeGateLocal } from '../lib/build.js';
 import { testSlotSetting } from '../lib/test-slot-setting.js';
 import { attachBuildWorkActions } from '../server/build-work-actions.js';
 import { readBuildWork } from '../server/build-work-read.js';
@@ -187,6 +189,53 @@ test('a slot that is lost while the tests run makes their result worthless', asy
     await new Promise(done => setTimeout(done, 500));
     return 'passed';
   }), /The test slot was lost/);
+});
+
+/** A command that starts the limiter as a program beside it. Killing it leaves the limiter, the keeper and all pipes as they are. */
+function wrapped(t) {
+  const slots = limiter(t);
+  const pid = slots.folder + '/wrapper';
+  nameSetting(t, { waitMinutes: 0.1, command: ['/bin/sh', '-c', 'echo $$ > ' + pid + '; exec 3<&0; "$@" <&3 & wait', 'sh', ...slots.command] });
+  return { ...slots, kill: 'kill -9 $(cat ' + pid + ')' };
+}
+
+test('a slot is lost once the named command has ended, also when a program it started lives on', async t => {
+  const slots = wrapped(t);
+  await assert.rejects(withTestSlot({ project: project(t) }, async () => {
+    execFileSync('/bin/sh', ['-c', slots.kill]);
+    return 'passed';
+  }), error => error.hold.slot && /The test slot was lost/.test(error.message));
+  assert.deepEqual([slots.held(), slots.log()], [[], ['takes 1', 'gives 1']], 'the program that was left has ended too');
+});
+
+test('a command that ends while a build waits is no wait any more, also when a program it started lives on', async t => {
+  const slots = wrapped(t);
+  slots.fill();
+  const waiting = withTestSlot({ project: project(t), say() {} }, () => 'ran');
+  await until(() => slots.count('waits'), 'the limiter waits');
+  execFileSync('/bin/sh', ['-c', slots.kill]);
+  await assert.rejects(waiting, /ended before a test could start/);
+  assert.equal(slots.count('takes'), 0);
+});
+
+const second = 'mkdir -p cache && echo x > cache/second';
+for (const [what, after] of [['no further check starts', [second]], ['the last check does not count', []]]) {
+  test('a slot that is lost during a check before the merge: ' + what, async t => {
+    const slots = wrapped(t);
+    const work = fixtureWork(t, project(t));
+    const revision = { commit: head(work.root), tree: git(work.root, 'rev-parse', 'HEAD^{tree}') };
+    await assert.rejects(testRevision(work, revision, [slots.kill, ...after]), /The test slot was lost/);
+    assert.equal(existsSync(work.root + '/cache/second'), false);
+    assert.equal(work.testProof, undefined, 'no result is kept');
+  });
+}
+
+test('a slot that is lost during the checks of a parallel task: no further check starts, and no agent is told to repair it', async t => {
+  const slots = wrapped(t);
+  const folder = project(t);
+  await assert.rejects(withTestSlot({ project: folder }, (slot, requireSlot) =>
+    runPreMergeGateLocal(folder, [slots.kill, second], undefined, 5000, slot, requireSlot)), /The test slot was lost/);
+  assert.equal(existsSync(folder + '/cache/second'), false);
 });
 
 test('the slot comes back when the tests fail', async t => {
