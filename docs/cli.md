@@ -427,7 +427,7 @@ Multiple trailers call `record_completion` in order. A bare trailer leaves the t
 After a red push you can repair the test and push again without starting over. The hook keeps the green results of the last run and runs only:
 
 - the test files that changed, the tests that import or name them, and the tests marked `tree-wide`
-- every file that was red or did not end
+- every file that was red or did not end, and every file with a skipped or todo test: a test that did not run has no result
 - every file that is new in this push
 
 It does this only when all of these hold:

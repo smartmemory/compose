@@ -8,7 +8,7 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 - A push runs only the tests your change touches. The full suite no longer starts by itself: ask for it with `COMPOSE_PREPUSH_FULL=1 git push`, or set `verify.prePush` to `full`. A new branch is compared with the point where it left the main branch. Without such a point, the push stops and says why. Run `compose hooks install --pre-push` once to get the new hook.
 
-- Repairing a test after a stopped push no longer starts all its tests over. When only test files changed since that run, the next push runs the tests the repair reaches and those that were not green, and keeps the other green results for up to 24 hours. It says how many it keeps, from which commit and when. In any other case it runs everything the push touches and says why. See [the check before a push](docs/cli.md#the-check-before-a-push).
+- Repairing a test after a stopped push no longer starts all its tests over. When only test files changed since that run, the next push runs the tests the repair reaches, those that were not green and those with a skipped test, and keeps the other green results for up to 24 hours. It says how many it keeps, from which commit and when. In any other case it runs everything the push touches and says why. See [the check before a push](docs/cli.md#the-check-before-a-push).
 
 - In the Map's find box an arrow key counts as soon as the matches appear. Before, one pressed at that moment was lost.
 

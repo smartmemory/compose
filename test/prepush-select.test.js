@@ -324,10 +324,9 @@ test('keep green: green takes a good end, exit 0 and no failed test; a silent re
     'test/late.test.js': probe('late', '', "process.on('exit', () => { process.exitCode = 1 })\n"),
     'test/left.test.js': probe('left', 'process.exit(0)'),
     'test/hook.test.js': probe('hook') + "import { describe, after } from 'node:test'\ndescribe('d', () => { test('in', () => {}); after(() => { throw new Error('late') }) })\n",
-    'test/skip.test.js': probe('skip') + "test.skip('later', () => {})\n",
   } });
   const x = w.push();
-  assert.deepEqual(greens(w), T('a', 'all', 'c', 'names', 'skip'), x.stdout + x.stderr);
+  assert.deepEqual(greens(w), T('a', 'all', 'c', 'names'), x.stdout + x.stderr);
   w.commit({ 'test/b.test.js': probe('b'), 'test/late.test.js': null, 'test/hook.test.js': null });
   // The runner ends red and no file is: only the process that has --test in its own arguments gets another exit code.
   writeFileSync(join(w.top, 'silent.cjs'), "if (process.execArgv.includes('--test') && !process.env.NODE_TEST_CONTEXT) process.on('exit', () => { process.exitCode = 1 })\n");
@@ -339,7 +338,28 @@ test('keep green: green takes a good end, exit 0 and no failed test; a silent re
   w.env.NODE_OPTIONS = before;
   const next = w.planPush();
   assert.deepEqual(next.files, T('all', 'b', 'left', 'names'));
-  assert.deepEqual(next.kept, T('a', 'c', 'skip'), 'kept from the first run');
+  assert.deepEqual(next.kept, T('a', 'c'), 'kept from the first run');
+});
+
+test('keep green: a file with a skipped or todo test is never kept, also when the test stands in an imported file', (t) => {
+  const more = (text) => "import { describe, test as also } from 'node:test'\n" + text + '\n';
+  const w = world(t, {
+    files: { 'test/helpers/suite.js': "import { describe, test } from 'node:test'\ndescribe.skip('shared', () => { test('in', () => {}) })\n" },
+    tests: {
+      'test/skip.test.js': probe('skip') + more("also.skip('later', () => {})"),
+      'test/during.test.js': probe('during') + more("also('later', (t) => { t.skip() })"),
+      'test/suite.test.js': probe('suite') + more("describe.skip('d', () => { also('in', () => {}) })"),
+      'test/todo.test.js': probe('todo') + more("also.todo('later')"),
+      'test/import.test.js': probe('import', '', "import './helpers/suite.js'\n"),
+    },
+  });
+  const x = w.push();
+  assert.deepEqual(greens(w), T('a', 'all', 'c', 'names'), x.stdout + x.stderr);
+  assert.deepEqual(w.record().filter((l) => l.green === false).map((l) => l.file), T('b'), 'no result, which is not the same as red');
+  w.commit({ 'test/b.test.js': probe('b') });
+  const next = w.planPush();
+  assert.deepEqual(next.files, T('all', 'b', 'during', 'import', 'names', 'skip', 'suite', 'todo'));
+  assert.deepEqual(next.kept, T('a', 'c'));
 });
 
 // node reports the files in their order: what comes after a file that hangs has no result, also when it ended.
@@ -375,14 +395,15 @@ test('keep green: after a second red each result stays with its own commit, and 
 test('keep green: page tests are recorded by vitest, and an error outside of a test keeps none of them', (t) => {
   const page = (body) => "import { x } from '../lib/x.js'\nimport { test, expect } from 'vitest'\ntest('one', async () => { " + body + ' })\n';
   const w = world(t, { files: { 'vitest.config.js': "export default { test: { include: ['src/**/*.test.js'], maxWorkers: 1 } }\n",
-    'src/good.test.js': page('expect(x).toBe(2)'), 'src/bad.test.js': page('expect(x).toBe(3)') } });
+    'src/good.test.js': page('expect(x).toBe(2)'), 'src/bad.test.js': page('expect(x).toBe(3)'),
+    'src/skip.test.js': page('') + "test.skip('later', () => {})\n", 'src/during.test.js': page('') + "test('later', (t) => { t.skip() })\n",
+    'src/todo.test.js': page('') + "test.todo('later')\n", 'src/suite.test.js': page('') + "import { describe } from 'vitest'\ndescribe.skip('d', () => { test('in', () => {}) })\ndescribe.todo('e')\n" } });
   symlinkSync(join(ROOT, 'node_modules'), join(w.r, 'node_modules')); // as in a linked checkout: no change of the version
   const red = w.push();
-  assert.ok(greens(w).includes('src/good.test.js'), red.stdout + red.stderr);
-  assert.ok(!greens(w).includes('src/bad.test.js'));
+  assert.deepEqual(greens(w).filter((f) => f.startsWith('src/')), ['src/good.test.js'], 'not the red one, and none with a skipped or todo test: ' + red.stdout + red.stderr);
   w.put('src/bad.test.js', page('expect(x).toBe(2)')); w.g('commit', '-q', '-a', '-m', 'c'); // the link stays untracked
   const next = w.planPush();
-  assert.deepEqual(next.p.ui, ['src/bad.test.js']);
+  assert.deepEqual(next.p.ui, ['src/bad.test.js', 'src/during.test.js', 'src/skip.test.js', 'src/suite.test.js', 'src/todo.test.js']);
   assert.ok(next.kept.includes('src/good.test.js'));
   w.put('src/bad.test.js', page("setTimeout(() => { throw new Error('loose') }, 0); await new Promise((r) => setTimeout(r, 50))")); w.g('commit', '-q', '-a', '-m', 'c');
   w.g('commit', '-q', '--allow-empty', '-m', 'c');
