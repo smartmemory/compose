@@ -197,21 +197,22 @@ export function plan(ranges, { env = process.env, setting = readSetting() } = {}
     for (const f of names) changed.add(f);
   }
   const list = [...changed].sort();
-  const files = new Set(git(['ls-files', '-z']).split('\0').filter(Boolean));
   const code = list.filter((f) => !isDoc(f));
   if (!code.length) return { mode: 'none', reason: list.length ? 'docs only' : 'nothing new', changed: list.length, node: [], ui: [], tracker: [] };
+  const seen = look(); // before the first file is read: the run compares with it
+  const files = new Set(git(['ls-files', '-z']).split('\0').filter(Boolean));
   const sel = select(code, files, readTracked);
   const shared = code.filter((f) => SHARED.some((re) => re.test(f)));
   const head = git(['rev-parse', 'HEAD']).trim();
   const other = tips.filter((tip) => git(['rev-parse', tip + '^{commit}']).trim() !== head);
   const p = { mode: 'touched', reason: 'touched', changed: code.length, ...sel, ...(shared.length && { shared }), ...(other.length && { other }), pushes };
-  return { ...p, ...keepGreen(p, files) };
+  return { ...p, ...keepGreen(p, files, seen) };
 }
 
 // ── 4. Green results of the run before ──────────────────────────────────────
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** What a result depends on besides the commit: the files as they lie here, node, the Stratum engine, the installed packages. */
+/** What a result depends on besides the commit: the checkout, the files as they lie here, node, the Stratum engine, the installed packages. */
 function surroundings() {
   // The hook's own data, and a link to the packages of another checkout, are no part of the version.
   const dirty = git(['status', '--porcelain', '-z', '--untracked-files=all', '--ignore-submodules=none']).split('\0')
@@ -223,8 +224,11 @@ function surroundings() {
     engine = JSON.stringify(seen.fingerprint);
   }
   try { modules = realpathSync('node_modules'); } catch { /* none installed */ }
-  return { head: git(['rev-parse', 'HEAD']).trim(), clean: !dirty, node: process.version, engine, modules };
+  const root = realpathSync(git(['rev-parse', '--show-toplevel']).replace(/\n$/, ''));
+  return { root, head: git(['rev-parse', 'HEAD']).trim(), clean: !dirty, node: process.version, engine, modules };
 }
+/** The surroundings, or { error } when they cannot be read. */
+const look = () => { try { return surroundings(); } catch (e) { return { error: e.message }; } };
 
 /** The tests that the changes since `commit` reach. Throws when its results may not be used for this push. */
 function reachedSince(commit, at, { base, tip }, files) {
@@ -239,14 +243,15 @@ function reachedSince(commit, at, { base, tip }, files) {
   return new Set([...sel.node, ...sel.ui, ...sel.tracker]);
 }
 
-function checkSame({ head: then, spoiled }, pushes) {
+function checkSame({ head: then, spoiled }, pushes, now) {
   const must = (ok, why) => { if (!ok) throw new Error(why); };
   must(!spoiled, spoiled);
   must(pushes.length === 1, 'more than one branch is pushed');
   must(then.base === pushes[0].base, 'the last run compared with another commit of the other side');
   must(then.pushed === true, 'the last run tested another version than the pushed one');
   must(then.clean === true, 'the last run had changes that were not committed');
-  const now = surroundings();
+  must(!now.error, now.error);
+  must(now.root === then.root, 'the last run was in another checkout');
   must(now.head === pushes[0].tip, 'the pushed version is not the one checked out');
   must(now.clean, 'there are changes that are not committed');
   must(now.node === then.node, 'the last run used node ' + then.node);
@@ -258,11 +263,11 @@ function checkSame({ head: then, spoiled }, pushes) {
  * The plan without the files that are green already, or the whole plan (`notKept` says why). A result stays with the commit it was
  * measured on, and the difference is measured from there. Everything that is not certain ends here as an error, and the whole plan runs.
  */
-function keepGreen(p, files) {
+function keepGreen(p, files, seen) {
   try {
     const last = readRecord();
     if (!last) return {};
-    checkSame(last, p.pushes);
+    checkSame(last, p.pushes, seen);
     const { green } = last, reached = new Map();
     for (const { commit, at } of green.values()) if (!reached.has(commit)) reached.set(commit, reachedSince(commit, at, p.pushes[0], files));
     if (!reached.size) return { notKept: 'the last run had no green file' };
@@ -274,16 +279,27 @@ function keepGreen(p, files) {
       if (from && !reached.get(from.commit).has(f)) kept[f] = from; else run.push(f);
     }
     const by = (k) => run.filter((f) => testKind(f) === k);
-    return { node: by('node'), ui: by('ui'), tracker: by('tracker'), left: p.left.filter((f) => !run.includes(f)), kept };
+    return { node: by('node'), ui: by('ui'), tracker: by('tracker'), left: p.left.filter((f) => !run.includes(f)), kept, seen };
   } catch (e) { return { notKept: e.message }; }
 }
 
+const CHANGED = {
+  root: 'this is another checkout', head: 'another commit is checked out', clean: 'files changed', node: 'node is another version',
+  engine: 'the Stratum engine changed', modules: 'the installed packages are in another place',
+};
+/** What changed between the choice of the tests and now, or null. It counts only when results are kept: they hold for what the plan saw. */
+function changedSincePlan({ kept, seen }, now) {
+  if (!Object.keys(kept ?? {}).length) return null;
+  return now.error ?? Object.keys(CHANGED).filter((k) => seen?.[k] !== now[k]).map((k) => CHANGED[k])[0] ?? null;
+}
+
 /** Opens the record of this run, or null: then nothing is recorded, and the next push runs its whole plan. */
-function openRecord(p) {
+function openRecord(p, now) {
   try {
-    const now = surroundings(), one = p.pushes?.length === 1 ? p.pushes[0] : null;
+    if (now.error) throw new Error(now.error);
+    const one = p.pushes?.length === 1 ? p.pushes[0] : null;
     const record = startRecord({
-      base: one?.base ?? null, tested: now.head, pushed: one?.tip === now.head,
+      root: now.root, base: one?.base ?? null, tested: now.head, pushed: one?.tip === now.head,
       clean: now.clean, node: now.node, engine: now.engine, modules: now.modules, at: new Date().toISOString(),
       files: [...p.node, ...p.ui, ...p.tracker], kept: p.kept ?? {},
     });
@@ -330,8 +346,8 @@ function distrustSilentRed(p, ended, record) {
 }
 
 /** Runs the plan and records what each file did. */
-function runRecorded(p) {
-  const record = openRecord(p);
+function runRecorded(p, now) {
+  const record = openRecord(p, now);
   if (!record) return runPlan(p);
   let ended = [];
   const code = runPlan(p, spawnRecorded(record), (all) => { ended = all; });
@@ -365,12 +381,13 @@ function keptWords(p) {
 
 function main(argv) {
   if (argv[0] === '--run') {
-    const p = JSON.parse(readFileSync(argv[1], 'utf8'));
+    const p = JSON.parse(readFileSync(argv[1], 'utf8')), now = look(), changed = changedSincePlan(p, now);
+    if (changed) { console.error('pre-push: stopped before the tests, because since they were chosen ' + changed + '. Push again.'); return 1; }
     console.log('pre-push touched mode: ' + (p.node.length + p.ui.length + p.tracker.length) + ' test files');
     for (const f of [...p.node, ...p.ui, ...p.tracker]) console.log('  ' + f);
     for (const f of p.left ?? []) console.log('  left to the full run: ' + f);
     for (const [f, { commit }] of Object.entries(p.kept ?? {})) console.log('  green already at ' + commit.slice(0, 12) + ': ' + f);
-    return runRecorded(p);
+    return runRecorded(p, now);
   }
   if (argv[0] === '--plan') {
     const out = argv[1];

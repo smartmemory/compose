@@ -175,18 +175,19 @@ function world(t, { tests = {}, files = {} } = {}) {
     'test/all.test.js': "// tree-wide: made up\n" + probe('all'), ...files, ...tests,
   });
   const first = commit({ 'lib/x.js': 'export const x = 2\n' });
-  const run = (args) => spawnSync(process.execPath, [SELECT, ...args], { cwd: r, env, encoding: 'utf8' });
-  const planPush = (...ranges) => {
-    const x = run(['--plan', planFile, ...(ranges.length ? ranges : [base + ':' + g('rev-parse', 'HEAD')])]);
+  const run = (args, cwd = r) => spawnSync(process.execPath, [SELECT, ...args], { cwd, env, encoding: 'utf8' });
+  const planIn = (cwd, ...ranges) => {
+    const x = run(['--plan', planFile, ...(ranges.length ? ranges : [base + ':' + g('rev-parse', 'HEAD')])], cwd);
     assert.equal(x.status, 0, x.stderr);
     const p = JSON.parse(readFileSync(planFile, 'utf8'));
     return { p, words: x.stdout.split('\t')[1], files: [...p.node, ...p.ui, ...p.tracker], kept: Object.keys(p.kept ?? {}) };
   };
-  const runPlanned = () => { rmSync(ran, { force: true }); const x = run(['--run', planFile]); return { ...x, ran: existsSync(ran) ? readFileSync(ran, 'utf8').trim().split('\n').sort() : [] }; };
+  const planPush = (...ranges) => planIn(r, ...ranges);
+  const runPlanned = (cwd = r) => { rmSync(ran, { force: true }); const x = run(['--run', planFile], cwd); return { ...x, ran: existsSync(ran) ? readFileSync(ran, 'utf8').trim().split('\n').sort() : [] }; };
   const push = (...ranges) => { const planned = planPush(...ranges); return { ...planned, ...runPlanned() }; };
   const record = () => readFileSync(join(r, RECORD), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   const rewrite = (change) => { const [head, ...rest] = record(); writeFileSync(join(r, RECORD), [change(head) ?? head, ...rest].map((l) => JSON.stringify(l)).join('\n') + '\n'); };
-  return { top, r, env, g, put, commit, root, base, first, planFile, planPush, runPlanned, push, record, rewrite };
+  return { top, r, env, g, put, commit, root, base, first, planFile, planIn, planPush, runPlanned, push, record, rewrite };
 }
 const T = (...names) => names.map((n) => 'test/' + n + '.test.js');
 const ALL = T('a', 'all', 'b', 'c', 'names');
@@ -296,15 +297,57 @@ wholeWhen('the record is from the future', 'not from the last 24 hours', (w) => 
 wholeWhen('the record is damaged', 'the record is damaged', (w) => { writeFileSync(join(w.r, RECORD), readFileSync(join(w.r, RECORD), 'utf8').slice(0, -9)); });
 wholeWhen('two runs wrote the record', 'two runs wrote', (w) => { appendFileSync(join(w.r, RECORD), '{"id":"x","file":"test/b.test.js","green":true}\n'); });
 
-test('keep green: the whole plan runs when the engine is another one', (t) => {
+/** A world whose tests depend on a made-up Stratum engine: the file at `bin`. */
+function engineWorld(t) {
   const w = world(t, { files: { 'package.json': '{"type":"module","dependencies":{"@smartmemory/stratum":"1"}}' } });
   const bin = join(w.top, 'engine.js'); writeFileSync(bin, '1');
   w.env.COMPOSE_STRATUM_TS_CLI_BIN = bin; w.env.COMPOSE_STRATUM_TS_MCP_BIN = bin;
+  return { w, bin };
+}
+
+test('keep green: the whole plan runs when the engine is another one', (t) => {
+  const { w, bin } = engineWorld(t);
   w.push(); w.commit({ 'test/b.test.js': probe('b') });
   assert.deepEqual(w.planPush().kept, T('a', 'c'));
   writeFileSync(bin, '2');
   const next = w.planPush();
   assert.deepEqual(next.files, ALL); assert.match(next.words, /the Stratum engine changed/);
+});
+
+test('keep green: a change between the choice and the run stops a push that keeps results, and no other', (t) => {
+  const { w, bin } = engineWorld(t);
+  w.planPush(); writeFileSync(bin, '2');
+  assert.deepEqual(w.runPlanned().ran, ['a', 'all', 'b', 'c', 'names'], 'nothing kept: it runs as planned');
+  w.commit({ 'test/b.test.js': probe('b') });
+  const stops = (why, change, undo) => {
+    assert.deepEqual(w.planPush().kept, T('a', 'c'));
+    const before = w.record(); change();
+    const x = w.runPlanned();
+    assert.deepEqual([x.status, x.ran, x.stdout], [1, [], '']);
+    assert.equal(x.stderr, 'pre-push: stopped before the tests, because since they were chosen ' + why + '. Push again.\n');
+    assert.deepEqual(w.record(), before, 'the record of the red run stays');
+    undo?.();
+  };
+  stops('files changed', () => w.put('lib/extra.js', ''), () => rmSync(join(w.r, 'lib/extra.js')));
+  stops('another commit is checked out', () => w.g('checkout', '-q', '--detach', w.first), () => w.g('checkout', '-q', 'main'));
+  stops('the Stratum engine changed', () => writeFileSync(bin, '3'));
+  const next = w.push();
+  assert.deepEqual(next.files, ALL, 'pushed again: the whole plan, with the new engine');
+  assert.equal(next.status, 0, next.stdout + next.stderr);
+});
+
+test('keep green: another checkout that shares the data folder starts from nothing', (t) => {
+  const w = world(t);
+  w.commit({ '.gitignore': '.compose/data\n' }); w.push();
+  w.commit({ 'test/b.test.js': probe('b') });
+  const two = join(w.top, 'two');
+  w.g('worktree', 'add', '-q', '--detach', two, 'HEAD');
+  mkdirSync(join(two, '.compose')); symlinkSync(join(w.r, '.compose/data'), join(two, '.compose/data'));
+  const there = w.planIn(two);
+  assert.deepEqual(there.files, ALL); assert.match(there.words, /no earlier result is kept: the last run was in another checkout/);
+  assert.deepEqual(w.planPush().kept, T('a', 'c'), 'control: kept in the first one');
+  const moved = w.runPlanned(two); // a plan of the first checkout does not run in the second one either
+  assert.deepEqual([moved.status, moved.ran], [1, []]); assert.match(moved.stderr, /this is another checkout/);
 });
 
 test('keep green: the last run tells the truth about itself: changes, another version, and what moved while it ran', (t) => {

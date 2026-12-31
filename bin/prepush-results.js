@@ -12,7 +12,7 @@ export const RECORD = '.compose/data/pre-push-results.jsonl';
 const TARGET = 'COMPOSE_PREPUSH_RESULTS', RUN = 'COMPOSE_PREPUSH_RUN';
 
 // ── 1. The record ───────────────────────────────────────────────────────────
-/** Replaces the record. `head`: base, tested, clean, pushed, node, engine, modules, at, files (to run), kept ({file: {commit, at}}). */
+/** Replaces the record. `head`: root, base, tested, clean, pushed, node, engine, modules, at, files (to run), kept ({file: {commit, at}}). */
 export function startRecord(head) {
   const id = randomUUID(), fresh = RECORD + '.' + id;
   mkdirSync(dirname(RECORD), { recursive: true });

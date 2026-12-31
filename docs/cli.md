@@ -436,10 +436,10 @@ It does this only when all of these hold:
 - the new commit builds on the tested one or starts from the same point
 - only test files changed since that run. A helper, a fixture, a setup file, a configuration, a package file or a document counts as another change
 - the pushed commit is the one checked out, without uncommitted changes, now and in that run
-- Node, the Stratum engine and the installed packages are the same
+- the checkout, Node, the Stratum engine and the installed packages are the same
 - the results are less than 24 hours old and can be read
 
-Otherwise it runs every test the push touches and prints the reason after `no earlier result is kept`. A result always stays with the commit it was measured on. The results of the last run are in `.compose/data/pre-push-results.jsonl`. Delete the file to start over.
+Otherwise it runs every test the push touches and prints the reason after `no earlier result is kept`. If one of these things changes between the choice of the tests and their start, a push that keeps results stops and asks you to push again. A result always stays with the commit it was measured on. The results of the last run are in `.compose/data/pre-push-results.jsonl`. Delete the file to start over.
 
 ## Setup
 
