@@ -18,3 +18,9 @@ Trace 28f3af13-14af-4724-a305-b9c68a79ca7d completed scope, implementation and r
 Changing duration used to erase the layout and product filters. The reverse transition also dropped activity criteria. The two sets of filters now share a workspace-scoped URL and retain independent periods. Reset in Workspace activity clears only its own selection. Links created before Portfolio still open Activity.
 
 Verified in local Chromium at 1280 × 720. With SmartMemory and review selected in Command center, 14 → 7 → 1 day kept the duration control at the same viewport position. Also checked switching layouts, resetting, reloading and opening an older activity link. Covered by test/ui/monitor-products.test.jsx.
+
+## Grouping and refresh
+
+The existing roadmap reading now supplies the portfolio directory. Monitor resolves IDs, unique display labels and qualified feature aliases. Ambiguous evidence stays unassigned. Product filters use stable IDs. The last known workspace reading remains visible with a warning if refresh fails. A selected product awaiting its first reading no longer reports zero records prematurely.
+
+Regressions cover linked and label-only work, a renamed code, conflicting names and aliases, pending reads, failed refresh and loss of a previous reading. The duration and URL checks also passed after this change.

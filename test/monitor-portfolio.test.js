@@ -52,3 +52,23 @@ test('ready without dispatch, expired events and repeated IDs keep correct total
   assert.equal(g.rows.find(r => r.status === 'ready').target, '2.2');
   assert.deepEqual(g.days.at(-1).mix, [2, 0, 0, 0]);
 });
+
+test('registry names and qualified aliases keep the same product and project without merging ambiguous names', () => {
+  const registry = { products: [{ id: 'atlas', name: 'Atlas' }], projects: [{ id: 'map', name: 'Map', product: 'atlas' }] };
+  const feature = { product: 'atlas', project: 'map', code: 'F', aliases: ['map:OLD'] };
+  const labels = { product: 'Atlas', project: 'Map' };
+  const read = inspectIndex({ asOf, projectLanes: ['2.0'], units: [
+    row('A', { ...labels, roadmapId: 'F' }), row('B', { roadmapId: 'OLD' }),
+    row('C', labels), row('D', { roadmapId: 'map:OLD' }),
+  ] });
+  const result = portfolio(read, [feature], 'example', registry);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].product, 'Atlas');
+  assert.equal(result[0].project, 'Map');
+  assert.equal(result[0].rows.length, 4);
+  registry.products.push({ id: 'second', name: 'Atlas' });
+  const ambiguous = portfolio(read, [feature], 'example', registry);
+  assert.equal(ambiguous.find(g => g.product === 'Unassigned').rows.some(r => r.unit.id === 'C'), true);
+  const clash = portfolio(read, [feature, { product: 'second', project: 'app', code: 'OLD' }], 'example', registry);
+  assert.equal(clash.find(g => g.product === 'Unassigned').rows.some(r => r.unit.id === 'B'), true);
+});

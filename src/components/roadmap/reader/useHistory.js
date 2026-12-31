@@ -14,13 +14,13 @@ async function readHistory(workspace, enough, signal) {
     if (!res.ok) throw new Error('HTTP ' + res.status);
     return res.json();
   };
-  const { cut, project, features } = await get('');
+  const { cut, project, features, portfolio } = await get('');
   if (!cut || !Array.isArray(features)) throw new Error('unexpected roadmap answer');
   const own = '/history?cut=' + cut + '&project=' + encodeURIComponent(workspace); // a parent's members have rooms of their own
   const pages = [await get(own)];
   while (pages.at(-1).next && pages.length < PAGES && !enough(joinPages(pages)))
     pages.push(await get(own + '&before=' + pages.at(-1).next));
-  return { project, features, history: joinPages(pages), more: !!pages.at(-1).next };
+  return { project, features, portfolio, history: joinPages(pages), more: !!pages.at(-1).next };
 }
 
 /**

@@ -73,3 +73,22 @@ test('activity controls and product controls keep each other’s selections', ()
   expect(screen.getByLabelText('Queue state').value).toBe('review');
   history.replaceState(null, '', '/');
 });
+
+test('a shared filter waits for grouping and a failed refresh retains marked, workspace-scoped links', () => {
+  const linked = inspectIndex({ projectLanes: ['build'], asOf, units: [
+    { id: 'WORK', lane: 'build', roadmapId: 'F', state: 'review', dispatchedAt: asOf, title: 'Check routes' },
+  ] });
+  const features = [{ code: 'F', product: 'atlas', project: 'map' }];
+  const portfolio = { products: [{ id: 'atlas', name: 'Atlas' }], projects: [{ id: 'map', product: 'atlas', name: 'Map' }] };
+  const view = roadmap => <ProductMonitor workspaceId="sample" read={linked} roadmap={roadmap}
+    selection={{ layout: 'command', product: 'atlas' }} />;
+  const { rerender } = render(view({ status: 'reading' }));
+  expect(screen.queryByText(/No matching records/)).toBeNull();
+  rerender(view({ status: 'ready', features, portfolio }));
+  expect(screen.getByText('Check routes')).toBeTruthy();
+  rerender(view({ status: 'ready', features, portfolio, error: 'offline' }));
+  expect(screen.getByText('Check routes')).toBeTruthy();
+  expect(screen.getByText(/last known roadmap/i)).toBeTruthy();
+  rerender(view({ status: 'unread', error: 'offline' }));
+  expect(screen.queryByText('Check routes')).toBeNull();
+});

@@ -78,7 +78,7 @@ function WorkList({ entries, inspect, table = false }) {
 
 export function ProductViews({ groups, layout, inspect, selection, read, update }) {
   const [offset, set] = useState(0);
-  const chosen = groups.filter(g => !selection.product || selection.product === g.product);
+  const chosen = groups.filter(g => !selection.product || selection.product === g.productId);
 
   const entries = chosen.flatMap(group => group.rows.filter(r => !selection.status || r.status === selection.status)
     .map(row => ({ group, row }))).sort((a, b) => latest(a.row, b.row));
@@ -94,8 +94,8 @@ export function ProductViews({ groups, layout, inspect, selection, read, update 
     {!entries.length && <p>No matching records this week. <button type="button" onClick={() => update({ product: '', status: '' })}>All products and states</button></p>}
     {selection.status && <small>State filters the work list. Charts and totals include every state.</small>}
     <div className={'pm-grid pm-' + layout}>{visible.map((g, i) =>
-      <div key={g.key} className={['pm-card', visible[i - 1]?.product === g.product ? 'pm-child' : '',
-        visible[i + 1]?.product === g.product ? 'pm-parent' : ''].join(' ')} role="group" aria-label={g.product + ' / ' + g.project}>
+      <div key={g.key} className={['pm-card', visible[i - 1]?.productId === g.productId ? 'pm-child' : '',
+        visible[i + 1]?.productId === g.productId ? 'pm-parent' : ''].join(' ')} role="group" aria-label={g.product + ' / ' + g.project}>
         {layout === 'landscape' && <b className="pm-root">{g.product}</b>}
         <Project {...{ group: g, peak, inspect }} />
         {!table && <WorkList entries={entries.filter(e => e.group === g)} inspect={inspect} />}
