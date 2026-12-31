@@ -7,6 +7,7 @@ import Ajv2020 from 'ajv/dist/2020.js';
 import { discardSaved, integrateSaved } from '../lib/build-work/actions.js';
 import { reasonOf } from '../lib/build-work/held.js';
 import { recoverWorkspaces } from '../lib/build-work/recovery.js';
+import { listWork } from '../lib/build-work/record.js';
 import { stopWaiting } from '../lib/build-work/test-slot.js';
 import { maskSecrets } from '../lib/mask-secrets.js';
 import { getTargetRoot, onProjectSwitch, trackProjectWork } from './project-root.js';
@@ -56,8 +57,11 @@ export function attachBuildWorkActions(app, { getProjectRoot = getTargetRoot, vi
     integrateSaved({ project: getProjectRoot(), id, expected, approve, visionWriter, stratum })));
   app.post('/api/build/work/:id/discard', requireSensitiveToken, answer('discard', ({ id, expected, confirm }) =>
     discardSaved({ project: getProjectRoot(), id, expected, confirm })));
-  app.post('/api/build/work/:id/stop-waiting', requireSensitiveToken, (req, res) => (stopWaiting(req.params.id) ? res.json({ ok: true })
-    : res.status(409).json({ error: 'This build does not wait for a test slot here any more. Look at its state.' })));
+  app.post('/api/build/work/:id/stop-waiting', requireSensitiveToken, ({ params: { id }, body }, res) => {
+    const seen = listWork(getProjectRoot()).some(work => work.id === id && work.testSlot && work.testSlot.waitingSince === body?.waitingSince);
+    if (seen && stopWaiting(id)) return res.json({ ok: true });
+    return res.status(409).json({ error: 'This build does not wait for this test slot here any more. Look at its state.' });
+  });
   if (!recover) return;
   recoverLater(getProjectRoot());
   onProjectSwitch(root => recoverLater(root));

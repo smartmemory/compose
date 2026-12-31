@@ -247,7 +247,7 @@ Some computers let only so many test runs go at once and hand out slots for them
 - **Variables.** What your command adds to the environment reaches the tests. A variable whose name or value looks like a credential may be kept from an agent. Compose then says its name. The checks before a merge get it.
 - **Who can change it.** Only you, in that file. It is not read from a project, and no page or request sets it. On a Mac and on Linux the commands of a build cannot write there.
 
-`POST /api/build/work/:id/stop-waiting` ends the wait. It needs no body, answers `200 { "ok": true }`, and 409 when this build does not wait in this server.
+`POST /api/build/work/:id/stop-waiting` ends the wait. Its body names the wait that was shown, `{ "waitingSince": "..." }`. It answers `200 { "ok": true }`, and 409 when this build of the open project has no such wait in this server any more.
 
 Refused with 409 when:
 

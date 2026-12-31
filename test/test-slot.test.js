@@ -149,7 +149,13 @@ test('the page shows the wait of a merge and can end it, and the work is kept', 
   assert.equal(row().testSlot.stop, true);
   assert.ok(valid(readWork(root, work.id)), JSON.stringify(valid.errors));
   assert.equal((await page(work.id + '/stop-waiting', {}, 'wrong'))[0], 401);
-  assert.deepEqual(await page(work.id + '/stop-waiting'), [200, { ok: true }]);
+  const seen = { waitingSince: row().testSlot.waitingSince };
+  const other = await pageOf(t, finished(t).project);
+  assert.equal((await other(work.id + '/stop-waiting', seen))[0], 409, 'a page of another project');
+  assert.equal((await page(work.id + '/stop-waiting'))[0], 409, 'no wait named');
+  assert.equal((await page(work.id + '/stop-waiting', { waitingSince: new Date(0).toISOString() }))[0], 409, 'an earlier wait');
+  assert.deepEqual(row().testSlot, { ...seen, stop: true }, 'it still waits');
+  assert.deepEqual(await page(work.id + '/stop-waiting', seen), [200, { ok: true }]);
   const [status, answer] = await merging;
   assert.equal(status, 409);
   assert.match(answer.error, /You stopped the wait for a test slot/);

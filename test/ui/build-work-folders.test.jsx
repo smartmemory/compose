@@ -112,6 +112,7 @@ describe('the list', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Stop waiting for a test slot for SHOP-1' }));
     await waitFor(() => expect(retry()).toBeTruthy());
     expect(posts.map(({ path }) => path.split('/').slice(-2).join('/'))).toEqual(['w1/stop-waiting']);
+    expect(posts[0].body.waitingSince).toBe(waitingSince);
   });
 
   it('the wait of a build in another program is shown without a button, and a refused end is said', async () => {

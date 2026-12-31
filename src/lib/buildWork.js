@@ -228,7 +228,7 @@ export const discardWork = (work) => ask(work, 'discard', { confirm: work.id },
   'Compose did not answer, so it is not known whether the copy was deleted. Look at its state before you try again.');
 
 /** Ends the wait for a test slot. The work is kept and nothing is merged. */
-export const stopSlotWait = (work) => ask(work, 'stop-waiting', {},
+export const stopSlotWait = (work) => ask(work, 'stop-waiting', { waitingSince: work.testSlot.waitingSince },
   'Compose did not answer, so it is not known whether the wait has ended. Look at the state of the build before you try again.');
 
 export function integratedWords({ repeated, completion, work }, before) {
