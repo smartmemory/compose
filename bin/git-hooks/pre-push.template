@@ -45,6 +45,8 @@ SAW_RANGE=0
 RANGES=" "
 while read -r _local_ref local_sha _remote_ref remote_sha; do
   [ "$local_sha" = "$ZERO_SHA" ] && continue   # ref delete — no content pushed
+  # A commit that is not in this clone cannot be compared: treated as a new ref.
+  git cat-file -e "$remote_sha^{commit}" 2>/dev/null || remote_sha="$ZERO_SHA"
   if [ "$remote_sha" = "$ZERO_SHA" ]; then
     DOCS_ONLY=0; SAW_RANGE=1
     RANGES="$RANGES $remote_sha:$local_sha"      # receipts gate bounds a new ref itself
@@ -196,7 +198,10 @@ EOF
               { echo "pre-push: touched mode plan:"; cat "$PLAN_FILE"; } >> "$LOG" 2>&1
               RAN_FULL=0
               GATE_CMD=("$COMPOSE_NODE" "$SELECT" --run "$PLAN_FILE") ;;
-            *) echo "pre-push: full suite ($PLAN_WHY)." >&2 ;;
+            full) echo "pre-push: full suite ($PLAN_WHY)." >&2 ;;
+            *)
+              echo "pre-push: the tests for this push could not be chosen (no plan) — push aborted. COMPOSE_PREPUSH_FULL=1 git push runs every test instead." >&2
+              rm -f "$PLAN_FILE"; exit 1 ;;
           esac
         fi
       fi

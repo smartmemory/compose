@@ -3,7 +3,7 @@
 import './helpers/git-env-scrub.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -122,4 +122,23 @@ test('plan: touched, none, and the full suite only for somebody who asks for it'
     g('update-ref', 'refs/remotes/origin/main', s1);
     assert.equal(touched(from + ':' + s1).mode, 'none', 'main has it already');
   }
+});
+
+test('plan: a deleted or renamed file still brings the tests that import it, an odd name counts, a missing file stops the push', () => {
+  const { r, g, head } = repo();
+  const touched = (...ranges) => inRepo(r, () => plan(ranges, { env: {}, setting: 'touched' }));
+  const base = head();
+  g('mv', 'lib/x.js', 'lib/y.js'); g('commit', '-m', 'renamed'); const renamed = head();
+  assert.deepEqual(touched(base + ':' + renamed).node, ['test/x.test.js']);
+  g('rm', '-q', 'lib/y.js'); mkdirSync(join(r, 'lib'), { recursive: true }); writeFileSync(join(r, 'lib/\u00e9.js'), 'export {}\n'); writeFileSync(join(r, 'test/e.test.js'), "import '../lib/\u00e9.js'\n");
+  g('add', '-A'); g('commit', '-m', 'odd'); const odd = head();
+  writeFileSync(join(r, 'lib/\u00e9.js'), 'export const e = 1\n'); g('commit', '-am', 'odd changed'); const last = head();
+  assert.deepEqual(touched(odd + ':' + last).node, ['test/e.test.js']);
+  assert.equal(touched(odd + ':' + last).other, undefined);
+  assert.deepEqual(touched(base + ':' + renamed).other, [renamed], 'the pushed version is not the one checked out');
+  // origin/main counts before origin/HEAD, which may point somewhere else
+  g('update-ref', 'refs/remotes/origin/main', odd); g('update-ref', 'refs/remotes/origin/trunk', last); g('symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/trunk');
+  assert.deepEqual(touched('0'.repeat(40) + ':' + last).node, ['test/e.test.js']);
+  rmSync(join(r, 'test/x.test.js'));
+  assert.throws(() => touched(odd + ':' + last), /cannot read test\/x\.test\.js/);
 });

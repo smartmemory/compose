@@ -19,6 +19,7 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { gitSync } from '../lib/git-process.js';
 import { spawnSync } from 'node:child_process';
 import { dirname, join, posix } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const ZERO = /^0+$/;
 const CODE = /\.(?:m?js|cjs|jsx|ts|tsx)$/;
@@ -83,14 +84,15 @@ export function resolveSpec(fromFile, spec, files) {
 export function select(changed, files, readText) {
   const changedSet = new Set(changed);
   const tests = [...files].filter(testKind);
+  const known = new Set([...files, ...changed]); // a deleted file is still what a test imports
   const texts = new Map();
-  const text = (f) => { if (!texts.has(f)) { try { texts.set(f, readText(f)); } catch { texts.set(f, ''); } } return texts.get(f); };
+  const text = (f) => { if (!texts.has(f)) texts.set(f, readText(f)); return texts.get(f); };
   // one level of re-export: a file that re-exports a changed file counts as changed
   const reexporters = new Set();
   for (const f of files) {
     if (!CODE.test(f) || changedSet.has(f)) continue;
     for (const m of text(f).matchAll(REEXPORT_RE)) {
-      const r = resolveSpec(f, m[1], files);
+      const r = resolveSpec(f, m[1], known);
       if (r && changedSet.has(r)) reexporters.add(f);
     }
   }
@@ -104,7 +106,7 @@ export function select(changed, files, readText) {
     if (changedSet.has(t)) { picked.add(t); continue; }
     const body = text(t);
     for (const s of specifiers(body)) {
-      const r = resolveSpec(t, s, files);
+      const r = resolveSpec(t, s, known);
       if (r && reach.has(r)) { picked.add(t); break; }
     }
     if (picked.has(t)) continue;
@@ -133,10 +135,10 @@ export function readSetting(root = '.') {
   return 'touched';
 }
 
-const MAIN = ['origin/HEAD', 'origin/main', 'origin/master'];
+const MAIN = ['origin/main', 'origin/master', 'origin/HEAD'];
 /** The files between two commits. A new branch, or a commit that is not here, is compared with the point where `to` left main. */
 function changedFiles(from, to) {
-  const between = (a) => git(['diff', '--name-only', a + '..' + to]).split('\n').filter(Boolean);
+  const between = (a) => git(['diff', '--name-only', '--no-renames', '-z', a + '..' + to]).split('\0').filter(Boolean);
   if (from && !ZERO.test(from)) try { return between(from); } catch { /* not here: compared with main below */ }
   for (const main of MAIN) {
     let base;
@@ -147,23 +149,31 @@ function changedFiles(from, to) {
     '. Run `git fetch origin` and push again, or run every test with COMPOSE_PREPUSH_FULL=1 git push.');
 }
 
+function readTracked(f) {
+  try { return readFileSync(f, 'utf8'); }
+  catch (e) { throw new Error('cannot read ' + f + ', which Git knows (' + e.code + '). Put it back or commit its removal, then push again.'); }
+}
+
 export function plan(ranges, { env = process.env, setting = readSetting() } = {}) {
   const full = (reason) => ({ mode: 'full', reason });
   if (env.COMPOSE_PREPUSH_FULL === '1') return full('COMPOSE_PREPUSH_FULL=1');
   if (setting === 'full') return full('verify.prePush: full');
-  const changed = new Set();
+  const changed = new Set(), tips = [];
   for (const pair of ranges) {
     const [from, to] = pair.split(':');
     if (!to || ZERO.test(to)) continue; // a branch that is deleted brings no code
+    tips.push(to);
     for (const f of changedFiles(from, to)) changed.add(f);
   }
   const list = [...changed].sort();
-  const files = new Set(git(['ls-files']).split('\n').filter(Boolean));
+  const files = new Set(git(['ls-files', '-z']).split('\0').filter(Boolean));
   const code = list.filter((f) => !isDoc(f));
   if (!code.length) return { mode: 'none', reason: list.length ? 'docs only' : 'nothing new', changed: list.length, node: [], ui: [], tracker: [] };
-  const sel = select(code.filter((f) => files.has(f) || testKind(f)), files, (f) => readFileSync(f, 'utf8'));
+  const sel = select(code, files, readTracked);
   const shared = code.filter((f) => SHARED.some((re) => re.test(f)));
-  return { mode: 'touched', reason: 'touched', changed: code.length, ...sel, ...(shared.length && { shared }) };
+  const head = git(['rev-parse', 'HEAD']).trim();
+  const other = tips.filter((tip) => git(['rev-parse', tip + '^{commit}']).trim() !== head);
+  return { mode: 'touched', reason: 'touched', changed: code.length, ...sel, ...(shared.length && { shared }), ...(other.length && { other }) };
 }
 
 // ── 4. Run ──────────────────────────────────────────────────────────────────
@@ -202,11 +212,12 @@ function main(argv) {
     // The hook prints the second field on every push, also a green one, so the tests that are left out are named in it.
     const left = p.left?.length ? ' (left to the full run: ' + p.left.join(', ') + ')' : '';
     const rest = p.shared ? ' (' + p.shared.join(', ') + ' can reach any test: the others are left to the nightly run)' : '';
-    console.log(p.mode + '\t' + n + left + rest + '\t' + (p.changed ?? 0) + '\t' + p.reason);
+    const other = p.other ? ' (WARNING: tests run on the files checked out here, not on the pushed ' + p.other.map((tip) => tip.slice(0, 12)).join(', ') + ')' : '';
+    console.log(p.mode + '\t' + n + left + rest + other + '\t' + (p.changed ?? 0) + '\t' + p.reason);
     return 0;
   }
   console.error('usage: prepush-select.js --plan <out.json> <remote:local>... | --run <plan.json>');
   return 2;
 }
 
-if (process.argv[1] && import.meta.url === new URL('file://' + process.argv[1]).href) process.exit(main(process.argv.slice(2)));
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) process.exit(main(process.argv.slice(2)));

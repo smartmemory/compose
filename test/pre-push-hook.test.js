@@ -468,5 +468,9 @@ test('touched mode: a new branch counts from where it left main, and without a m
   const r = push();
   assert.equal(r.code, 0, r.stderr);
   assert.match(r.stderr, /running 1 test files for 1 changed files/);
+  // The commit on the other side is not in this clone: the same answer, and no wrong word about receipts.
+  const unknown = runHookWithStdin(root, hookRefLine('1'.repeat(40), gitSha(root, 'HEAD')), TOUCHED);
+  assert.equal(unknown.code, 0, unknown.stderr);
+  assert.match(unknown.stderr, /running 1 test files for 1 changed files/);
   assert.equal(testSuiteRunCount(root), 0, 'npm test must not run');
 });
