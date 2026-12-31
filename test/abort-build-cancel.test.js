@@ -455,7 +455,8 @@ flows:
   assert.equal(result.driverSignalled, false);
   assert.equal(handle.reason, 'abort');
   assert.equal(probeSignal.aborted, true);
-  assert.deepEqual(f.kills, []);
+  // A Compose that runs on this computer is looked up (own-ports.js) and may be. This program is never looked at, and nothing gets a signal.
+  assert.deepEqual(f.kills.filter(([pid, signal]) => signal !== 0 || [process.pid, f.active.pid].includes(pid)), []);
   assert.ok(await withDeadline(building, 5000) instanceof Error, 'the never-settling probe was interrupted');
 });
 
