@@ -1,4 +1,4 @@
-import { writeFlow } from '../../../lib/flow-location.js';
+import { readFlow, writeFlow } from '../../../lib/flow-location.js';
 import { buildUrl } from '../../../lib/url-state.js';
 import { pushUrl } from '../place.js';
 
@@ -6,14 +6,21 @@ import { pushUrl } from '../place.js';
 const day = 86_400_000;
 export function recent(duration = day) {
   const until = Date.now() + 1;
-  return { from: until - duration, until };
+  return { from: until - duration, until, recent: true };
 }
 
 export function visitFlow(workspace, range, { live = false, origin } = {}) {
   const next = writeFlow(buildUrl({ view: 'first', unit: null, ribbonHash: '' }, location.search), { ...range, workspace });
-  pushUrl(next);
+  // Refining a Monitor replay stays on its entry. Both Back and the explicit
+  // return button then lead to the chart, even after widening an empty interval.
+  const current = readFlow(location.search);
+  const refine = !origin && current?.workspace === workspace && !current.inspect &&
+    history.state?.flowView?.origin === 'Monitor';
+  if (!refine) pushUrl(next);
   const { replayReturn, ...state } = history.state || {};
-  history.replaceState({ ...state, flowView: { startLive: live, origin, interval: [range.from, range.until] } }, '');
+  const flowView = { startLive: live, origin: refine ? 'Monitor' : origin,
+    recent: !!range.recent, interval: [range.from, range.until] };
+  history.replaceState({ ...state, flowView }, '', next);
   window.dispatchEvent(new PopStateEvent('popstate', { state: history.state }));
 }
 

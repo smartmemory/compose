@@ -110,6 +110,25 @@ test('qa-scope reports affected routes without claiming an adjacent-route count'
   assert.doesNotMatch(stdout, /Adjacent routes \(0\)/)
 })
 
+test('qa-scope checks the project route list and distinguishes adjacent from unrelated pages', t => {
+  const cwd = fixture(t)
+  write(cwd, '.compose/compose.json', {})
+  write(cwd, 'docs/features/N4-QA-1/feature.json', { code: 'N4-QA-1', filesChanged: ['pages/account/profile.tsx'] })
+  write(cwd, '.compose/routes.yaml', [
+    'mappings:',
+    '  - pattern: "pages/account/profile.tsx"',
+    '    routes: ["/account/profile"]',
+    '  - pattern: "pages/account/index.tsx"',
+    '    routes: ["/account", "/account/billing", "/help"]',
+  ].join('\n'))
+  const { status, stdout, stderr } = run(cwd, ['qa-scope', 'N4-QA-1'])
+  assert.equal(status, 0, stdout + stderr)
+  assert.match(stdout, /Affected routes \(1\):\s+\/account\/profile/)
+  assert.match(stdout, /Adjacent routes \(2\):\s+\/account\s+\/account\/billing/)
+  assert.doesNotMatch(stdout, /\/help/)
+  assert.doesNotMatch(stderr, /Adjacent routes unavailable/)
+})
+
 test('gate resolve reports a conflict with the already stored outcome', async t => {
   const cwd = fixture(t)
   const data = join(cwd, '.compose/data')

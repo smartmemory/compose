@@ -1,0 +1,13 @@
+.rr .rv, .rr .rv-owner, .rr .rv-form, .rr .rv-preview { display:grid; grid-template-columns:minmax(0,1fr); min-width:0; gap:10px; }
+.rr .rv-owner { padding:13px; }
+.rr .rv-decide, .rr .rv-receipt, .rr .rv-history, .rr .rv-versions { display:grid; grid-template-columns:minmax(0,1fr); min-width:0; gap:8px; }
+.rr .rv-decide, .rr .rv-receipt, .rr .rv-history { padding-top:10px; border-top:1px solid var(--line); }
+.rr .rv-owner > .rv-decide:first-child { padding-top:0; border-top:0; }
+.rr .rv label { display:grid; min-width:0; gap:5px; color:var(--sub); }
+.rr .rv textarea { width:100%; max-width:100%; min-width:0; padding:9px; border:1px solid var(--line); border-radius:7px; background:var(--panel); color:var(--ink); resize:vertical; }
+.rr .rv :is(p,small,strong,span,button,h4) { overflow-wrap:anywhere; }
+.rr .rv :is(h3,h4,p) { margin:0; }
+.rr .rv svg { color:var(--ink); }
+.rr .rv a { color:var(--ink); text-decoration:underline; }
+.rr .rv-item { display:grid; min-width:0; gap:3px; padding-block:8px; border-top:1px solid var(--line); }
+@container (max-width:780px) { .rr .rv textarea { font-size:16px; } }

@@ -5,6 +5,7 @@
 import React, { useSyncExternalStore } from 'react';
 import { useWorkspace } from '../../contexts/WorkspaceContext.jsx';
 import { useConfirm } from '../ui/DialogProvider.jsx';
+import { hasRetainedDrafts } from './IdeaCapture.jsx';
 import { projectOf } from '../popoutName.js';
 import { OTHER_PROJECT_CHANGED, OTHER_PROJECT_REFUSAL, otherProject } from '../../lib/compose-api.js';
 
@@ -15,6 +16,8 @@ const watchOtherProject = (changed) => {
 
 const TYPED = 'textarea, input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=hidden]):not([type=range])';
 const somethingTyped = () => [...document.querySelectorAll(TYPED)].some((field) => field.value.trim());
+// A draft whose form is not on the page is lost with the page too.
+const typedHere = () => somethingTyped() || hasRetainedDrafts();
 
 /** `onLeave` runs before the page opens again; `stay`: a window that belongs to one project only offers no way out of it. */
 export default function ProjectNotice({ className = 'border-b border-border bg-muted px-4 py-2 text-sm text-foreground', onLeave, stay = false }) {
@@ -24,7 +27,7 @@ export default function ProjectNotice({ className = 'border-b border-border bg-m
   const own = projectOf(workspace);
   if (notPaired) {
     const pair = async () => {
-      if (somethingTyped() && !await confirm({
+      if (typedHere() && !await confirm({
         title: 'Pair with the other project?', body: 'What is typed on this page and not saved yet is lost.', confirmLabel: 'Pair',
       })) return;
       window.location.href = '/m/pair';
@@ -40,7 +43,7 @@ export default function ProjectNotice({ className = 'border-b border-border bg-m
   if (!elsewhere) return null;
   const other = projectOf(elsewhere.workspace);
   const go = async () => {
-    if (somethingTyped() && !await confirm({
+    if (typedHere() && !await confirm({
       title: `Show ${other}?`, body: `What is typed on this page and not saved yet is lost.`, confirmLabel: `Show ${other}`,
     })) return;
     onLeave?.();

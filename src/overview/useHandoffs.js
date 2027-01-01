@@ -36,7 +36,8 @@ export function useHandoffs(workspace) {
       const next = handoffReading(body, workspace);
       if (!signal.aborted) set(next);
     } catch {
-      if (!signal.aborted) set((old) => ({ ...old, stale: true }));
+      if (!signal.aborted) set(old => old.workspace === workspace
+        ? { ...old, stale: true } : { ...EMPTY, workspace, stale: true });
     }
   }, [workspace]);
   useEffect(() => {

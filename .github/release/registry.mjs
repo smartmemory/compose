@@ -84,12 +84,20 @@ async function download(offered) {
   return get(archive, 'application/octet-stream')
 }
 
-// Compare the registry's actual downloadable file with the acceptance receipt, too.
+// A registry listing on its own cannot confirm which archive a consumer receives.
+export function publicationReceipt(p, metadata, bytes) {
+  assert(releaseState(p, metadata).exists, p.name + ' is not published')
+  assert.equal(digest(bytes), p.sha, 'Download mismatch ' + p.name)
+  return { registry, package: p.name, version: p.version, checksum: p.sha }
+}
+
+// Keep the per-archive observation separate from the state of the default tag.
 async function look(p) {
   const metadata = await installMetadata(p.name)
   const state = releaseState(p, metadata)
   if (state.exists) {
-    assert.equal(digest(await download(metadata.versions[p.version])), p.sha, 'Download mismatch ' + p.name)
+    const receipt = publicationReceipt(p, metadata, await download(metadata.versions[p.version]))
+    console.log('Verified publication', JSON.stringify(receipt))
   }
   return state
 }

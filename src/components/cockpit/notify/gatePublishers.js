@@ -13,6 +13,7 @@ import { gateClosure, isPendingGate } from '../../../../lib/gate-state.js';
 import { itemTitle } from '../../../../lib/item-record.js';
 import { fnv1a } from '../../../../lib/notify-entry.js';
 import { isOpenBuild } from '../../../lib/pipeline-steps.js';
+import { designCode, gateItemFinder } from '../../roadmap/reader/decisionPaths.js';
 
 /** Age in seconds of an ISO time, null when unparseable (moved here from notifyLogic.js, which imports it back). */
 export const ageSince = (iso, now) => {
@@ -156,7 +157,7 @@ export function scopedLastBuild(state, scope) {
 /**
  * #13 (G3): a pending gate created before the last build started is stale (an abandoned run's gate, 100+ days old on the
  * audit's project); it is left out of the drawer, so the chip count leaves it too. A gate with no readable time stays (it
- * cannot be judged). Such a gate is still resolvable from its item's detail panel.
+ * cannot be judged). The explicit waiting list retains it, even before it has an item.
  * Fix r1 (M6): a same-flow gate is no longer kept by its flow id alone. It stays only while that build is LIVE (`running` or
  * `waiting_gate`): a resumed build waits on the gate it already had, whose `createdAt` predates the resume (the create route
  * answers the existing gate, server/vision-routes.js). Once that build has ended, its older gates are stale like any other.
@@ -176,10 +177,14 @@ export function isStaleGate(g, lastBuild) {
  */
 export function composeGateRows(gates, { items = [], now = Date.now(), scope, lastBuild = null } = {}) {
   const titleOf = new Map((Array.isArray(items) ? items : []).map((i) => [i?.id, itemTitle(i)]));
+  const itemOf = gateItemFinder(Array.isArray(items) ? items : []);
+  // An old design review may be linked to one of two items with its code: then no item is named as its owner.
+  const owner = (g) => (!designCode(g) || itemOf(g) ? str(titleOf.get(g.itemId)) ?? str(g.itemId) : null);
   return (Array.isArray(gates) ? gates : []).filter((g) => isPendingGate(g) && str(g.id) && !isStaleGate(g, lastBuild)).map((g) => {
     // A gate's own time is `createdAt` (server/vision-routes.js:1001, lib/vision-writer.js:350); no time, no age.
     const sinceAt = at(g.createdAt);
-    const what = str(titleOf.get(g.itemId)) ?? str(g.itemId) ?? 'Gate';
+    const what = g.deletedItem ? (str(g.deletedItem.title) ?? 'Item') + ' (deleted)'
+      : owner(g) ?? 'Gate';
     return {
       key: composeGateKey(scope, g.id),
       gateRef: composeGateRef(scope, g.id), // fix r2: the drawer and Open read the pair from here, never from the key
@@ -241,9 +246,14 @@ export function gateStateFor({ gates, gateId, scope, workspaceId, connected, rec
   return { gate: unplaced ? null : gate, prior: gate && !unplaced ? priorRevisionOf(list, gate) : null, actionable: !why, why };
 }
 
+// An earlier round is of the same work. A design review names its own feature in its flow, and a review with no item yet
+// has nothing else: for those only the same recorded flow counts.
+const sameWork = (a, b) => a.itemId === b.itemId
+  && ((!!a.itemId && !(designCode(a) && designCode(b))) || (!!str(a.flowId) && a.flowId === b.flowId));
+
 export function priorRevisionOf(gates, pending) {
   const prior = (Array.isArray(gates) ? gates : [])
-    .filter((g) => g && g.id !== pending.id && g.stepId === pending.stepId && g.itemId === pending.itemId && g.resolvedAt
+    .filter((g) => g && g.id !== pending.id && g.stepId === pending.stepId && sameWork(g, pending) && g.resolvedAt
       && (g.outcome === 'revise' || g.outcome === 'revised') && g.comment)
     .sort((a, b) => Date.parse(b.resolvedAt) - Date.parse(a.resolvedAt))[0];
   const before = prior?.artifact === pending.artifact ? prior?.artifactSnapshot : null; // two files of one step are no two versions
@@ -294,7 +304,14 @@ export function mergeGateRows(rows) {
  */
 export function publishComposeGates(sink, { gates, connected, items, now = Date.now(), scope, lastBuild = null }) {
   if (!connected || typeof scope !== 'string' || scope === '') sink.publish(COMPOSE_SOURCE, null, { unavailable: COMPOSE_LABEL });
-  else sink.publish(COMPOSE_SOURCE, [...composeGateRows(gates, { items, now, scope, lastBuild }), ...decidedGateMarks(gates)], { scope });
+  else {
+    const visible = composeGateRows(gates, { items, now, scope, lastBuild });
+    const older = lastBuild && Array.isArray(gates) ? gates.filter(g => isStaleGate(g, lastBuild)) : [];
+    // An older question is still pending. Keep it out of new alerts without
+    // hiding it from Decisions or a direct request for waiting approvals.
+    const earlier = older.length ? composeGateRows(older, { items, now, scope }) : [];
+    sink.publish(COMPOSE_SOURCE, [...visible, ...decidedGateMarks(gates)], { scope, ...(earlier.length && { earlier }) });
+  }
 }
 
 /**

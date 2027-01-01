@@ -210,7 +210,7 @@ export default function FleetPanels({ data, variant = 'desktop' }) {
   if (readerUp(data, 'stratum')) {
     const f = data.sources.stratum.value;
     out.push(
-      <Card key="stratum" id="stratum" title="Detached fleet (Stratum)" extra={`${f.count ?? '?'} / ${f.max ?? '?'}`} fresh={data.sources.stratum.ts} cls={cls}>
+      <Card key="stratum" id="stratum" title={f.scope === 'detached-claude' ? 'Detached Claude jobs (Stratum)' : 'Detached fleet (Stratum)'} extra={`${f.count ?? '?'} / ${f.max ?? '?'}`} fresh={data.sources.stratum.ts} cls={cls}>
         {f.jobs.length === 0 && <div className={cls.note}>No alive detached jobs</div>}
         {f.jobs.map((j, i) => (
           <div key={`${j.pid ?? 'nopid'}-${i}`} className={cls.row}>

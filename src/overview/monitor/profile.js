@@ -1,5 +1,7 @@
 // Scope the index once. All charts count the same dated occurrences. Record
 // totals count the lane rows carrying them, even when a unit has many reviews.
+import { matchesWork } from './workSearch.js';
+
 export const kinds = ['dispatch', 'review', 'fix', 'land'];
 export const labels = ['Dispatched', 'Review', 'Fix', 'Landed'];
 export const dayKey = d => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
@@ -53,14 +55,19 @@ export function inspectIndex(index, stale = false) {
   const rows = index.units.filter(u => lanes.has(u.lane));
   const id = u => JSON.stringify([u.lane, u.id]);
   const seen = new Set(), duplicates = new Set();
+  const firstLane = new Map(), multipleLanes = new Set();
   for (const u of rows) {
     const key = id(u);
+    if (!firstLane.has(u.id)) firstLane.set(u.id, u.lane);
+    if (firstLane.get(u.id) !== u.lane) multipleLanes.add(u.id);
     if (seen.has(key)) duplicates.add(key);
     seen.add(key);
   }
   const records = rows.map((u, i) => {
     const key = id(u), duplicate = duplicates.has(key);
-    return recordOf(u, asOf, duplicate ? key + ':' + asOf + ':' + i : key, duplicate);
+    const record = recordOf(u, asOf, duplicate ? key + ':' + asOf + ':' + i : key, duplicate);
+    if (multipleLanes.has(u.id)) record.multipleLanes = true;
+    return record;
   });
   return { available: Boolean(index.projectQueues || lanes.size), asOf, records, stale,
     partial: partial || duplicates.size > 0 };
@@ -80,10 +87,7 @@ const mixOf = events => {
 function match(row, { lane, repo, find }) {
   if (lane && row.unit.lane !== lane) return false;
   if (repo && (row.unit.repo || '?') !== repo) return false;
-  const needle = find?.trim().toLowerCase();
-  if (!needle) return true;
-  if (needle.startsWith('feature:')) return row.features.some(f => f.toLowerCase() === needle.slice(8).trim());
-  return row.text.includes(needle);
+  return matchesWork(row, find);
 }
 
 // Keep the period visible while a highlighted interval filters the exact rows.
@@ -94,6 +98,10 @@ export function profile(input, period, selection) {
   const lanes = new Map(), records = [], events = [];
   const totals = { all: 0, dispatch: 0, review: 0, fix: 0, land: 0 };
   const scope = { ...selection, lane: null };
+  // Include dated readiness only in an explicit lookup. It never contributes
+  // to an event bucket or substitutes for an observed dispatch.
+  const showReady = !kind && (selection.find?.trim() || selection.status === 'ready');
+  let readyOnly = 0;
   for (const row of input) {
     if (!match(row, scope)) continue;
     const selected = [], present = new Set();
@@ -115,10 +123,15 @@ export function profile(input, period, selection) {
     if (present.size) totals.all++;
     for (const k of present) totals[k]++;
     if (selected.length) records.push({ ...row, events: selected, latest: selected[0].at });
+    else if (showReady && row.readyAt != null && (!lane || lane === name) &&
+      (from == null || (row.readyAt >= from && row.readyAt < until))) {
+      records.push({ ...row, events: [], latest: row.readyAt });
+      readyOnly++;
+    }
   }
   for (const b of buckets) b.mix = mixOf(b.events);
   for (const l of lanes.values()) l.mix = mixOf(l.events);
   records.sort((a, b) => b.latest - a.latest || a.key.localeCompare(b.key));
-  return { records, events, totals, mix: mixOf(events), buckets,
+  return { records, events, totals, readyOnly, mix: mixOf(events), buckets,
     lanes: [...lanes.values()].sort((a, b) => b.events.length - a.events.length || a.name.localeCompare(b.name)) };
 }

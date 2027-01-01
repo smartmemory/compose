@@ -16,6 +16,7 @@ import { planBuildAll } from '../lib/build-all-plan.js';
 import { runBuildAll } from '../lib/build-all.js';
 import { runBuild } from '../lib/build.js';
 import { runGsd } from '../lib/gsd.js';
+import { refuseNotHere } from '../lib/item-place.js';
 import { refuseOnReleaseHold, releaseHolds } from '../lib/release-hold.js';
 import { enroll, prepareEnrollment } from '../lib/roadmap-enrollment.js';
 import { capture } from '../lib/roadmap-reader/snapshot.js';
@@ -126,4 +127,28 @@ test('in a shared (enrolled) roadmap the hold is read from the record there', (t
   const held = releaseHolds(root);
   assert.deepEqual([held('RH-1'), held('RH-2')], [false, true]);
   assert.throws(() => refuseOnReleaseHold(root, 'RH-2', null), HELD);
+});
+
+test('with several products the hold stands, also when another listed product has no folder', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'release-hold-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  write(join(root, '.compose/compose.json'), { version: 1 });
+  write(join(root, '.compose/roadmap-portfolio.json'), { version: 1, products: [{ id: 'one', name: 'One', root: 'one' }, { id: 'gone', name: 'Gone', root: 'gone' }] });
+  write(join(root, 'one/docs/features/RH-2/feature.json'), { code: 'RH-2', description: 'Two', level: 'feature', status: 'PLANNED', planningFactors: { version: 1, release: 'hold' }, links: [] });
+  write(join(root, 'one/docs/features/RH-4/feature.json'), { code: 'RH-4', description: 'Four', level: 'feature', status: 'PLANNED', links: [] });
+  assert.throws(() => refuseOnReleaseHold(root, 'RH-2', null), HELD);
+  const warned = t.mock.method(console, 'warn', () => {});
+  const asked = (code) => { warned.mock.resetCalls(); refuseOnReleaseHold(root, code, null); return warned.mock.calls.map((c) => c.arguments[0]).join('\n'); };
+  assert.equal(asked('RH-4'), '', 'its own record is there and has no hold');
+  // The other way round: the folder that is missing may be the one that holds it. Nobody can tell, and that is said.
+  assert.throws(() => releaseHolds(root)('RH-9'), /Gone/);
+  assert.match(asked('RH-9'), /whether RH-9 is on release hold could not be read.*Gone/);
+  // The same for an item that was dropped for good: another missing folder does not open it again.
+  const sum = 'a'.repeat(64), enrollment = { project: 'one', workspace: 'ws', revision: sum, digest: sum, evidence: sum };
+  write(join(root, '.compose/roadmap-portfolio.json'), { version: 1, enrollment, products: [{ id: 'one', name: 'One', root: 'one' }, { id: 'gone', name: 'Gone', root: 'gone' }] });
+  write(join(root, 'one/docs/features/RH-5/feature.json'), { code: 'RH-5', description: 'Five', level: 'feature', status: 'KILLED', links: [] });
+  assert.throws(() => refuseNotHere(root, 'RH-5'), /RH-5 is dropped from the plan/);
+  warned.mock.resetCalls();
+  refuseNotHere(root, 'RH-9');
+  assert.match(warned.mock.calls.map((c) => c.arguments.join(' ')).join(), /whether RH-9 was dropped.*Gone/);
 });

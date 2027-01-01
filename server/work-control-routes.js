@@ -108,7 +108,10 @@ export function attachWorkControlRoutes(app,{remote=false,root,intervalMs=30000}
 }
 
 function monitorView({subject,attempt,version,title,state,participant,permission,responsible,nextAction,checkAt,
-  deliveredAt,lastProgress,jobMark,reason,asOf,history}) {
+  deliveredAt,lastProgress,jobMark,reason,asOf,history,executionHolds}) {
+  // Never forward control reasons, issuer sessions or the original execution records.
+  const {humanStops,toolRefusals,unconfirmed}=executionHolds ?? {}
   return {subject,attempt,version,title,state,participant,permission,responsible,nextAction,checkAt,
-    deliveredAt,lastProgress,jobMark,reason,asOf,history}
+    deliveredAt,lastProgress,jobMark,reason,asOf,history,
+    ...(executionHolds && {executionHolds:{humanStops,toolRefusals,unconfirmed}})}
 }

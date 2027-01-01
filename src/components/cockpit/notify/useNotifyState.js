@@ -6,7 +6,8 @@
  * so there is no second loop and it already pauses while the document is hidden (`fleetPoller.js`). Each own write
  * POSTs /api/notify/state, which answers with the whole new list; that reply is used at once (the "refetch after a
  * write"), until a fleet body generated later arrives. Writes are optimistic: the row moves at once and moves back with
- * the reason shown when the POST fails. A phone and the desktop agree within one fleet poll.
+ * the reason shown when the POST fails. The one exception is acknowledging a security row: it moves only once the server
+ * has it (`saving` holds its key until then). A phone and the desktop agree within one fleet poll.
  *
  * When the state cannot be read (`notify` missing or `{error}`), the state is `null`: nothing is hidden, the full count
  * stands, and `unavailable` is true so the tray can say so. Never hide anything on an unknown state.
@@ -14,8 +15,10 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { useFleet } from '../../../lib/fleetPoller.js';
 import { wsFetch } from '../../../lib/wsFetch.js';
+import { requestKey } from '../../../../lib/decision-place.js';
 import { nextEntry } from '../../../../lib/notify-entry.js';
 import { withComposeToken } from '../../../lib/compose-api.js';
+import { getPageProject } from '../../../lib/pageProject.js';
 
 export const NOTIFY_STATE_URL = '/api/notify/state';
 export const OWNER_ANSWER_URL = '/api/fleet/owner-answer';
@@ -30,6 +33,9 @@ const released = new Set(); // keys with a `release` sent for the current ack/di
 const failedAt = new Map(); // key -> the poll stamp whose release POST failed
 let seats = null; // the seat rows the cost meter polls (published by DayView; never a second poll)
 let warnedUnavailable = false;
+
+// A security warning is not hidden on the page's word alone: its acknowledgement shows only once the server has it.
+const waitsForServer = (key, write) => write?.action === 'ack' && key.startsWith('security:');
 
 const emit = () => { version += 1; for (const fn of subscribers) fn(); };
 const subscribe = (fn) => { subscribers.add(fn); return () => subscribers.delete(fn); };
@@ -75,10 +81,13 @@ function settleOverlay(fleet) {
   }
 }
 
+// The alert list and the owner queue are one for the whole computer. A write names the project that sent it, so its own
+// reply still counts after a switch (wsFetch would otherwise call it not taken). A task's answer belongs to its project.
 async function post(url, body) {
+  const project = body.task ? null : getPageProject();
   const res = await wsFetch(url, {
     method: 'POST',
-    headers: withComposeToken({ 'Content-Type': 'application/json' }),
+    headers: withComposeToken({ 'Content-Type': 'application/json', ...(project ? { 'X-Compose-Workspace-Id': project } : {}) }),
     body: JSON.stringify(body),
   });
   let data = null;
@@ -93,6 +102,7 @@ async function post(url, body) {
 export async function writeState(key, action, { until, meta, onFail } = {}) {
   const at = new Date().toISOString();
   const under = overlay.get(key);
+  if (waitsForServer(key, { action }) && waitsForServer(key, under?.write)) return { ok: false, reason: 'already being saved' };
   const over = under?.write ? under.over : under ?? null; // an answer the fleet body does not carry yet
   overlay.set(key, { write: { action, until, meta }, at, over });
   errors.delete(key);
@@ -117,12 +127,22 @@ export async function writeState(key, action, { until, meta, onFail } = {}) {
   }
 }
 
+// A person can return to Monitor before the local writer replies. Only the
+// exact workspace and posting may delay the receipt read for that task.
+const posting = task => task?.workspace ? JSON.stringify([task.workspace, requestKey(task)]) : null;
+
+export function useSendingAnswer(task) {
+  const key = posting(task);
+  const sending = () => key !== null && answers.get(task.id)?.sendingFor === key;
+  return useSyncExternalStore(subscribe, sending, sending);
+}
+
 /**
  * Answer an ask (`{choice}` or `{text}`) or resolve a security row (`{resolve: true, text}`) through the owner-queue
  * answer route. The phase per id (`sending | accepted | conflict | rejected | error`) is shared by the tray and the drawer.
  */
 export async function answerOwner(id, payload, { answerText } = {}) {
-  answers.set(id, { phase: 'sending' });
+  answers.set(id, { phase: 'sending', sendingFor: posting(payload.task) });
   emit();
   try {
     const { res, data } = await post(OWNER_ANSWER_URL, { id, ...payload });
@@ -178,12 +198,14 @@ export function useNotifyState() {
     if (base && overlay.size) {
       const entries = { ...base.entries };
       for (const [key, e] of overlay) {
+        if (waitsForServer(key, e.write)) { if (e.over) entries[key] = e.over; continue; }
         const next = e.write ? nextEntry(e.over ?? entries[key], e.write, e.at) : e;
         if (next) entries[key] = next; else delete entries[key];
       }
       state = { v: 1, entries };
     }
-    return { state, unavailable, errors: new Map(errors), answers: new Map(answers), seats };
+    const saving = new Set([...overlay].filter(([key, e]) => waitsForServer(key, e.write)).map(([key]) => key));
+    return { state, unavailable, saving, errors: new Map(errors), answers: new Map(answers), seats };
   // `v` is the module store's version: every write, answer and published seat list re-derives the view.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fleet, v]);

@@ -514,6 +514,17 @@ describe('<BuildDetailView> Steps/Log toggle', () => {
     expect(screen.getByText('[system] Matching build event')).toBeTruthy();
   });
 
+  it('says of a build that has ended what History says, and keeps the plain word while it runs', () => {
+    const pill = () => document.querySelector('.m-build-detail .m-status-pill');
+    const { rerender } = render(<BuildDetailView active={{ ...activeBase, status: 'complete', completionHeld: true }} onClose={() => {}} />);
+    expect([pill().textContent, pill().dataset.status]).toEqual(['needs review', 'review']);
+    expect(screen.queryByTestId('mobile-build-detail-abort')).toBeNull();
+    rerender(<BuildDetailView active={{ ...activeBase, status: 'complete' }} onClose={() => {}} />);
+    expect(pill().textContent).toBe('complete');
+    rerender(<BuildDetailView active={{ ...activeBase, status: 'running' }} onClose={() => {}} />);
+    expect(pill().textContent).toBe('running');
+  });
+
   it('preserves existing testids', () => {
     render(<BuildDetailView active={activeBase} onClose={() => {}} onAbort={() => {}} />);
     expect(screen.getByTestId('mobile-build-detail')).toBeTruthy();

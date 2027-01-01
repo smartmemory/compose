@@ -7,11 +7,12 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { attachProcessRoutes, resolveProcessSources } from '../server/process-routes.js';
+import { resolveCite } from '../lib/efforts-sources.js';
 import { attachUnitIndexRoutes, lanesOfProject } from '../server/unit-index-routes.js';
 import { pollUntil } from './helpers/poll-until.js';
 
@@ -86,6 +87,24 @@ const ROWS = [
     assert.equal(pages.hub.value, null);
     assert.equal(pages.hub.error, 'hub: summary.json not JSON');
     assert.equal(pages.main.error, null);
+  }],
+  ['a page file or a cited report that is a link to a place outside its folder is not read', { mutate: (root) => {
+    touchAll(root);
+    writeFileSync(join(root, 'outside.json'), '{"secret":"OUTSIDE"}');
+    rmSync(join(root, 'out/hub/summary.json'));
+    symlinkSync(join(root, 'outside.json'), join(root, 'out/hub/summary.json'));
+    mkdirSync(join(root, 'ops/units/U-1'), { recursive: true });
+    for (const name of ['report.md', 'wave.stratum.yaml']) symlinkSync(join(root, 'outside.json'), join(root, 'ops/units/U-1', name));
+  } }, async ({ get, root }) => {
+    const body = await get(), { pages } = body.sources.builder.value;
+    assert.equal(pages.hub.value, null);
+    assert.match(pages.hub.error, /link to a place outside its folder/);
+    assert.equal(pages.main.error, null);
+    for (const cite of ['verdict:U-1/report.md:1', 'wave:U-1#file']) {
+      const answer = resolveCite(cite, { opsRoot: join(root, 'ops'), targetRoot: root });
+      assert.ok(answer.error, cite);
+      assert.ok(!JSON.stringify(answer).includes('OUTSIDE'), cite);
+    }
   }],
   ['process.json missing: pages are found from the subdirs, the table is unavailable, P1-P5 still serve', { mutate: (root) => rmSync(join(root, 'out/master'), { recursive: true }) }, async ({ get }) => {
     const { builder } = (await get()).sources;

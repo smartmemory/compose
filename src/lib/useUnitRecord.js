@@ -16,25 +16,26 @@ async function getJson(url, signal) {
 }
 
 /** `{status: 'loading'|'ok'|'error', record, error, reload}` for `id` (null id = idle). */
-export function useUnitRecord(id) {
-  const [state, setState] = useState({ status: id ? 'loading' : 'idle', record: null, error: null, forId: id });
+export function useUnitRecord(id, lane = null) {
+  const want = id ? `${id}\n${lane ?? ''}` : null; // one id in two lanes is two reads
+  const [state, setState] = useState({ status: id ? 'loading' : 'idle', record: null, error: null, forId: want });
   const [tick, setTick] = useState(0);
   useEffect(() => {
-    if (!id) { setState({ status: 'idle', record: null, error: null, forId: id }); return undefined; }
+    if (!id) { setState({ status: 'idle', record: null, error: null, forId: want }); return undefined; }
     const ctl = new AbortController();
-    setState({ status: 'loading', record: null, error: null, forId: id });
-    getJson(`/api/units/${enc(id)}/record`, ctl.signal)
+    setState({ status: 'loading', record: null, error: null, forId: want });
+    getJson(`/api/units/${enc(id)}/record${lane ? `?lane=${enc(lane)}` : ''}`, ctl.signal)
       .then((record) => {
         if (record?.id !== id) throw new Error('This response belongs to another unit');
-        if (!ctl.signal.aborted) setState({ status:'ok', record, error:null, forId:id });
+        if (!ctl.signal.aborted) setState({ status:'ok', record, error:null, forId:want });
       })
-      .catch((e) => { if (!ctl.signal.aborted) setState({ status: 'error', record: null, error: String(e?.message ?? e), forId: id }); });
+      .catch((e) => { if (!ctl.signal.aborted) setState({ status: 'error', record: null, error: String(e?.message ?? e), forId: want }); });
     return () => ctl.abort();
-  }, [id, tick]);
+  }, [id, lane, want, tick]);
   const reload = useCallback(() => setTick((t) => t + 1), []);
   // COMP-USABILITY-S1-UNIT-RECORD-FROM-MAP: when `id` changes the state still holds the previous unit's read until the effect
   // runs; that render must say loading, never draw the other unit's record under the new id (one panel switches units).
-  if (state.forId !== id) return { status: id ? 'loading' : 'idle', record: null, error: null, reload };
+  if (state.forId !== want) return { status: id ? 'loading' : 'idle', record: null, error: null, reload };
   const { forId: _forId, ...rest } = state;
   return { ...rest, reload };
 }

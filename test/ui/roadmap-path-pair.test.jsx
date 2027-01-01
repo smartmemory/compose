@@ -94,6 +94,7 @@ describe('two targets beside each other', () => {
     render(<View start={{ ...PAIR, right: 'LOST' }} />);
     expect(end('LOST')).toContain('Unknown');
     expect(end('LOST')).toContain('1 prerequisite is not in this plan');
+    expect(end('LOST')).toContain('NOWHERE');
   });
   it('compares a whole family without counting the parent link as a dependency', () => {
     render(<View start={{ ...PAIR, right: 'SUITE' }} />);

@@ -46,7 +46,7 @@ describe('deriveHomeSections', () => {
   test('Running now: a build at an approval says it waits for the person (A07 X3)', () => {
     const activeBuild = { featureCode: 'SHOP', mode: 'new', status: 'running', currentStepId: 'review_gate' };
     const waiting = (status, build = activeBuild) => deriveHomeSections({
-      items: [feat('i1', 'in_progress', { title: 'SHOP' })], gates: [{ id: 'g', itemId: 'i1', status }], activeBuild: build }).running.waiting;
+      items: [feat('i1', 'in_progress', { title: 'SHOP', lifecycle: { featureCode: 'SHOP' } })], gates: [{ id: 'g', itemId: 'i1', status }], activeBuild: build }).running.waiting;
     assert.equal(waiting('pending'), true);
     assert.equal(waiting('resolved'), false);
     assert.equal(waiting('pending', { ...activeBuild, status: 'aborted' }), false);

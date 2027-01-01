@@ -145,7 +145,9 @@ function useReturnPlace(list, ready) {
 function Timeline({ sources, projects, route: address, go, index, report, bare, onRoadmapSwitch }) {
   const all = useMemo(() => eventsOf(sources), [report.data, address.member, address.compare]);
   // An address can carry the short code of an item, also of one that has left the roadmap. As on the server, one match counts.
-  const known = [...new Set([...all.map((e) => e.ref), ...projects.flatMap((s) => [...s.byId.keys()].map((id) => (s.own ? id : memberRef(s.workspace, id))))])];
+  const items = useMemo(() => new Map(projects.flatMap(s => [...s.byId].map(([id, row]) =>
+    [s.own ? id : memberRef(s.workspace, id), row]))), [projects]);
+  const known = [...new Set([...all.map((e) => e.ref), ...items.keys()])];
   const meant = !address.feature || known.includes(address.feature) ? [address.feature]
     : sameShort(known.map((id) => ({ id })), address.feature).map((row) => row.id);
   const route = { ...address, feature: meant.length === 1 ? meant[0] : address.feature };
@@ -175,8 +177,8 @@ function Timeline({ sources, projects, route: address, go, index, report, bare, 
   return (
     <>
       <div ref={list}>
-        {bare ? <p className="rr-key" role="status">{events.length} recorded changes</p>
-          : <HistoryFilters {...{ route, ids, projects }} groups={groupChoices(sources)} set={filter} status={events.length + ' changes'} />}
+        {bare ? <p className="rr-key" role="status">{events.length} recorded {events.length === 1 ? 'change' : 'changes'}</p>
+          : <HistoryFilters {...{ route, ids, projects, items }} groups={groupChoices(sources)} set={filter} status={events.length === 1 ? '1 change' : events.length + ' changes'} />}
       </div>
       {navigation?.openView && period && !(period.from && period.to && period.from > period.to) && (
         <div className="rr-line rr-key">
@@ -241,16 +243,17 @@ function Timeline({ sources, projects, route: address, go, index, report, bare, 
             <Delta row={current} />
             {overlapNote(current) && <p className="rr-key" role="note">{overlapNote(current)}</p>}
             {!current.from.own && current.from.byId.has(current.id) && onRoadmapSwitch && (
-              <button onClick={() => onRoadmapSwitch(current.from.workspace, { tab: 'list', item: current.id })}>
+              <button data-rm={'open-change-' + current.key} onClick={() => onRoadmapSwitch(current.from.workspace, { tab: 'list', item: current.id })}>
                 Open {current.id} in {current.from.name}
                 <ArrowRight />
               </button>
             )}
             {current.from.own && index.byId.has(current.id) && (
-              <button
-                onClick={() =>
-                  go({ item: current.id, tab: 'list', target: '' })
-                }
+              <button data-rm={'open-change-' + current.key}
+                onClick={event => {
+                  event.currentTarget.focus({ preventScroll: true });
+                  go({ item: current.id, tab: 'list', target: '' });
+                }}
               >
                 Open {current.id}
                 <ArrowRight />

@@ -483,7 +483,7 @@ describe('LiveWork view', () => {
   });
 
   it('DAY-1 N3/N10: blocks use the sketch colours and groups; no Cadence-step or lane sub-groups', () => {
-    const sketch = { owner: '#f85149', held: '#d29922', running: '#58a6ff', queued: '#79c0ff', waiting: '#8b949e', worked: '#a371f7', unknown: '#6e7681', landed: '#3fb950', stopped: '#db6d28', failed: '#ff7b72', lost: '#ff7b72' };
+    const sketch = { owner: '#f85149', held: '#d29922', running: '#58a6ff', queued: '#79c0ff', waiting: '#8b949e', worked: '#a371f7', unknown: '#6e7681', landed: '#3fb950', stopped: '#db6d28', failed: '#ff7b72', lost: '#ff7b72', unstarted: '#8b949e' };
     expect(Object.fromEntries(Object.entries(LOOK_STATES).map(([k, v]) => [k, v.color]))).toEqual(sketch);
     expect(['author', 'review', 'fix', 'gate'].map(stateOfKind)).toEqual(['running', 'running', 'running', 'running']);
     expect(['filed', 'blocked', 'queued', 'held', 'owner', 'zzz'].map(stateOfKind)).toEqual(['waiting', 'waiting', 'queued', 'held', 'owner', 'unknown']);

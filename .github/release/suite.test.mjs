@@ -29,6 +29,21 @@ function build(t, keys, version, changes = {}) {
   return { folder, paths, suite: parseManifest(manifestOf(paths, version)) }
 }
 
+test('only the registry download of each accepted archive can yield that publication receipt', async t => {
+  const { folder, suite } = build(t, all, '2.1.0', allNew)
+  const [first, second] = verifyArchives(folder, suite)
+  const { publicationReceipt } = await import('./registry.mjs')
+  const metadata = { name: first.name, 'dist-tags': { latest: first.latest }, versions: {} }
+  const bytes = readFileSync(first.path)
+  assert.throws(() => publicationReceipt(first, metadata, bytes), /not published/)
+  metadata.versions[first.version] = { version: first.version, dist: { integrity: first.integrity } }
+  assert.throws(() => publicationReceipt(first, metadata, readFileSync(second.path)), /Download mismatch/)
+  assert.throws(() => publicationReceipt(second, metadata, bytes))
+  assert.deepEqual(publicationReceipt(first, metadata, bytes), {
+    registry: 'https://registry.npmjs.org/', package: first.name, version: first.version, checksum: first.sha,
+  })
+})
+
 test('the manifest in the repository is valid and bound to the digest of the operator', () => {
   const sha = digest(readFileSync(new URL('./manifest.json', import.meta.url)))
   assert.ok(readSuite(sha).packages.length)

@@ -15,7 +15,7 @@ import ExpandVisual from '../components/ExpandVisual.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { ALL_INITIATIVES, searchWithInitiative } from '../../lib/view-keys.js';
-import { stamp } from './model.js';
+import { localStamps, stamp } from './model.js';
 import { availability, capacityLine, CURRENT_MS, shortReason, unconfirmedWords } from './initiativeAvailability.js';
 import { lanesOf, plural, resolvePick, START_WORDS, targetLine } from './initiativePick.js';
 import { InitiativeGraph, PossibleGroups, StartState, StepGroups } from './InitiativeViews.jsx';
@@ -171,9 +171,10 @@ function Lead({ reading, shown, answer, current, open, held }) {
 
 // ---- 4. Records to check, sources and times ---------------------------------------------------------------------------
 function Reconcile({ reading }) {
+  // The first two lists are written by the server with machine stamps. The others carry people's own words, left as written.
   const groups = [
-    ['Records the plan has passed', reading.stale],
-    ['Local edits that are not committed', reading.localEdits],
+    ['Records the plan has passed', reading.stale.map(localStamps)],
+    ['Local edits that are not committed', reading.localEdits.map(localStamps)],
     ['Record and plan disagree', reading.disputed.map((x) => x.from + ' before ' + x.to + ' (' + x.origin + '). Not counted.')],
     ['Record problems', reading.problems],
     ['Links with no proof, not counted', reading.unproven.map((u) => u.from + ' before ' + u.to + ': ' + u.why)],

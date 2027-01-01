@@ -10,7 +10,7 @@ import { render, renderHook, screen, fireEvent, cleanup, waitFor } from '@testin
 
 vi.mock('../../src/components/cockpit/ops/LiveWorkView.jsx', () => ({ default: () => null }));
 vi.mock('../../src/components/cockpit/useCadenceUiAvailable.js', () => ({ default: () => false, useCadenceUiAvailability: () => 'no' }));
-vi.mock('../../src/lib/wsFetch.js', async (orig) => ({ ...(await orig()), wsFetch: vi.fn() }));
+vi.mock('../../src/lib/wsFetch.js', async (orig) => ({ ...(await orig()), wsFetch: vi.fn(async () => ({ ok: true, status: 200, json: async () => ({}), text: async () => '' })) })); // the vision store asks for the open session as it loads
 import { wsFetch } from '../../src/lib/wsFetch.js';
 import DayView from '../../src/components/ribbon/DayView.jsx';
 import { daySources } from '../../src/components/ribbon/daySources.js';

@@ -17,6 +17,8 @@ const edit = (cwd, from, to) => {
   put(cwd, 'ROADMAP.md', next);
 };
 
+const editStatus = (cwd, to) => edit(cwd, '**Status:** PLANNED\nNotes for TEST-2', '**Status:** ' + to + '\nNotes for TEST-2');
+
 for (const [name, alter, why = /changed.*review/i] of [
   ['record text', cwd => change(cwd, 'TEST-2', { description: 'A revised requirement' })],
   ['prerequisite list', cwd => change(cwd, 'TEST-2', { depends_on: [] })],
@@ -29,19 +31,26 @@ for (const [name, alter, why = /changed.*review/i] of [
   ['row blocked', cwd => edit(cwd, '| TEST-2 | Work on TEST-2 | PLANNED |', '| TEST-2 | Work on TEST-2 | BLOCKED |'), /blocked/i],
   ['row removed', cwd => edit(cwd, /^\| .*TEST-2 \| PLANNED \|\n/m, ''), /removed|changed/i],
   ['row moved to partial', cwd => edit(cwd, '| TEST-2 | Work on TEST-2 | PLANNED |', '| TEST-2 | Work on TEST-2 | PARTIAL |')],
+  ['section parked', cwd => editStatus(cwd, 'PARKED'), /parked/i],
+  ['section blocked', cwd => editStatus(cwd, 'BLOCKED'), /blocked/i],
+  ['section moved to partial', cwd => editStatus(cwd, 'PARTIAL')],
   ['the record itself in progress', cwd => change(cwd, 'TEST-2', { status: 'IN_PROGRESS' })],
 ]) {
   test('after a completion the affected row still stops for ' + name, async t => {
     // A row can only be removed if it existed at confirmation or was recorded
     // under a live claim. This direct check uses a row present from the start.
     const layout = name === 'row removed' ? 'table plus sections' : 'in phase';
-    const { cwd, plan } = writerProject(t, { layout, offList: true });
+    // Only a record filed from the roadmap text still gets a generated row
+    // beside its section. Any other section is the whole place of its record.
+    const filed = name.startsWith('row ');
+    const { cwd, plan } = writerProject(t, { layout, offList: true, filed });
     const [first] = plan.order;
     assert.equal(first.code, 'TEST-1');
     const result = await completionGate({ workspaceRoot: cwd, featureCode: first.code, testsPass: true });
     assert.equal(result.ok, true, result.reason);
     const check = code => openPrerequisites({ cwd, code, sweep: plan.sweep, requireOpen: true,
       built: new Map([[first.code, first.status]]), sourceRevision: plan.order.find(row => row.code === code).sourceRevision });
+    if (layout === 'in phase') assert.equal(read(cwd, 'ROADMAP.md').includes('| TEST-2 |'), filed);
     assert.equal(check('TEST-2'), null, 'untouched after the render');
     alter(cwd);
     assert.match(check('TEST-2'), why);
@@ -56,7 +65,7 @@ for (const [name, display] of [
   ['manual progress', null],
 ]) {
   test('after a completion the same feature continues for ' + name, async t => {
-    const { cwd, plan } = writerProject(t, { layout: 'in phase', offList: true, reworded: true });
+    const { cwd, plan } = writerProject(t, { layout: 'in phase', offList: true, reworded: true, filed: true });
     const [first] = plan.order;
     const next = plan.order.find(row => row.code === 'TEST-2');
     assert.equal(first.code, 'TEST-1');

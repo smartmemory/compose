@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtempSync, realpathSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, realpathSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import Ajv from 'ajv';
@@ -29,7 +29,7 @@ const check = addFormats(new Ajv()).compile(JSON.parse(
   readFileSync(new URL('../docs/features/COMP-ROOM-ACCEPTANCE/observation-contract.json', import.meta.url)),
 ));
 
-async function project(t) {
+async function project(t, options) {
   const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'test_compose_execution_')));
   const prior = process.env.COMPOSE_FLEET_WORKTREES_DIR;
   const trees = join(tmp, 'trees'), root = join(tmp, 'ws');
@@ -38,7 +38,7 @@ async function project(t) {
     else process.env.COMPOSE_FLEET_WORKTREES_DIR = prior;
     rmSync(tmp, { recursive: true, force: true });
   });
-  const files = attemptFiles(root, trees);
+  const files = attemptFiles(root, trees, undefined, options);
   writeFileSync(join(root, '.compose/compose.json'), JSON.stringify({ workspaceId: 'ws', paths: { roadmap: 'docs/ROADMAP.md' } }));
   process.env.COMPOSE_FLEET_WORKTREES_DIR = trees;
   const app = express();
@@ -119,4 +119,61 @@ test('a recorded result pins its own timestamp, never another workspace, run, wa
   assert.equal(read({ status: 'stale' }).stale, true);
   assert.ok(read({ status: 'denied' }).error);
   assert.equal(durationOf({ placement: { startedAt: latest.at, finishedAt: earlier.at } }), null);
+});
+
+test('workspace job history pins an exact observation before showing any checkout', async t => {
+  const { workspaceJobs, checkedJob } = await import('../src/overview/taskExecution.js');
+  const { get, unit, source, jobs } = await project(t);
+  const history = await (await get('builds/activity?cut=' + source.cut)).json();
+  const all = (patch = {}) => workspaceJobs('ws', source, { ...history, ...patch });
+  const original = all();
+  assert.deepEqual(original.rows.map(r => r.job), ['start-2', 'start-1']);
+  const selected = original.rows[1];
+  const targeted = async () => (await get('units/' + unit + '/activity?cut=' + source.cut + '&job=' + selected.job)).json();
+  const report = await targeted();
+  const read = (patch = {}) => checkedJob('ws', source, selected, { ...report, ...patch });
+  assert.deepEqual(read().checkouts.places.map(p => p.branch), ['feature/reports-1']);
+  for (const part of ['workspace', 'cut', 'revision']) {
+    assert.equal(read({ [part]: 'other' }), null);
+    assert.equal(all({ [part]: 'other' }), null);
+  }
+  for (const part of ['run', 'wave', 'unit', 'step', 'job', 'feature', 'project']) {
+    assert.equal(read({ rows: [{ ...report.rows[0], [part]: 'other' }] }), null, part);
+  }
+  assert.equal(read({ rows: [selected, selected] }), null);
+  assert.equal(read({ rows: [{ ...selected, retry: selected.retry + 1 }] }), null);
+  assert.equal(read({ rows: [{ ...selected, placement: { startedAt: selected.at } }] }), null);
+  assert.equal(read({ rows: [{ ...selected, state: 'ended' }] }), null);
+  assert.equal(read({ filtered: false }), null);
+  assert.equal(all({ filtered: true }), null);
+  assert.equal(all({ rows: [selected, selected] }), null);
+  assert.equal(all({ rows: report.rows }), null);
+  assert.equal(all({ status: 'denied' }), null);
+  assert.equal(all({ rows: [{ ...selected, feature: 'other' }] }), null);
+  assert.equal(all({ rows: [{ ...selected, current: null }] }), null);
+  rmSync(jobs[0]);
+  assert.equal(checkedJob('ws', source, selected, await targeted()), null);
+  const remaining = workspaceJobs('ws', source, await (await get('builds/activity?cut=' + source.cut)).json());
+  assert.equal(remaining.partial, true);
+  assert.deepEqual(remaining.rows.map(r => r.job), ['start-2']);
+});
+
+test('an old attempt keeps late cleanup but excludes a checkout created after its recorded finish', async t => {
+  const { get, unit, source, trees, events } = await project(t, { asOf: Date.now() - 35 * 86400000 });
+  const end = Date.parse(events[0].at) / 1000;
+  const extra = { label: 'job-1', mark: 'start-1', branch: 'feature/other', path: '/private/test/old/other' };
+  const later = [
+    { ...extra, event: 'created', at: end - 3 },
+    { ...extra, event: 'kept', at: end + 30 },
+    { ...extra, event: 'created', at: end + 4000, branch: 'later-reuse' },
+    { ...extra, event: 'removed', at: end + 4100 },
+  ];
+  appendFileSync(join(trees, 'job-1.jsonl'), later.map(e => JSON.stringify(e) + '\n').join(''));
+  const report = await (await get('units/' + unit + '/activity?cut=' + source.cut + '&job=start-1')).json();
+  const [job] = report.rows;
+  assert.equal(job.placement.finishedAt, events[0].at);
+  assert.deepEqual(job.checkouts.places.map(p => [p.branch, p.last]), [
+    ['feature/reports-1', 'removed'], ['feature/other', 'kept'],
+  ]);
+  assert.equal(job.checkouts.places[1].at, new Date((end + 30) * 1000).toISOString());
 });

@@ -1,5 +1,6 @@
 // Draw dependencies toward the prerequisite. Route long links through the gaps between rows.
 import React, { useId } from 'react';
+import { verticalLinks } from './laneGeometry.js';
 
 function line(from, to, step, gutter, cardHeight) {
   const a = from.x + step - gutter,
@@ -12,7 +13,11 @@ function line(from, to, step, gutter, cardHeight) {
   return 'M' + a + ' ' + y + ' h10 V' + bridge + ' H' + (b - 10) + ' V' + z + ' H' + b;
 }
 
-export function LaneEdges({ width, height, edges, pick, points, highlight, step, gutter, cardHeight }) {
+export function LaneEdges({ diagram, edges, pick, highlight }) {
+  const { width, height, points, step, gutter, cardHeight, vertical } = diagram;
+  const links = vertical ? verticalLinks(edges, points, cardHeight) : edges.map(edge => ({
+    edge, d: line(points.get(edge.from), points.get(edge.to), step, gutter, cardHeight),
+  }));
   const marker = useId().replaceAll(':', '');
   return (
     <svg width={width} height={height} aria-hidden="true">
@@ -33,13 +38,13 @@ export function LaneEdges({ width, height, edges, pick, points, highlight, step,
           </marker>
         ))}
       </defs>
-      {edges.map((edge, i) => {
+      {links.map(({ edge, d }, i) => {
         const active = pick === edge.from || pick === edge.to;
         const tone = active ? 'active' : edge.critical ? 'critical' : 'other';
         return (
           <path
             key={i}
-            d={line(points.get(edge.from), points.get(edge.to), step, gutter, cardHeight)}
+            d={d}
             fill="none"
             stroke={'var(--lp-' + tone + ')'}
             strokeWidth={active ? 2.8 : edge.critical ? 2 : 1.4}

@@ -288,7 +288,7 @@ export default function DayRibbon({
     if (laneAlerts.length) drawn.add('alert');
     // S2: a stale unit has no live estimate; M3: neither has a lane that is waiting (it lands after the wait, unknown when).
     const eta = live && cur && !stale && !waiting && !paused ? lane.eta : null; // SPLIT-2: a paused lane has no estimate
-    const etaFor = waiting?.cause === 'owner' && cur ? lane.eta : null; // only to say "◆ on answer"
+    const etaFor = waiting?.cause === 'owner' && cur && !lane.eta?.error ? lane.eta : null; // only to say "◆ on answer"
     const openEta = (e) => onMarkOpen && onMarkOpen({ kind: 'eta', lane: lane.lane, p50: eta.p50, p80: eta.p80, asOf: eta.asOf, prev: eta.prev }, rectOf(e));
     const etaMs = eta?.p50 ? etaAt(eta.p50, now) : null;
     const etaIn = etaMs != null && inWindow(etaMs);
@@ -305,6 +305,7 @@ export default function DayRibbon({
     let right = null;
     if (etaFor) right = { id: 'eta-answer', text: '◆ on answer', tip: 'Waiting on your answer: no landing estimate until it is given' };
     else if (stale) right = { id: 'eta-stale', text: 'no estimate', tip: 'No stamp for this unit in 24 hours: no live estimate' };
+    else if (eta?.error) right = { id: 'eta-none', text: 'no estimate', tip: 'Estimate unavailable: ' + eta.error };
     else if (eta?.noData) right = { id: 'eta-none', text: 'no estimate', tip: tipText({ kind: 'noEta', raw: eta.raw }) };
     else if (eta?.p50 && !etaIn) {
       const word = etaWord(eta.p50, now);

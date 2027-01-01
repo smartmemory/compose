@@ -10,7 +10,7 @@ const active = (b, s) => s.from != null && b.from < s.until && b.until > s.from;
 
 // One tab stop per timeline, including the heatmap. The arrow keys
 // reach quiet periods as well as periods that have events.
-function move(event) {
+export function moveTimelineFocus(event) {
   const root = event.currentTarget;
   const row = [...root.querySelectorAll('button')];
   const i = row.indexOf(event.target);
@@ -87,7 +87,7 @@ export function TimeGrid({ result, selection, select, asOf }) {
   const { frame, pager } = useTimelineWindow(buckets, focus, mode);
   const trend = mode === 'trend';
   return <>{pager}<div ref={frame} className={'mon-grid-wrap ' + mode}>
-    <div className="mon-grid" role="group" aria-label="Time intervals" onKeyDown={move} style={{ '--periods': buckets.length }}>
+    <div className="mon-grid" role="group" aria-label="Time intervals" onKeyDown={moveTimelineFocus} style={{ '--periods': buckets.length }}>
       {trend && <Lines buckets={buckets} />}
       {buckets.map((b, i) => {
         const text = b.title + ' · ' + count(b) + ' events · ' + mixText(b);
@@ -118,7 +118,7 @@ export function LaneGrid({ result, selection, change, select }) {
             v ? <i key={i} style={{ flex: v, background: color(i) }} /> : null)}</span>
           <b>{count(l).toLocaleString('en-US')}</b>
         </button>
-        <div className="mon-cells" role="group" aria-label={l.name + ' time intervals'} onKeyDown={move}>
+        <div className="mon-cells" role="group" aria-label={l.name + ' time intervals'} onKeyDown={moveTimelineFocus}>
           {l.buckets.map((b, i) => {
             const name = l.name + ' · ' + b.title + ' · ' + count(b) + ' events';
             const heat = count(b) ? 25 + Math.round(75 * Math.sqrt(count(b) / high)) : 0;

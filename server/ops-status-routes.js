@@ -12,9 +12,12 @@
  * checkout). Published npm installs have no such directory, so nothing is
  * mounted and the cockpit hides the Ops tab. Skipped in remote mode: the pages
  * are internal and /ops-status is outside the /api auth gate.
+ *
+ * A link that leads out of the folder is refused with 403 and a reason, for a page and for its data. The page stays in the
+ * index, so a person who opens it reads why.
  */
 import { existsSync, readdirSync, statSync } from 'node:fs';
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
 import express from 'express';
@@ -25,6 +28,9 @@ import { jobRegistryDir } from '../lib/job-life.js';
 import { initProgress, noticeCount } from '../lib/init-progress.js';
 import { opsRootOf } from '../lib/ops-settings.js';
 import { getStartupRoot } from './project-root.js';
+import { fromPhone } from './auth-middleware.js';
+import { LEADS_OUTSIDE, leadsOutside, refuseLinksOutside } from './page-files.js';
+import { ProjectFileError, readProjectFile, resolveProjectFile } from './project-files.js';
 
 export const DEFAULT_OPS_STATUS_DIR = join(homedir(), 'work/SmartMemory/ops/status/out');
 
@@ -52,7 +58,7 @@ function opsStatusFault(env, root) {
 export function listOpsPages(dir) {
   try {
     return readdirSync(dir)
-      .filter((n) => NAME_RE.test(n) && !n.startsWith('.') && existsSync(join(dir, n, 'status.html')))
+      .filter((n) => NAME_RE.test(n) && !n.startsWith('.') && (leadsOutside(dir, join(n, 'status.html'), false) || existsSync(join(dir, n, 'status.html'))))
       .sort();
   } catch { return []; }
 }
@@ -177,11 +183,13 @@ export function attachOpsStatusRoutes(app, { env = process.env, root = getStartu
     let doc;
     let mtimeMs;
     try {
-      const file = join(dir, name, 'data.json');
-      mtimeMs = (await stat(file)).mtimeMs;
-      doc = JSON.parse(await readFile(file, 'utf8'));
+      const file = join(name, 'data.json');
+      const forPhone = fromPhone(req);
+      mtimeMs = (await stat(resolveProjectFile(dir, file, forPhone))).mtimeMs;
+      doc = JSON.parse(readProjectFile(dir, file, forPhone));
     } catch (e) {
-      if (e?.code === 'ENOENT') return res.status(404).json({ error: 'no data.json yet; the builder writes it on its next tick' });
+      if (e instanceof ProjectFileError && e.status === 403) return res.status(403).json({ error: LEADS_OUTSIDE });
+      if (e?.code === 'ENOENT' || (e instanceof ProjectFileError && e.status === 404)) return res.status(404).json({ error: 'no data.json yet; the builder writes it on its next tick' });
       return res.status(500).json({ error: 'data.json is unreadable' });
     }
     const out = { name, asOf: doc.as_of ?? null, ageS: freshness({ mtimeMs, now: now() }).ageS, notices: noticeCount(doc) };
@@ -207,7 +215,7 @@ export function attachOpsStatusRoutes(app, { env = process.env, root = getStartu
   });
   app.use('/ops-status', (req, res, next) => (
     req.method === 'GET' || req.method === 'HEAD' ? next() : res.status(405).end()
-  ), express.static(dir, { index: false, redirect: false, dotfiles: 'ignore', fallthrough: false }));
+  ), refuseLinksOutside(dir), express.static(dir, { index: false, redirect: false, dotfiles: 'ignore', fallthrough: false }));
   // fallthrough:false forwards misses to the error handler; answer 404 here.
   app.use('/ops-status', (err, _req, res, _next) => res.status(err.status === 403 ? 404 : (err.status || 404)).end());
   return true;

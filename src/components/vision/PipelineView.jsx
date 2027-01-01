@@ -5,7 +5,8 @@ import { PIPELINE_STEPS, PIPELINE_PHASE_CONFIG } from './constants.js';
 import { mergePipelineSteps, recordedSteps, stepsNotKnown, isOpenBuild, isTerminalBuildStatus, endedUnfinished, LIMIT_REACHED } from '../../lib/pipeline-steps.js';
 import EmptyState from './shared/EmptyState.jsx';
 import TemplateSelector from './TemplateSelector.jsx';
-import { pairLinkBackTo, wsFetch } from '../../lib/wsFetch.js';
+import { wsFetch } from '../../lib/wsFetch.js';
+import PairLink from '../shared/PairLink.jsx';
 import { attemptOfBuild, sameWorkflowRun, stopBuild, stopQuestion } from '../../lib/stopBuild.js';
 import { stopWords } from '../../mobile/components/stopWords.js';
 import { useConfirm } from '../ui/DialogProvider.jsx';
@@ -13,6 +14,16 @@ import { notify } from '../cockpit/NotificationBar.jsx';
 import { useVisionStore } from './useVisionStore.js';
 import OtherBuilds from '../build/OtherBuilds.jsx';
 import { BuildCopy } from '../build/BuildFolders.jsx';
+import { buildLabel } from '../../lib/buildDisposition.js';
+import { withWork } from '../../lib/buildWork.js';
+import { useBuildWork } from '../../lib/useBuildWork.js';
+
+/** How a build stands. Of one that has ended, what Past builds says: a finished run can still need a review. */
+function StatusWord({ build }) {
+  const { work } = useBuildWork();
+  if (build.status === LIMIT_REACHED) return 'stopped at its limit';
+  return isTerminalBuildStatus(build.status) ? buildLabel(withWork(build, work)) : build.status;
+}
 
 /**
  * PipelineView — Visual step diagram for the Stratum build pipeline.
@@ -339,7 +350,7 @@ export default function PipelineView({ activeBuild, pipelineDraft, onRefreshDraf
         <div className="mx-3 mt-3 px-3 py-2 rounded-lg border ring-1 ring-blue-500/30 border-blue-500/20 bg-blue-500/5 text-[11px]">
           <span className="text-blue-400 font-medium">{ended ? 'Last build' : 'Active Build'}: {activeBuild.featureCode}</span>
           <span className="text-muted-foreground ml-2">
-            status: {activeBuild.status === LIMIT_REACHED ? 'stopped at its limit' : activeBuild.status}{counted && ` · step ${activeBuild.stepNum}/${activeBuild.totalSteps}`}
+            status: <StatusWord build={activeBuild} />{counted && ` · step ${activeBuild.stepNum}/${activeBuild.totalSteps}`}
           </span>
           {currentStepId && (
             <span className="text-foreground ml-2">
@@ -364,7 +375,7 @@ export default function PipelineView({ activeBuild, pipelineDraft, onRefreshDraf
           {activeBuild.status === 'stopping' && !stopping && <p className="mt-1">{stopWords('stopping', false, activeBuild.agentsLeft).note}</p>}
           {notStopped && notStopped.flowId === activeBuild.flowId && canStop && (
             <p role="alert" className="mt-1 text-destructive">{notStopped.text}{notStopped.notPaired && (
-              <> <a className="underline" href={pairLinkBackTo(window.location.pathname + window.location.search)}>Pair this browser</a></>
+              <> <PairLink /></>
             )}</p>
           )}
           {activeBuild.status === LIMIT_REACHED && activeBuild.reason && (

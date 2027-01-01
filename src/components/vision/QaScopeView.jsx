@@ -37,6 +37,16 @@ function RouteList({ testid, label, routes, empty, files = false }) {
   );
 }
 
+/** A list nobody filled: no count and no "none", which would both claim it was looked for. */
+function NotChecked({ testid, label, hasAffected }) {
+  return (
+    <div className="mt-3" data-testid={testid}>
+      <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-1">{label}</div>
+      <div className="text-[11px] text-muted-foreground italic">Not checked. {hasAffected ? 'No route list is available for this project.' : 'No changed page was identified.'}</div>
+    </div>
+  );
+}
+
 /** Which commits the files come from. Without a version handed in for review or landing nobody recorded them. */
 function Compared({ rows }) {
   if (!rows) return <p className="text-xs text-muted-foreground mb-3" data-testid="qa-scope-compared">The compared commits are not recorded.</p>;
@@ -55,6 +65,7 @@ function Compared({ rows }) {
 export default function QaScopeView({ featureCode }) {
   const [activeFeatureCode, setActiveFeatureCode] = useState(null);
   const [resolvingBuild, setResolvingBuild] = useState(!featureCode);
+  const [buildFault, setBuildFault] = useState(null); // why the current build could not be read: not the same as no build
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -72,14 +83,18 @@ export default function QaScopeView({ featureCode }) {
 
     let cancelled = false;
     setResolvingBuild(true);
+    setBuildFault(null);
     const timer = setTimeout(() => {
       Promise.resolve(wsFetch('/api/build/state'))
-        .then(r => r?.json?.())
-        .then(json => {
+        .then(async r => {
+          const json = await r?.json?.();
+          if (r?.ok === false) throw new Error(json?.error || `The build state request failed (${r.status})`);
           if (!cancelled) setActiveFeatureCode(json?.state?.featureCode || null);
         })
-        .catch(() => {
-          if (!cancelled) setActiveFeatureCode(null);
+        .catch((e) => {
+          if (cancelled) return;
+          setActiveFeatureCode(null);
+          setBuildFault(e?.message || 'unavailable');
         })
         .finally(() => {
           if (!cancelled) setResolvingBuild(false);
@@ -125,7 +140,9 @@ export default function QaScopeView({ featureCode }) {
   if (!scopeFeatureCode) {
     return (
       <div data-testid="qa-scope-empty" className="flex-1 flex items-center justify-center text-[12px] text-muted-foreground italic">
-        {resolvingBuild ? 'Finding active build…' : 'No active build. Select a feature to see its QA scope.'}
+        {resolvingBuild ? 'Finding active build…'
+          : buildFault ? `${lostWords('The current build', buildFault)} Select a feature to see its QA scope.`
+          : 'No active build. Select a feature to see its QA scope.'}
       </div>
     );
   }
@@ -185,7 +202,9 @@ export default function QaScopeView({ featureCode }) {
           </p>
           <Compared rows={data.compared} />
           <RouteList testid="qa-scope-affected" label="Affected routes" routes={data.affected || []} empty="(none — no code files mapped to known routes)" />
-          <RouteList testid="qa-scope-adjacent" label="Adjacent routes" routes={data.adjacent || []} empty="(none)" />
+          {data.adjacentChecked !== true && !data.adjacent?.length ? <NotChecked testid="qa-scope-adjacent" label="Adjacent routes" hasAffected={data.affected?.length} />
+            : <RouteList testid="qa-scope-adjacent" label="Adjacent routes" routes={data.adjacent || []} empty="No adjacent pages in the configured routes." />}
+            {data.adjacentChecked && data.adjacent?.length > 0 && <p className="text-[11px] text-muted-foreground">Checked against configured routes only.</p>}
           <RouteList testid="qa-scope-unmapped" label="Unmapped files" files routes={data.unmappedFiles || []} empty="(none)" />
         </>
       )}

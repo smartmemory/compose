@@ -1,7 +1,7 @@
 /** The open page of a phone: what it does when its access was ended, and when the server is only busy. */
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, renderHook, screen, fireEvent, waitFor } from '@testing-library/react';
 
 let api; let ws; let reconnect; let sockets; let saved; let place;
 
@@ -98,7 +98,8 @@ describe('a phone whose access was ended', () => {
       return project === 'one' && (bearer === 'Bearer old' || bearer === 'Bearer new') ? answer(200, {}) : answer(401, { code: 'TokenInvalid' });
     });
     const { default: ProjectNotice } = await import('../../src/components/shared/ProjectNotice.jsx');
-    render(<ProjectNotice />);
+    const { DialogProvider } = await import('../../src/components/ui/DialogProvider.jsx');
+    render(<DialogProvider><ProjectNotice /></DialogProvider>);
     expect(screen.queryByTestId('project-not-paired')).toBeNull();
 
     await expect(ws.wsFetch('/api/status')).rejects.toThrow(/another project/);
@@ -106,6 +107,13 @@ describe('a phone whose access was ended', () => {
     expect(place.went).toBeNull();
     expect(localStorage.getItem(api.REFRESH_KEY)).toBe('pairing');
     await expect(ws.wsFetch('/api/status')).rejects.toThrow(/another project/);
+    // An idea typed and closed is on no page, and pairing would lose it all the same: it is asked about.
+    const { useProjectDraft } = await import('../../src/components/shared/IdeaCapture.jsx');
+    renderHook(() => useProjectDraft('capture', 'one')).result.current.draft.title = 'An idea';
+    fireEvent.click(screen.getByRole('button', { name: 'Pair with the other project' }));
+    expect(await screen.findByText('Pair with the other project?')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('dialog-cancel'));
+    expect(place.went).toBeNull();
     expect(refreshed).toBe(1); // the server takes ten a minute, and a new pairing needs some of them
 
     project = 'one';

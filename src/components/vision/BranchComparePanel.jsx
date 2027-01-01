@@ -15,6 +15,21 @@ function testCounts(tests) {
   return counts.some((n) => n > 0) ? counts.join(' / ') : 'unknown';
 }
 
+/** Which of the two branches a fact holds for, in words; '' for neither. */
+function onBranches(a, b) {
+  return a && b ? 'either branch' : a ? 'branch A' : b ? 'branch B' : '';
+}
+
+/** The file name, which is what tells two artifacts apart; the whole path on hover, and written out on Enter or click. */
+function ArtifactPath({ path }) {
+  return (
+    <details className="min-w-0 text-right font-mono">
+      <summary title={path} className="cursor-pointer break-all">{path.split(/[\\/]/).filter(Boolean).pop() ?? path}</summary>
+      <span className="block break-all text-left">{path}</span>
+    </details>
+  );
+}
+
 function MetricRows({ branch, extraRows = [] }) {
   const cost = branch.cost || {};
   const rows = [
@@ -23,7 +38,7 @@ function MetricRows({ branch, extraRows = [] }) {
     { label: 'Tokens in / out', value: `${fmtNum(cost.tokens_in)} / ${fmtNum(cost.tokens_out)}` },
     { label: 'USD', value: fmtUsd(cost.usd) },
     { label: 'Wall clock', value: fmtWallClock(cost.wall_clock_ms) },
-    { label: 'Final artifact', value: branch.final_artifact?.path || '—' },
+    { label: 'Final artifact', value: branch.final_artifact?.path ? <ArtifactPath path={branch.final_artifact.path} /> : '—' },
     ...extraRows,
   ];
   return (
@@ -31,7 +46,7 @@ function MetricRows({ branch, extraRows = [] }) {
       {rows.map((r, i) => (
         <div key={i} className="flex justify-between gap-2 text-[10px]">
           <span className="text-muted-foreground" title={r.title}>{r.label}</span>
-          <span className="font-mono text-right truncate" title={typeof r.value === 'string' ? r.value : undefined}>
+          <span className={typeof r.value === 'object' ? 'min-w-0' : 'font-mono text-right truncate'} title={typeof r.value === 'string' ? r.value : undefined}>
             {r.value}
           </span>
         </div>
@@ -79,9 +94,12 @@ export default function BranchComparePanel({
     );
   }
 
+  // A null snapshot means the text is to be read from the path (the contract), not that the branch produced nothing.
   const aSnap = branchA?.final_artifact?.snapshot;
   const bSnap = branchB?.final_artifact?.snapshot;
-  const bothHaveArtifact = !!aSnap && !!bSnap;
+  const bothHaveText = typeof aSnap === 'string' && typeof bSnap === 'string';
+  const noArtifact = onBranches(!branchA?.final_artifact, !branchB?.final_artifact);
+  const noText = onBranches(typeof aSnap !== 'string', typeof bSnap !== 'string');
 
   return (
     <div className="space-y-2 rounded border border-border p-2 bg-muted/10">
@@ -112,11 +130,12 @@ export default function BranchComparePanel({
         </div>
       </div>
       <div className="col-span-2">
-        {bothHaveArtifact ? (
+        {bothHaveText ? (
           <ArtifactDiff oldText={aSnap} newText={bSnap} />
         ) : (
           <div className="text-[10px] italic text-muted-foreground">
-            No artifact produced on {!aSnap && !bSnap ? 'either branch' : !aSnap ? 'branch A' : 'branch B'}.
+            {noArtifact ? `No artifact produced on ${noArtifact}.`
+              : `The artifact text of ${noText} was not kept, so the two cannot be compared here.`}
           </div>
         )}
       </div>

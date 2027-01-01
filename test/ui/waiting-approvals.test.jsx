@@ -8,8 +8,8 @@ import { WorkspaceProvider } from '../../src/contexts/WorkspaceContext.jsx';
 import { render as mount, screen, fireEvent, cleanup, waitFor, act } from '@testing-library/react';
 
 vi.mock('../../src/components/vision/useVisionStore.js', () => {
-  const s = { activeBuild: null, gates: new Map(), items: new Map(), recentErrors: [], resolveGate: null, iterationStates: new Map() };
-  return { useVisionStore: (sel) => (typeof sel === 'function' ? sel(s) : s) };
+  const s = { activeBuild: null, otherBuilds: [], gates: new Map(), items: new Map(), recentErrors: [], resolveGate: null, iterationStates: new Map() };
+  return { useVisionStore: (sel) => (typeof sel === 'function' ? sel(s) : s), builds: s };
 });
 
 const { resetFleetPoller } = await import('../../src/lib/fleetPoller.js');
@@ -19,7 +19,8 @@ const { resetNotifyState } = await import('../../src/components/cockpit/notify/u
 const { attentionSink } = await import('../../src/components/cockpit/subappHost.js');
 const { STRATUM_LABEL } = await import('../../src/components/cockpit/notify/gatePublishers.js');
 const { default: WhatLine } = await import('../../src/components/cockpit/what/WhatLine.jsx');
-const { OPEN_ALERTS_EVENT } = await import('../../src/components/cockpit/notify/NotifyChip.jsx');
+const { OPEN_ALERTS_EVENT, default: NotifyChip } = await import('../../src/components/cockpit/notify/NotifyChip.jsx');
+const { publishComposeGates, scopedLastBuild, COMPOSE_SOURCE } = await import('../../src/components/cockpit/notify/gatePublishers.js');
 const { default: NowDrawer } = await import('../../src/components/ribbon/now/NowDrawer.jsx');
 const { default: InboxDrawer } = await import('../../src/components/cockpit/notify/InboxDrawer.jsx');
 const { RoomFrame } = await import('../../src/overview/RoomFrame.jsx');
@@ -50,6 +51,35 @@ const publish = (rows) => { attentionSink.publish('stratum', rows); unpublish.pu
 beforeEach(() => { resetFleetPoller(); resetUnitIndex(); resetNotifyPoller(); resetNotifyState(); localStorage.clear(); });
 afterEach(() => { cleanup(); for (const fn of unpublish) fn(); unpublish = []; vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
+/**
+ * One Compose approval as server/vision-routes.js `openGate` records it, opened before a newer unrelated build that
+ * lib/build.js announced in the same project: the publisher keeps it out of the alerts, as an earlier approval.
+ */
+function publishEarlierApproval() {
+  const item = { id: 'item-export', type: 'feature', title: 'Export plan', lifecycle: { featureCode: 'EXPORT-1' } };
+  const gate = { id: 'flow-export:design_gate:1', flowId: 'flow-export', stepId: 'design_gate', round: 1, itemId: item.id,
+    artifact: 'docs/features/EXPORT-1/design.md', options: null, fromPhase: 'explore_design', policyMode: 'gate', toPhase: 'blueprint',
+    summary: null, comment: null, artifactSnapshot: null, status: 'pending', createdAt: '2026-12-20T09:00:00.000Z' };
+  const build = { featureCode: 'OTHER-1', flowId: 'flow-other', mode: 'feature', status: 'complete', startedAt: '2026-12-23T09:00:00.000Z' };
+  const lastBuild = scopedLastBuild({ activeBuild: build, activeBuildWorkspace: 'desk', buildHistory: [], buildHistoryWorkspace: 'desk' }, 'desk');
+  publishComposeGates(attentionSink, { gates: [gate], items: [item], connected: true, scope: 'desk', lastBuild });
+  unpublish.push(() => attentionSink.retire(COMPOSE_SOURCE));
+}
+
+// Day draws the line with its own landings, Dashboard with `separateLandings`.
+for (const [page, props] of [['Day', {}], ['Dashboard', { separateLandings: true }]]) {
+  it(`${page}: the count that names an earlier approval opens a list that holds it`, async () => {
+    server();
+    publishEarlierApproval();
+    render(<><WhatLine {...props} onOpenFleet={() => {}} onNavigate={() => {}} /><NotifyChip chipless /></>);
+    await waitFor(() => expect(you()).toMatch(/^1 needs you: .*Export plan/));
+    fireEvent.click(screen.getByTestId('what-count-you'));
+    const tray = screen.getByTestId('notify-tray');
+    expect(tray.textContent).toContain('Export plan');
+    expect(tray.textContent).not.toContain('Nothing open');
+  });
+}
+
 const day = () => render(<WhatLine onOpenFleet={() => {}} onNavigate={() => {}} />);
 const overview = (tab) => render(<FirstScreen search={`?view=first&tab=${tab}`} pollMs={0} />);
 const you = () => screen.getByTestId('what-count-you').textContent;
@@ -70,6 +100,21 @@ it('Day counts an open gate and groups review follow-ups separately, both reacha
   fireEvent.click(screen.getByTestId('what-count-you'));
   expect(opened).toHaveBeenCalledTimes(1);
   window.removeEventListener(OPEN_ALERTS_EVENT, opened);
+});
+
+it('beside a build that was cut off the line does not say nothing needs you, and opens where it goes on', async () => {
+  const { builds } = await import('../../src/components/vision/useVisionStore.js');
+  const go = vi.fn();
+  builds.activeBuild = { featureCode: 'BUG-1', flowId: 'f1', mode: 'bug', status: 'interrupted' };
+  try {
+    server();
+    render(<WhatLine onNavigate={go} />);
+    const line = await screen.findByTestId('what-cut-off');
+    expect(line.textContent).toBe('1 interrupted build waits for you');
+    expect(screen.getByTestId('what-line').textContent).not.toMatch(/Nothing needs you|No personal decisions/);
+    fireEvent.click(line);
+    expect(go).toHaveBeenCalledWith('dashboard');
+  } finally { builds.activeBuild = null; }
 });
 
 it('Day: a dismissed gate is quiet in the alerts but still waits', async () => {

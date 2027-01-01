@@ -4,9 +4,11 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge.jsx';
-import { wsFetch } from '../../lib/wsFetch.js';
+import { getWorkspaceId, wsFetch } from '../../lib/wsFetch.js';
 import { whenWords } from '../../lib/reviewWords.js';
-import { goBackWords, receiptRows, stateWords, stepWords, versionLine, versionWords } from '../../lib/releaseWords.js';
+import { checksOf, commitOnlyForStep, destinationName, saidSteps, readPackages, wentBackAt } from '../../../lib/release-destinations.js';
+import { approvalWords, otherFilesWords, otherReleaseFiles, partsWords, verifiedReleaseItems } from '../../../lib/release-items.js';
+import { checkWords, goBackWords, receiptRows, restoredWords, resultWords, stateWords, stepWords, thereWords, unseenWords, versionLine, versionWords, wentBackWords } from '../../lib/releaseWords.js';
 
 const muted = 'text-muted-foreground';
 const DOT = { recorded: 'bg-emerald-500', failed: 'bg-destructive', claimed: 'border border-amber-400', only_here: 'bg-amber-400', not_recorded: 'border border-border' };
@@ -17,12 +19,12 @@ function useReleaseRecord() {
   const [state, setState] = useState(null);
   const asked = useRef(0);
   const read = useCallback(async () => {
-    const mine = ++asked.current;
+    const mine = ++asked.current, workspace = getWorkspaceId();
     let next;
     try {
-      const res = await wsFetch('/api/release-record');
+      const res = await wsFetch('/api/release-record?destinations=1');
       const answer = await res.json();
-      if (!res.ok || !Array.isArray(answer?.packages)) throw new Error(answer?.error || `HTTP ${res.status}`);
+      if (!res.ok || workspace !== getWorkspaceId() || !readPackages(answer, workspace)) throw new Error(answer?.error || `HTTP ${res.status}`);
       next = { answer };
     } catch (error) {
       console.warn('[ReleaseRecord] the release record could not be read:', error.message);
@@ -52,18 +54,15 @@ function Receipt({ entry }) {
   );
 }
 
-const RESULT = { reviewed: ['No open findings', 'Findings open'], checks: ['Passed', 'Failed'], read_back: ['Answered as expected', 'Not the expected version'] };
-const resultWords = (step, { result, basis }) => (basis === 'claim' ? `Claimed: ${result === 'failed' ? 'failed' : 'done'}` : (RESULT[step] ?? ['Done', 'Failed'])[result === 'failed' ? 1 : 0]);
-
 function Entry({ step, entry, packaged }) {
-  const { result, at, by, environment, local, note, to, about } = entry;
+  const { result, at, by, environment, local, note, about } = entry;
   return (
     <li className="border-t border-border py-2 first:border-t-0" data-testid="release-entry">
       <p><span className={result === 'failed' ? 'font-medium text-destructive' : 'font-medium'}>{resultWords(step, entry)}</span>
         <span className={muted}> · {at ? whenWords(at) : 'time unknown'} · {by ?? 'nobody named'}{environment ? ` · ${environment}` : ''}</span></p>
-      {to && <p>Went back to {versionLine({ ...to, fingerprint: null }).replace(', no package recorded', '')}.</p>}
+      {step === 'rolled_back' && result === 'passed' && <p>{wentBackWords(entry)} {restoredWords(entry)}</p>}
       {local && step === 'deployed' && <p className="text-amber-400">On this computer only. Not a real deployment.</p>}
-      {packaged && about === 'commit' && ['deployed', 'installed', 'served', 'read_back', 'rolled_back'].includes(step) && <p className={muted}>This names the commit, not this package.</p>}
+      {packaged && about === 'commit' && <p className={muted}>This names the commit, not this package.</p>}
       {note && <p className={`break-words ${muted}`}>{note}</p>}
       <Receipt entry={entry} />
     </li>
@@ -83,7 +82,7 @@ function Steps({ version }) {
               className={`flex h-full w-full items-start gap-2 rounded border p-2 text-left ${open === s.step ? 'border-foreground' : 'border-border'}`}>
               <span aria-hidden="true" className={`mt-1 h-2 w-2 shrink-0 rounded-full ${DOT[s.state] ?? DOT.not_recorded}`} />
               <span className="min-w-0"><span className="block font-medium">{stepWords(s.step)}</span>
-                <span className={`block ${s.state === 'failed' ? 'text-destructive' : muted}`}>{stateWords(s)}</span></span>
+                <span className={`block ${s.state === 'failed' ? 'text-destructive' : muted}`}>{stateWords(s)}{commitOnlyForStep(version, s) && ' · Commit only'}</span></span>
             </button>
           </li>
         ))}
@@ -96,7 +95,65 @@ function Steps({ version }) {
 }
 
 // ---------------------------------------------------------------- 3. versions
-function Version({ version, first, candidate, inUse }) {
+/** Each destination on its own: a success at one says nothing about another. */
+function Destinations({ version }) {
+  if (!version.destinations?.length) return null;
+  return (
+    <ul className="mt-2 space-y-1" aria-label="Destinations of this version">
+      {version.destinations.map(d => (
+        <li key={d.environment ?? ''} data-testid="release-destination">
+          <span className="font-medium">{destinationName(d)}</span>
+          <span className={muted}> · {saidSteps(d).map(s => `${stepWords(s.step)}: ${thereWords(s, version.fingerprint)}`).join(', ')}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** What was tried at each destination, and whether going back from this version brought the service back. */
+function Tried({ version }) {
+  const rows = (version.destinations ?? []).map(d => ({ name: destinationName(d), checks: checksOf(d, Boolean(version.fingerprint)), back: wentBackAt(d) }))
+    .filter(({ checks, back }) => checks.length || back);
+  const unseen = unseenWords(rows.flatMap(({ checks }) => checks));
+  return rows.length ? (
+    <div className="mt-2" data-testid="release-tried">
+      {rows.map(({ name, checks, back }) => <React.Fragment key={name}>
+        {!!checks.length && <p>Checked at {name}. {checks.map(checkWords).join(' · ')}</p>}
+        {back && <p>{name}: {wentBackWords(back)} {restoredWords(back)}</p>}
+      </React.Fragment>)}
+      {unseen && <p className={muted}>{unseen}</p>}
+    </div>
+  ) : null;
+}
+
+/** Only what is proved to be inside this package. Everything else stays unknown. */
+function Contents({ version, workspaceId }) {
+  if (!version.fingerprint) return null;
+  const items = verifiedReleaseItems(version, workspaceId), others = otherReleaseFiles(version, workspaceId);
+  const saved = version.steps.find(s => s.step === 'packed')?.entries.some(e => e.receipt?.itemization);
+  if (!items.length) return saved
+    ? <p className="mt-2 text-amber-400">The saved list of changes does not match this package record. Nothing in it counts as proved.</p>
+    : <p className={`mt-2 ${muted}`}>Contents unknown. No change is proved to be in this package.</p>;
+  return (
+    <div className="mt-2" data-testid="release-contents">
+      <p className="font-medium">Proved in this package</p>
+      <ul>{items.map(item => <li key={`${item.project}:${item.feature}:${item.repository}:${item.reviewed}`}>
+        {item.feature} <span className={muted}>· {item.project} · {item.repository} · reviewed {item.reviewed.slice(0, 7)} · landed {item.landed.slice(0, 7)} · {partsWords(item.parts)}</span>
+        {item.approval && <span className="block text-amber-400">{approvalWords(item.approval)}</span>}
+      </li>)}</ul>
+      {others && (others.total === 0 ? <p className={muted}>{otherFilesWords(others)}.</p> : (
+        <details className={muted}>
+          <summary className="cursor-pointer">{otherFilesWords(others)}</summary>
+          <ul aria-label="Files no listed review covers" className="pl-4 font-mono">{others.names.map(name => <li key={name}>{name}</li>)}</ul>
+          {others.total > others.names.length && <p>{others.total - others.names.length} more, not named in the record.</p>}
+        </details>
+      ))}
+      <p className={muted}>Other changes are unknown.</p>
+    </div>
+  );
+}
+
+function Version({ version, workspaceId, first, candidate, inUse }) {
   const words = versionWords(version);
   const goneBackFrom = !version.running && !inUse && version.steps.some(s => s.step === 'rolled_back' && s.entries.some(e => e.result === 'passed'));
   return (
@@ -109,7 +166,12 @@ function Version({ version, first, candidate, inUse }) {
           {inUse && !version.running && <Badge variant="secondary" className="text-[10px]">In use</Badge>}
           {version.running && <Badge variant="secondary" className="text-[10px]">Running now</Badge>}
         </summary>
-        <div className="mt-2"><Steps version={version} /></div>
+        <div className="mt-2">
+          <Steps version={version} />
+          <Destinations version={version} />
+          <Tried version={version} />
+          <Contents version={version} workspaceId={workspaceId} />
+        </div>
       </details>
     </li>
   );
@@ -120,11 +182,11 @@ function GoBack({ target }) {
   return <p data-testid="release-go-back">Version to go back to: <strong>{versionLine({ ...target, fingerprint: null }).replace(', no package recorded', '')}</strong>. <span className={muted}>{goBackWords(target)}</span></p>;
 }
 
-function Package({ entry, titled }) {
+function Package({ entry, workspaceId, titled }) {
   return (
     <section className="mt-3 first:mt-0" data-testid="release-package">
       {titled && <h4 className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{entry.name ?? 'Name of the package unknown'}</h4>}
-      <ul className="space-y-2">{entry.versions.map((version, i) => <Version key={version.id} version={version} first={i === 0} candidate={version.id === entry.candidate} inUse={version.id === entry.inUse} />)}</ul>
+      <ul className="space-y-2">{entry.versions.map((version, i) => <Version key={version.id} version={version} workspaceId={workspaceId} first={i === 0} candidate={version.id === entry.candidate} inUse={version.id === entry.inUse} />)}</ul>
       {entry.more > 0 && <p className={`mt-2 ${muted}`}>{entry.more} older not listed.</p>}
       <div className="mt-2"><GoBack target={entry.goBackTo} /></div>
     </section>
@@ -142,11 +204,11 @@ function Running({ running }) {
 function Body({ state }) {
   if (!state) return <p role="status" className={muted}>Reading the release record…</p>;
   if (state.failed) return <p className="text-destructive">The release record is unavailable. Nothing is known about releases right now.</p>;
-  const { packages, running } = state.answer;
+  const { packages, running, workspaceId } = state.answer;
   return (
     <div className="space-y-2">
       <Running running={running} />
-      {packages.length ? packages.map(entry => <Package key={entry.name} entry={entry} titled={Boolean(entry.name)} />) : <p className={muted}>No version is recorded yet.</p>}
+      {packages.length ? packages.map(entry => <Package key={entry.name} entry={entry} workspaceId={workspaceId} titled={Boolean(entry.name)} />) : <p className={muted}>No version is recorded yet.</p>}
       <p className={muted}>A release is complete only after the deployed version was read back.</p>
     </div>
   );

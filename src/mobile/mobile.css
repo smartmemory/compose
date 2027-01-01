@@ -1246,6 +1246,13 @@
   color: var(--m-text-dim);
 }
 
+/* The copy of a build is text in lines, not a row: a long folder path would squeeze its badge to one letter. */
+.m-build-copy {
+  padding: 8px var(--m-pad);
+  font-size: 12px;
+  color: var(--m-text-dim);
+}
+
 .m-build-card-mode {
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -1837,6 +1844,8 @@
 .m-fleet-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto; min-width: 0; }
 .m-fleet-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; flex-shrink: 0; }
 .m-fleet-note { font-size: 12px; color: var(--m-text-dim); overflow-wrap: anywhere; }
+/* An owner question is read in full on the phone: it wraps where the other fleet rows are cut. */
+[data-testid="fleet-owner"] .m-fleet-text { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
 .m-fleet-list { display: flex; flex-direction: column; gap: 6px; }
 
 .m-idea-search { display: flex; align-items: center; gap: var(--m-pad); }

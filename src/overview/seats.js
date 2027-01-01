@@ -40,6 +40,7 @@ export function seatRows(bars, now = Date.now()) {
     return {
       key: id ?? 'row-' + i + '-' + b.name,
       title: id ?? b.name,
+      ...(b.vendor && { vendor: b.vendor }),
       label: id && b.name && b.name !== id ? b.name : null,
       fiveH: windowOf(b.fiveH, now),
       sevenD: windowOf(b.sevenD, now),

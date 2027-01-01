@@ -26,6 +26,7 @@ import { useShownGateScope, captureGateRef, refusalNow, decisionOpts } from './s
 import WhatLine from '../cockpit/what/WhatLine.jsx';
 import ProjectNews from '../cockpit/what/ProjectNews.jsx';
 import { itemTitle } from '../../../lib/item-record.js';
+import { gateItemFinder } from '../roadmap/reader/decisionPaths.js';
 import { useWorkspace } from '../../contexts/WorkspaceContext.jsx';
 import { useRead } from '../roadmap/reader/useReader.js';
 
@@ -118,7 +119,7 @@ function ActiveAgents({ spawnedAgents, activeBuild, sessionState, agentActivity 
   );
 }
 
-function PendingGates({ gates, allGates, items, onResolveGate }) {
+function PendingGates({ gates, allGates, itemOf, onResolveGate }) {
   const confirmWithReason = useConfirmWithReason(); // COMP-COCKPIT-6
   // Fix r3 (delta 2 H1): each decision names the workspace of the gate shown when it was opened (gateDecision.js).
   const shown = useShownGateScope();
@@ -148,7 +149,7 @@ function PendingGates({ gates, allGates, items, onResolveGate }) {
   return (
     <div className="space-y-2">
       {gates.map(gate => {
-        const item = items.find(i => i.id === gate.itemId);
+        const item = itemOf(gate);
         const completeness = gate.artifactAssessment?.completeness;
         return (
           <div key={gate.id} className="px-3 py-2 rounded border border-border bg-muted/30">
@@ -182,7 +183,11 @@ function PendingGates({ gates, allGates, items, onResolveGate }) {
                 <Button
                   variant="outline" size="sm"
                   className="h-6 text-[10px] gap-1 text-amber-400 border-amber-400/30 hover:bg-amber-400/10"
-                  onClick={() => decide(gate.id, captureGateRef(shown, gate.id), 'revised')}
+                  onClick={async () => {
+                    const ref = captureGateRef(shown, gate.id); // captured at open, not at confirm
+                    const reason = await confirmWithReason({ title: 'Send this work back?', label: 'What should change? (required)', check: () => refusalNow(ref) });
+                    if (reason) await decide(gate.id, ref, 'revised', reason);
+                  }}
                 >
                   Revise
                 </Button>
@@ -244,6 +249,8 @@ export default function DashboardView({
 }) {
   const homeItems = allItems ?? items;
   const homeGates = allGates ?? gates;
+  // Approvals are placed against every item, so a phase filter never makes two items with one code look like one.
+  const itemOf = useMemo(() => gateItemFinder(homeItems), [homeItems]);
   const otherBuilds = useVisionStore((s) => s.otherBuilds);
   const { work } = useBuildWork();
   const sections = useMemo(() => {
@@ -279,10 +286,10 @@ export default function DashboardView({
       const featureItemIds = new Set(
         items.filter(i => i.featureCode === featureCode || i.lifecycle?.featureCode === featureCode).map(i => i.id),
       );
-      pg = pg.filter(g => featureItemIds.has(g.itemId));
+      pg = pg.filter(g => featureItemIds.has(itemOf(g)?.id));
     }
     return pg;
-  }, [gates, items, featureCode]);
+  }, [gates, items, itemOf, featureCode]);
 
   // C9-G03-4: an empty tracker is not an empty project while the roadmap has entries, or cannot be read.
   const workspaceId = useWorkspace()?.workspace?.id ?? null;
@@ -451,7 +458,7 @@ export default function DashboardView({
             </span>
           )}
         </div>
-        <PendingGates gates={pendingGates} allGates={gates} items={items} onResolveGate={onResolveGate} />
+        <PendingGates gates={pendingGates} allGates={gates} itemOf={itemOf} onResolveGate={onResolveGate} />
       </div>
 
       {/* COMP-UI-DROP-FIRST-1 item 3 (audit #54): no "Compose agent sessions" box; it only ever said "No sessions yet". */}

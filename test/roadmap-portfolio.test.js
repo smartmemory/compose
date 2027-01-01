@@ -193,6 +193,41 @@ test('workspace and project locations do not follow symlinks or share record dir
   assert.throws(() => capture(root), /Invalid resource location/);
 });
 
+test('a listed product without a roadmap folder is named on the pages, keeps the others and still refuses a start', async (t) => {
+  const { root, write } = workspace(t);
+  const listed = structuredClone(config);
+  listed.products.push({ id: 'forge', name: 'Forge', root: 'forge' });
+  const whole = capture(root, { showAbsent: true }).data;
+  assert.equal(whole.revision, capture(root).data.revision, 'with every folder there, both reads are the same plan');
+  assert.deepEqual(whole.skipped, []);
+  write('.compose/roadmap-portfolio.json', listed);
+  for (const folder of [null, 'forge', 'forge/docs']) {
+    if (folder) mkdirSync(join(root, folder));
+    assert.throws(() => capture(root), { code: 'ENOENT' });
+    const { data, recordVersions } = capture(root, { showAbsent: true });
+    assert.deepEqual(data.features.map((row) => row.id).sort(), ['api:BASE-1', 'engine:BASE-1', 'ui:SHIP-1']);
+    assert.equal(data.portfolio.projects.find((p) => p.id === 'forge').absent, true);
+    assert.equal(data.portfolio.projects.some((p) => p.id !== 'forge' && p.absent), false);
+    assert.deepEqual(data.skipped.map((row) => row.id), ['forge']);
+    assert.match(data.skipped[0].reason, /listed, but its roadmap folder does not exist/);
+    assert.ok([...recordVersions].some(([file, stamp]) => stamp === null && file.includes('forge')), 'the folder that appears ends the reading');
+  }
+  mkdirSync(join(root, 'forge/docs/features'));
+  assert.equal(capture(root, { showAbsent: true }).data.portfolio.projects.some((p) => p.absent), false);
+  rmSync(join(root, 'forge'), { recursive: true });
+  symlinkSync(join(root, 'nowhere'), join(root, 'forge'));
+  assert.throws(() => capture(root, { showAbsent: true }), 'a broken link is unreadable, not absent');
+});
+
+test('work that needs an item of the absent product is held, independent work is not', (t) => {
+  const { root } = workspace(t);
+  rmSync(join(root, 'engine'), { recursive: true });
+  const rows = capture(root, { showAbsent: true }).data.features;
+  const row = (id) => rows.find((r) => r.id === id);
+  assert.ok(row('ui:SHIP-1').linkFaults?.length, 'its prerequisite is in the folder that is not there');
+  assert.equal(row('api:BASE-1').linkFaults, undefined);
+});
+
 test('a migration preview pins the source project, destination, resource membership and other plans', (t) => {
   const { root, write } = workspace(t);
   const [ui, api, engine] = plans();

@@ -6,6 +6,18 @@
 
 **PLANNED** · Starts after [COMP-V21-2](../COMP-V21-2/plan.md) and [COMP-V21-PROPOSAL](../COMP-V21-PROPOSAL/plan.md) and [COMP-V21-WAVES](../COMP-V21-WAVES/plan.md).
 
+Private implementation began with reviewed plan persistence and approval replay in `5d4d403`. The comparison and history controls followed in `129726c`. The interruption checks below and installed verification remain separate.
+
+Approving a plan starts no work. Starting from an approved plan is not connected. Plan review says so at the place of the Approve button, on an unconfirmed approval, in the receipt and on a computer without roadmap permission (commit `199a95a`).
+
+## Backend sequence
+
+[Replanning and recovery](backend.md) (new) · [Service draft](replan-contract.json) (new) · [Illustrative revision and attempt](example.json) (new)
+
+- [ ] A and C can begin independently. Prove the difference between a member and its scheduled place. Rehearse recovery of one unanswered request without starting another worker.
+- [ ] B follows A. Approve a single owner revision with durable replay. D connects B and C after current admission and start authorization can both be proved.
+- [ ] Verify the [nine interruption cases](backend.md#crash-and-retry-matrix) before claiming integrated acceptance. Pass the approved attempt and result to [delivery](../COMP-V21-3/plan.md#itemized-release-evidence) for its later verification. The plan and example grant no new authority.
+
 ## Implementation and acceptance
 
 Use the [G1 projection](../COMP-V21-GRAPH/plan-contract.json) (existing draft) and the [execution contract](../COMP-WORK-CONTROL-1/execution-contract.json) (existing).

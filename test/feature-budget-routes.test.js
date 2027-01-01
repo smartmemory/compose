@@ -10,6 +10,9 @@ import express from 'express';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
+import { recordOfFeature, takeLatestPlace } from '../lib/build-record.js';
+import { clearStopRequest, noteStopRequest } from '../lib/build-stop.js';
 import { recordIteration } from '../lib/budget-ledger.js';
 import { appendEvent } from '../lib/dispatch-ledger.js';
 import { SettingsStore } from '../server/settings-store.js';
@@ -205,4 +208,100 @@ describe('what happens at the limit is a rule of the project', () => {
     assert.equal((await call('PATCH', '/api/settings', { budget: { at_ceiling: 'stop' } })).status, 200);
     assert.equal((await read()).money.atCeiling, 'stop');
   });
+});
+
+describe('the feature attempt seen with a limit', () => {
+  const run = (dataDir, flowId, featureCode = 'BUD-1', status = 'limit_reached') => takeLatestPlace(dataDir,
+    { featureCode, flowId, mode: 'feature', status, startedAt: '2026-12-15T00:00:00Z', specPath: 'build.stratum.yaml' },
+    { stampPid: false });
+
+  test('changing and removing a limit stays with the paused feature beside a newer build, including after restart', async () => {
+    const { dataDir, root, read, set, call } = await serve();
+    run(dataDir, 'run-one');
+    const before = await read();
+    assert.deepEqual(before.attempt, { flowId: 'run-one', status: 'limit_reached', mode: 'feature', startedAt: '2026-12-15T00:00:00Z' });
+    valid(schema('feature-budget'), before);
+    run(dataDir, 'other', 'BUD-2', 'running');
+    const raise = await set(9, 0, { expectedAttempt: before.attempt });
+    assert.equal(raise.status, 200);
+    assert.deepEqual(raise.body.attempt, before.attempt);
+    assert.equal(raise.body.money.ceiling.usd, 9);
+    const remove = await call('DELETE', '/api/lifecycle/budget/ceiling', { featureCode: 'BUD-1', revision: 1, expectedAttempt: before.attempt });
+    assert.equal(remove.status, 200);
+    const again = await (await serve({ root })).read();
+    assert.equal(again.money.ceiling, null);
+    assert.equal(again.money.revision, 2);
+    assert.deepEqual(again.attempt, before.attempt);
+    assert.equal(recordOfFeature(dataDir, 'BUD-2').flowId, 'other');
+  });
+
+  test('a changed attempt refuses the edit and removal even when the limit revision matches', async () => {
+    const { dataDir, read, set, call } = await serve();
+    const noBuild = await read();
+    assert.equal(noBuild.attempt, null);
+    run(dataDir, 'run-one');
+    const missed = await set(3, 0, { expectedAttempt: noBuild.attempt });
+    assert.equal(missed.status, 409);
+    assert.equal(missed.body.budget.attempt.flowId, 'run-one');
+    const current = await set(3, 0, { expectedAttempt: missed.body.budget.attempt });
+    assert.equal(current.status, 200);
+    run(dataDir, 'run-two');
+    for (const method of ['PUT', 'DELETE']) {
+      const result = await call(method, '/api/lifecycle/budget/ceiling', {
+        featureCode: 'BUD-1', revision: 1, usd: 8, expectedAttempt: current.body.attempt,
+      });
+      assert.equal(result.status, 409);
+      assert.equal(result.body.code, 'BudgetAttemptChanged');
+      assert.equal(result.body.budget.attempt.flowId, 'run-two');
+      assert.equal(result.body.budget.money.ceiling.usd, 3);
+    }
+    const paused = await read();
+    run(dataDir, 'run-two', 'BUD-1', 'running');
+    assert.equal((await set(7, 1, { expectedAttempt: paused.attempt })).status, 409);
+    const saved = await read();
+    assert.equal(saved.money.revision, 1);
+    assert.equal(saved.money.changes.length, 1);
+    assert.equal(saved.attempt.status, 'running');
+  });
+});
+
+test('a limit edit cannot follow a substituted run without a fresh reading', async () => {
+  const { set, dataDir, read } = await serve();
+  const seen = { flowId: 'first', mode: 'bug', startedAt: '2026-12-12T16:00:00Z', status: 'limit_reached' };
+  takeLatestPlace(dataDir, { ...seen, featureCode: 'BUD-1', flowId: 'second' }, { stampPid: false });
+  const result = await set(6, 0, { expectedAttempt: seen });
+  assert.equal(result.status, 409);
+  assert.equal((await read()).money.ceiling, null);
+});
+
+test('a revision-only editor can change a limit without a build but cannot update an unseen active run', async () => {
+  const { dataDir, set, remove, read } = await serve();
+  assert.equal((await set(4, 0)).status, 200);
+  takeLatestPlace(dataDir, { featureCode: 'BUD-1', mode: 'feature', flowId: 'test-budget-unseen',
+    status: 'running', startedAt: '2026-12-11T00:00:00Z' }, { stampPid: false });
+  assert.equal((await set(12, 1)).status, 409);
+  assert.equal((await remove(1)).status, 409);
+  const budget = await read();
+  assert.equal(budget.money.ceiling.usd, 4);
+  assert.equal(budget.money.revision, 1);
+});
+
+test('the attempt reads as Builds shows it: a paused run with an open stop and one whose program is gone are not offered', async () => {
+  const { dataDir, set, read } = await serve();
+  const gone = spawnSync(process.execPath, ['-e', '']).pid;
+  const record = { featureCode: 'BUD-1', mode: 'feature', flowId: 'run-one', pid: gone, startedAt: '2026-12-15T00:00:00Z' };
+  takeLatestPlace(dataDir, { ...record, status: 'limit_reached' }, { stampPid: false });
+  const paused = (await read()).attempt;
+  assert.equal(paused.status, 'limit_reached');
+
+  noteStopRequest(dataDir, record);
+  assert.equal((await read()).attempt, null);
+  const late = await set(9, 0, { expectedAttempt: paused });
+  assert.deepEqual([late.status, late.body.code, late.body.budget.attempt], [409, 'BudgetAttemptChanged', null]);
+  clearStopRequest(dataDir, record);
+  assert.deepEqual((await read()).attempt, paused);
+
+  takeLatestPlace(dataDir, { ...record, status: 'running' }, { stampPid: false });
+  assert.equal((await read()).attempt, null);
+  assert.equal((await read()).money.revision, 0);
 });

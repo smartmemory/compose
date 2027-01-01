@@ -7,7 +7,7 @@
  */
 import React from 'react';
 import { optionsOf, recommendedOf } from '../../../lib/ask-options.js';
-import { unitLabel } from '@/lib/unitLabel.js';
+import { questionUnit } from '@/lib/unitLabel.js';
 import { useUnitIndex } from '@/lib/useUnitIndex.js';
 import EntityLink from './EntityLink.jsx';
 
@@ -31,11 +31,11 @@ function sinceWords(row, age, now) {
   return `waiting ${waitedWords(Math.max(0, now - at) / 1000)}, since ${day}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export default function AskFacts({ row, age, answered = false, others = [], now = Date.now(), unknown = 'What it holds up was not recorded' }) {
-  const units = useUnitIndex();
-  const label = row.unit ? unitLabel(row.unit, units.data) : null;
+export default function AskFacts({ row, project, elsewhere, age, answered = false, others = [], now = Date.now(), unknown = 'What it holds up was not recorded' }) {
+  const units = useUnitIndex(project);
+  const label = row.unit ? questionUnit(row.unit, units, project, elsewhere) : null;
   const name = label ? (label.title ? `${label.title} (${label.code})` : label.code) : row.holds ?? null;
-  const held = row.unit ? <EntityLink kind="unit" id={row.unit} label={name} className="text-[length:inherit]" /> : name;
+  const held = label?.link ? <EntityLink kind="unit" id={row.unit} label={name} className="text-[length:inherit]" /> : name;
   const options = optionsOf(row);
   const pick = recommendedOf(options, row.default);
   const cls = 'mt-0.5 break-words text-[11px] text-muted-foreground';
@@ -54,7 +54,7 @@ export default function AskFacts({ row, age, answered = false, others = [], now 
   return (
     <div data-testid="ask-facts" className={cls}>
       {row.matchCount > 1 ? <>{held} · {row.matchCount} matching tasks. No specific attempt is linked.</> :
-        name ? <>Holds up {held}</> : unknown}
+        label && !label.link ? <>Recorded task · {held}</> : name ? <>Holds up {held}</> : unknown}
       {' · '}{sinceWords(row, age, now)}
       {pick ? <> · <span className="font-medium text-foreground">Recommended: {pick}</span></> : options.length > 0 && ' · No recommendation was given'}
     </div>

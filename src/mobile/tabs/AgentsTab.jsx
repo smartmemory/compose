@@ -13,11 +13,16 @@ import { notLoadedWords } from '../../lib/sourceWords.js';
  * useLiveAgents and useInteractiveSession remain local.
  */
 export default function AgentsTab({ gates = [], items = [], gatesLoading = false, gatesError, resolveGate }) {
-  const { agents, loading: agentsLoading, error: agentsError, refetch: refetchAgents } = useLiveAgents();
+  const { agents, loading: agentsLoading, error: agentsError, offline, asOf, refetch: refetchAgents } = useLiveAgents();
   const session = useInteractiveSession();
 
   const [activeAgent, setActiveAgent] = useState(null);
   const [activeGate, setActiveGate] = useState(null);
+
+  // The open page shows the agent as the list last read it, not as it was when tapped. A running agent is always listed,
+  // so one that a complete read no longer has is not running any more.
+  const listedAgent = activeAgent && agents.find((a) => (a.agentId || a.id) === (activeAgent.agentId || activeAgent.id) && a.attemptId === activeAgent.attemptId);
+  const shownAgent = activeAgent && (listedAgent ?? (agentsLoading || agentsError ? activeAgent : { ...activeAgent, status: 'ended' }));
 
   const itemOf = (gate) => items.find((row) => row.id === gate.itemId);
   const currentGate = activeGate && gates.find(g => g.id === activeGate.id);
@@ -77,7 +82,7 @@ export default function AgentsTab({ gates = [], items = [], gatesLoading = false
       </div>
 
       {activeAgent && (
-        <AgentDetailView agent={activeAgent} onClose={() => setActiveAgent(null)} />
+        <AgentDetailView agent={shownAgent} offline={offline} asOf={asOf} onClose={() => setActiveAgent(null)} />
       )}
       {activeGate && (
         <GatePromptSheet

@@ -1,0 +1,8 @@
+.attempt-steps { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.attempt-steps ol { margin: 6px 0; padding-left: 22px; list-style: decimal; }
+.attempt-steps li + li { margin-top: 5px; }
+.attempt-steps small { display: block; font-size: 12px; color: var(--muted-foreground); }
+.attempt-steps .attempt-line { display: flex; justify-content: space-between; gap: 2px 8px; flex-wrap: wrap; align-items: baseline; }
+.attempt-steps .attempt-line span + span { font-size: 12px; }
+.attempt-steps .attempt-price-track { margin-block: 4px; background: color-mix(in srgb, currentColor 9%, transparent); }
+.attempt-steps .attempt-price-bar { height: 4px; background: currentColor; border-radius: 1px; }

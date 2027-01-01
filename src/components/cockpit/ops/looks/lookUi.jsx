@@ -31,7 +31,15 @@ export const linkOutline = (item) => (item.linkState === 'unknown' ? 'border bor
  * state colours read dimmer than the accepted preview.
  */
 export const NOTCH_PX = 3;
-export const NOTCH_CLIP = `polygon(0 0, calc(100% - ${NOTCH_PX}px) 0, 100% ${NOTCH_PX}px, 100% 100%, 0 100%)`;
+/**
+ * Only the corner is cut: the polygon runs REACH_PX outside the square everywhere else, so the selected outline and the
+ * keyboard focus ring, both drawn outside it, are painted (a clip at the square's own edge removed them, 016/019).
+ */
+const REACH_PX = 6;
+const OUT = `-${REACH_PX}px`;
+const PAST = `calc(100% + ${REACH_PX}px)`;
+const CUT = `calc(100% - ${NOTCH_PX}px)`;
+export const NOTCH_CLIP = `polygon(${OUT} ${OUT}, ${CUT} ${OUT}, ${CUT} 0, 100% ${NOTCH_PX}px, ${PAST} ${NOTCH_PX}px, ${PAST} ${PAST}, ${OUT} ${PAST})`;
 /** Board's round dot is too small for a 3px cut to show on its curve, so its notch takes the top-right quarter. */
 export const DOT_NOTCH_CLIP = 'polygon(0 0, 50% 0, 100% 50%, 100% 100%, 0 100%)';
 export const linkMark = (item) => (item.linkState === 'unlinked' ? { clipPath: NOTCH_CLIP } : {});

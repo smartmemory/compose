@@ -50,7 +50,8 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== self.location.origin) return;
 
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/ws/')) {
-    e.respondWith(fetch(req).catch(() => new Response('', { status: 503 })));
+    // The mark tells the page that nothing answered, as opposed to a server that answered 503.
+    e.respondWith(fetch(req).catch(() => new Response('', { status: 503, headers: { 'x-compose-unreached': '1' } })));
     return;
   }
 

@@ -1,7 +1,10 @@
+import { OriginalExecutorCheck, VerifiedWorker } from '../ReviewedStart.jsx';
+import StartDetails from '../StartDetails.jsx';
 import LaunchReview from '../LaunchReview.jsx';
 import StartedJobs from '../StartedJobs.jsx';
 import React, { useEffect, useState } from 'react';
 import { entryName, fetchLaunchables, fetchPlan, groupEntries, launchPlanned } from '../../lib/launchScope.js';
+import { pickerResult } from '../../lib/reviewedStart.js';
 import { getWorkspaceId } from '../../lib/wsFetch.js';
 import { LaunchRecovery, ReceiptFinder, useLaunchRecovery } from '../LaunchRecovery.jsx';
 import { useEscapeBack } from '../../lib/useEscapeBack.js';
@@ -21,7 +24,9 @@ const LABEL = 'text-[10px] font-medium uppercase tracking-wider text-muted-foreg
 
 const ENDS = { 'given up': 'somebody looked and said so', 'never started': 'the launcher gave no answer and nothing runs', ended: 'it ran to its end', stopped: 'it was stopped', failed: 'it ended with an error' };
 /** How the last start ended, for a unit that can be tried again. */
-function lastTry({ attempt, end, at, handedIn }) {
+function lastTry({ attempt, end, at, handedIn, of }) {
+  if (end === 'refused') return `Try ${attempt}. The executor refused request ${of} before the job started.`;
+  if (end === 'cancelled') return `Try ${attempt}. The executor confirmed that request ${of} was canceled.`;
   return `Try ${attempt}. The last start (${new Date(at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}) does not run any more: ${ENDS[end] ?? 'it left no result'}.`
     + (handedIn ? ' It handed in a result: look at that first.' : '');
 }
@@ -113,7 +118,7 @@ function ConfirmView({ entry, plan, busy, onLaunch, onBack }) {
           <React.Fragment key={k}><dt className="text-muted-foreground">{label}</dt><dd className="text-foreground font-mono break-all" data-testid={`launch-word-${k}`}>{plan.words[k]}</dd></React.Fragment>
         ))}
       </dl>
-      {plan.words?.retry ? <div className="text-[10px] text-foreground" data-testid="launch-confirm-retry">{lastTry(plan.words.retry)} The new try is a job of its own. The old one and its report stay.</div> : null}
+      {plan.words?.retry ? <div className="text-[10px] text-foreground" data-testid="launch-confirm-retry">{lastTry(plan.words.retry)} {plan.words.retry.end === 'refused' ? 'This start needs its own approval.' : 'The new try is a job of its own. The old one and its report stay.'}</div> : null}
       <LaunchReview words={plan.words} />
       {plan.request && <div className="text-xs break-all">Request {plan.request}</div>}
       <CadenceTime reading={plan.entry?.cadence ?? entry.cadence} />
@@ -127,16 +132,24 @@ function ConfirmView({ entry, plan, busy, onLaunch, onBack }) {
   );
 }
 
-function ResultView({ entry, result, onBack, onClose }) {
+function ResultView({ entry, result, checked, onBack, onClose, onLink }) {
   const [live, setLive] = useState(false);
   if (result.ok) {
+    const receipt = {...result,state:'accepted',job:result.job.label,mark:result.job.mark};
+    const details = checked && (result.planLinkPending || result.jobResult || result.jobResultUnavailable);
     return (
       <div className="space-y-1.5" data-testid="launch-result-ok">
         <div className="text-[11px] text-foreground">Launcher accepted <span className="font-mono">{result.job.label}</span></div>
         <div className="text-[10px] text-muted-foreground">{[result.job.session && `session ${result.job.session}`, result.job.account && `on ${result.job.account}`].filter(Boolean).join(' · ')}</div>
         {result.job.briefSha256 && <p className="text-xs break-all">Brief verified · <code>{result.job.briefSha256}</code></p>}
         {result.job.mark && <p className="text-xs break-all">Launch mark · {result.job.mark}</p>}
-        <p className="text-[11px] text-muted-foreground">The exact execution attempt is still unverified. The unit record can include other attempts.</p>
+        {details ? <>
+          <p role="status"><VerifiedWorker workspace={result.workspace} receipt={receipt} /></p>
+          <OriginalExecutorCheck workspace={result.workspace} receipt={receipt} onAnswer={onLink} />
+        </> : <p className="text-[11px] text-muted-foreground">{checked
+          ? 'Original worker verified for this checked start. That does not show its current progress.'
+          : 'The exact execution attempt is still unverified. The unit record can include other attempts.'}</p>}
+        {checked && <StartDetails workspace={result.workspace} receipt={receipt} />}
         <button type="button" className={BTN} onClick={() => setLive(!live)} aria-expanded={live} data-testid="launch-live-toggle">{live ? 'Hide' : 'Show'} unit record</button>
         {live ? <div className="max-h-64 overflow-y-auto"><UnitRecord id={entry.id} /></div> : null}
         <div className="flex justify-end"><button type="button" className={BTN} onClick={onClose} data-testid="launch-close">Close</button></div>
@@ -188,10 +201,14 @@ function FiledWork({workspace, api, onClose}) {
       return;
     }
     setBusy(true);
-    const item = recovery.remember({ request:plan.request, feature:plan.feature, unit:entry.id, expires:plan.expires });
+    const item = recovery.remember({ request:plan.request, feature:plan.feature, unit:entry.id, expires:plan.expires, reviewedStart:Boolean(plan.words?.capacity) });
     let outcome;
     try { outcome = await api.launchPlanned(entry, plan.planHash); }
     catch { outcome = { error:'No launch response received.' }; }
+    if (plan.words?.capacity && (outcome?.ok || outcome?.refusal) &&
+        (getWorkspaceId() !== plan.workspace || !pickerResult(outcome, plan))) {
+      outcome = { error: 'The answer does not confirm this start. Check the original request before trying again.' };
+    }
     if (item) {
       if (outcome.ok || outcome.refusal || outcome.notSubmitted) recovery.clear(item);
       else recovery.check(item);
@@ -204,7 +221,9 @@ function FiledWork({workspace, api, onClose}) {
   return <>
     <LaunchRecovery recovery={recovery} onDismiss={reread} settled={list?.settled} outcomes={list?.outcomes} entries={list?.entries} />
     {!entry && workspace && <ReceiptFinder recovery={recovery} />}
-    {result ? <ResultView entry={entry} result={result} onBack={back} onClose={() => onClose?.()} />
+    {result ? <ResultView entry={entry} result={result} checked={Boolean(plan?.words?.capacity)}
+        onLink={answer => setResult(current => current?.request === result.request
+          ? {...current,planLinkPending:answer.planLinkPending,jobResult:answer.jobResult,jobResultUnavailable:answer.jobResultUnavailable} : current)} onBack={back} onClose={() => onClose?.()} />
       : entry ? <ConfirmView entry={entry} plan={plan} busy={busy} onLaunch={launch} onBack={back} />
         : <><StartedJobs onStopped={reread} /><PickView list={list} onChoose={choose} recovery={recovery} /></>}
   </>;

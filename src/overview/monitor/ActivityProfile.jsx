@@ -1,10 +1,10 @@
 // Monitor owns a time selection. Flow opens its own receipts for those instants.
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, ChevronLeft, ChevronRight, RotateCcw, X } from 'lucide-react';
 import { monitorLocation, monitorScope, withMonitor } from '../../../lib/monitor-location.js';
 import { useUnitIndex, refreshUnitIndex } from '../../lib/useUnitIndex.js';
 import { useWorkspace } from '../../contexts/WorkspaceContext.jsx';
-import { newsAfter } from '../../components/cockpit/what/whatRules.js';
+import { monitorVisit, newsAfter } from '../../components/cockpit/what/whatRules.js';
 import { useVisit } from '../../components/cockpit/what/useVisit.js';
 import ExpandVisual from '../../components/ExpandVisual.jsx';
 import { useSuiteSearch } from '../destinations.js';
@@ -12,6 +12,7 @@ import { visitFlow } from '../activity/visit.js';
 import { dayKey, daysEnding, inspectIndex, kinds, labels, profile, recentChanges } from './profile.js';
 import { LaneGrid, StateBoard, TimeGrid } from './MonitorCharts.jsx';
 import { MonitorRecords } from './MonitorRecords.jsx';
+import { QueueHold } from './QueueHold.jsx';
 import './monitor.css';
 import { ProductMonitor } from './ProductMonitor.jsx';
 
@@ -25,9 +26,7 @@ const reset = (id, scope = {}) => {
   window.dispatchEvent(new Event('compose:reader-place'));
 };
 
-function Filters({ read, selection: s, change, end, days, reset }) {
-  const lanes = useMemo(() => list(read.records, 'lane'), [read]);
-  const repos = useMemo(() => list(read.records, 'repo'), [read]);
+function Period({ read, change, end, days }) {
   const today = dayKey(new Date(read.asOf));
   const dates = patch => change({ from: null, until: null, ...patch });
   const shift = n => {
@@ -35,15 +34,7 @@ function Filters({ read, selection: s, change, end, days, reset }) {
     date.setDate(date.getDate() + n * days);
     dates({ end: dayKey(date) < today ? dayKey(date) : today });
   };
-  return <div className="mon-filter">
-    <input type="search" aria-label="Find work records" maxLength={180} placeholder="Find work or feature" value={s.find ?? ''}
-      onChange={e => change({ find: e.target.value })} />
-    <select aria-label="Repository" value={s.repo ?? ''} onChange={e => change({ repo: e.target.value })}>
-      <option value="">All repositories</option>{repos.map(r => <option key={r}>{r}</option>)}<option value="?">Unrecorded</option>
-    </select>
-    <select aria-label="Monitor lane" value={s.lane ?? ''} onChange={e => change({ lane: e.target.value })}>
-      <option value="">All lanes</option>{lanes.map(l => <option key={l}>{l}</option>)}
-    </select>
+  return <div className="pm-period" role="group" aria-label="Dates for all views">
     <select aria-label="Monitor period" value={days} onChange={e => dates({ days: +e.target.value })}>
       {[1, 7, 14, 28].map(n => <option value={n} key={n}>{n === 1 ? 'One day' : n + ' days'}</option>)}
     </select>
@@ -54,6 +45,26 @@ function Filters({ read, selection: s, change, end, days, reset }) {
       }} />
       <button type="button" aria-label="Next period" disabled={end >= today} onClick={() => shift(1)}><ChevronRight /></button>
     </span>
+  </div>;
+}
+
+function Filters({ read, selection: s, change, reset, showMatches }) {
+  const lanes = useMemo(() => list(read.records, 'lane'), [read]);
+  const repos = useMemo(() => list(read.records, 'repo'), [read]);
+  return <div className="mon-filter">
+    <input type="search" aria-label="Find work records" maxLength={180} placeholder="Find work or feature" value={s.find ?? ''}
+      onKeyDown={e => {
+        if (e.key !== 'Enter' || e.nativeEvent.isComposing || !s.find?.trim()) return;
+        e.preventDefault();
+        showMatches();
+      }}
+      onChange={e => change({ find: e.target.value })} />
+    <select aria-label="Repository" value={s.repo ?? ''} onChange={e => change({ repo: e.target.value })}>
+      <option value="">All repositories</option>{repos.map(r => <option key={r}>{r}</option>)}<option value="?">Unrecorded</option>
+    </select>
+    <select aria-label="Monitor lane" value={s.lane ?? ''} onChange={e => change({ lane: e.target.value })}>
+      <option value="">All lanes</option>{lanes.map(l => <option key={l}>{l}</option>)}
+    </select>
     <button type="button" onClick={reset}><RotateCcw /> Reset</button>
   </div>;
 }
@@ -68,7 +79,7 @@ function Metrics({ result, selection, change }) {
   </div>;
 }
 
-function Activity({ result, selection, change, workspaceId, asOf }) {
+function Activity({ result, selection, change, workspaceId, asOf, workElsewhere }) {
   const { chart = 'skyline' } = selection;
   const from = selection.from ?? result.buckets[0].from, until = selection.until ?? result.buckets.at(-1).until;
   const [extending, setExtending] = useState(false);
@@ -85,8 +96,8 @@ function Activity({ result, selection, change, workspaceId, asOf }) {
   return <div data-visual="panel" className="mon-visual">
     <div className="mon-section">
       <h2>Activity profile</h2><span aria-live="polite">{fmt(result.events.length)} events</span>
-      <button type="button" data-focus="monitor-flow" title="Open workspace handoffs for this interval"
-        onClick={() => visitFlow(workspaceId, { from, until }, { origin: 'Monitor' })}>Flow <ArrowRight /></button>
+      {!workElsewhere && <button type="button" data-focus="monitor-flow" title="Open workspace handoffs for this interval"
+        onClick={() => visitFlow(workspaceId, { from, until }, { origin: 'Monitor' })}>Flow <ArrowRight /></button>}
       <ExpandVisual name="activity profile" />
     </div>
     <div className="mon-plot">
@@ -110,65 +121,101 @@ function Activity({ result, selection, change, workspaceId, asOf }) {
   </div>;
 }
 
-export function Dashboard({ read, roadmap, selection, workspaceId, data, open, source, since, shown }) {
+export function Dashboard({ read, roadmap, selection, workspaceId, data, open, source, since, shown, renderHold, decide, replay, onNavigate }) {
   const days = selection.days ?? 14;
   const end = selection.end ?? dayKey(new Date(read.asOf));
   const period = useMemo(() => daysEnding(end, days), [end, days]);
-  const result = useMemo(() => {
-    if (!period.length) return null;
-    const next = profile(read.records, period, selection);
-    if (selection.sort === 'oldest') next.records.reverse();
-    if (selection.sort === 'lane') next.records.sort((a, b) => a.unit.lane.localeCompare(b.unit.lane));
-    return next;
-  }, [read, period, selection]);
   const change = (patch, keepRecord = false) => {
     const next = { ...selection, ...monitorScope(selection), end, days, ...(!keepRecord && { page: null, record: null }), ...patch };
     history.replaceState(history.state, '', withMonitor(location.search, workspaceId, next));
     window.dispatchEvent(new Event('compose:reader-place'));
   };
-  const invalid = !result || selection.invalid || (selection.from != null &&
+  const invalid = !period.length || selection.invalid || (selection.from != null &&
     (selection.from < period[0].from || selection.until > period.at(-1).until));
-  useEffect(() => {
-    if (invalid || read.partial || read.stale || !shown) return;
-    const cover = () => { if (document.visibilityState !== 'hidden') shown(read.asOf); };
-    cover();
-    document.addEventListener('visibilitychange', cover);
-    return () => document.removeEventListener('visibilitychange', cover);
-  }, [invalid, read, shown]);
   if (invalid) {
     return <p className="caution" role="alert">This Monitor selection is outside the current project or period.
       <button type="button" onClick={() => reset(workspaceId)}>Reset selection</button></p>;
   }
-  const shared = { selection, result, change, workspaceId, reset: () => reset(workspaceId, monitorScope(selection)) };
   return <section className="mon-profile" aria-label="Project activity">
-    <ProductMonitor {...{ read, roadmap, selection, workspaceId, data, open }} />
-    <Filters {...{ ...shared, read, end, days }} />
+    {data.workElsewhere && <small>Project records only. The workflow feed belongs to a different project.</small>}
+    <ProductMonitor {...{ read, roadmap, selection, workspaceId, onNavigate, data, open, period, renderHold, decide }}
+      replay={data.workElsewhere ? null : replay}
+      dates={<Period {...{ read, change, end, days }} />}>
+      {({ records }) => <ActivityDetails {...{ records, read, selection, period, change, workspaceId, data, open, source, since, shown, renderHold, decide }} />}
+    </ProductMonitor>
+  </section>;
+}
+
+function ActivityDetails({ records, read, selection, period, change, workspaceId, data, open, source, since, shown, renderHold, decide }) {
+  const result = useMemo(() => {
+    const next = profile(records, period, selection);
+    if (selection.sort === 'oldest') next.records.reverse();
+    if (selection.sort === 'lane') next.records.sort((a, b) => a.unit.lane.localeCompare(b.unit.lane));
+    return next;
+  }, [records, period, selection]);
+  useEffect(() => {
+    if (selection.product || selection.status || read.partial || read.stale || !shown) return;
+    const cover = () => { if (document.visibilityState !== 'hidden') shown(read.asOf); };
+    cover();
+    document.addEventListener('visibilitychange', cover);
+    return () => document.removeEventListener('visibilitychange', cover);
+  }, [selection.product, selection.status, read, shown]);
+  const results = useRef(null);
+  const matches = result.records.length;
+  const showMatches = () => results.current?.querySelector('button.mon-row')?.focus();
+  const shared = { selection, result, change, workspaceId, reset: () => reset(workspaceId, monitorScope(selection)) };
+  return <>
+    <Filters {...{ ...shared, read, showMatches }} />
     <div className="mon-caption">
+      {selection.find?.trim() && <div aria-live="polite">
+        {matches ? <button type="button" onClick={showMatches}>Show {fmt(matches)} matching {matches === 1 ? 'record' : 'records'}</button>
+          : 'No matching milestones in this view'}
+      </div>}
+      {result.readyOnly > 0 && <small>{result.readyOnly} ready without milestones in this interval</small>}
       <span>Queue milestones · {Intl.DateTimeFormat().resolvedOptions().timeZone} · Read {new Date(read.asOf).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}</span>
-      {since != null && <strong>{fmt(since)} {since === 1 ? 'record' : 'records'} changed since your last visit</strong>}
+      {since != null && !selection.product && !selection.status && <strong>{fmt(since)} {since === 1 ? 'record' : 'records'} changed since your last visit</strong>}
       {source.stale && <strong>Last known reading</strong>}{read.partial && <strong>Partial coverage · counts may be incomplete or repeated</strong>}
       {(source.stale || read.partial) && <button type="button" onClick={() => refreshUnitIndex(Date.now())}>Retry</button>}
     </div>
     <Metrics {...shared} />
-    <Activity {...shared} asOf={read.asOf} />
-    <MonitorRecords {...{ ...shared, data, open }} />
-  </section>;
+    <Activity {...shared} asOf={read.asOf} workElsewhere={data.workElsewhere} />
+    <MonitorRecords {...{ ...shared, results, data, open, renderHold, decide }} />
+  </>;
 }
 
-export function ActivityProfile({ workspaceId, ...props }) {
+// Questions and charts share one project-scoped reading. Attention remains
+// available when there is no queue or the chart selection cannot load.
+export function ActivityProfile({ workspaceId, renderAttention, ...props }) {
   const source = useUnitIndex(workspaceId);
-  const { workspace } = useWorkspace();
-  const project = workspace?.id === workspaceId ? workspace.root : null;
-  const visit = useVisit(project, { again: true });
-  const search = useSuiteSearch();
-  const selection = useMemo(() => monitorLocation(search, workspaceId), [search, workspaceId]);
   const index = source.project === workspaceId ? source.data : null;
   const read = useMemo(() => inspectIndex(index, source.stale), [index, source.stale]);
+  return <>
+    {renderAttention?.(read)}
+    <ActivityBody {...props} {...{ workspaceId, source, index, read }} />
+  </>;
+}
+
+function ActivityBody({ workspaceId, openProject, source, index, read, ...props }) {
+  const { workspace } = useWorkspace();
+  const project = workspace?.id === workspaceId ? workspace.root : null;
+  const visit = useVisit(monitorVisit(project), { again: true });
+  const search = useSuiteSearch();
+  const selection = useMemo(() => monitorLocation(search, workspaceId), [search, workspaceId]);
   const since = recentChanges(read, visit.after == null ? null : newsAfter(visit.after));
   useEffect(() => {
     if (index && visit.after && document.visibilityState !== 'hidden' && read.asOf <= visit.after) refreshUnitIndex(visit.after);
   }, [workspaceId, visit.after, Boolean(index)]);
   const shown = project && (visit.after == null || (since != null && read.asOf > visit.after)) ? visit.shown : null;
+  // Even if the new project has no records, the original selection can
+  // still be opened in the workspace named on its own history entry.
+  const original = selection.invalid && new URLSearchParams(search).get('monitorWorkspace');
+  if (original && original !== workspaceId && !monitorLocation(search, original).invalid) {
+    return <p className="caution" role="alert">
+      This Monitor selection is outside the current project. It belongs to <strong>{original}</strong>.{' '}
+      {openProject && <button type="button" onClick={() => openProject(original)}>Open original project</button>}
+      <button type="button" onClick={() => reset(workspaceId)}>Reset selection</button>
+    </p>;
+  }
   if (source.error && !index) return <p className="caution">Activity could not be read.
     <button type="button" onClick={() => refreshUnitIndex(Date.now())}>Retry</button></p>;
   if (!read.available) {
@@ -178,5 +225,9 @@ export function ActivityProfile({ workspaceId, ...props }) {
     return null;
   }
   if (!read.records.length && !read.partial && !read.stale && !Object.keys(selection).length) return null;
-  return <Dashboard {...{ ...props, read, source, workspaceId, selection, since, shown }} />;
+  // A project can own lanes in the index even when the workflow feed
+  // belongs elsewhere. Use only those lanes and keep workflow links off.
+  return <Dashboard replay={visitFlow} {...{ ...props, read, source, workspaceId, selection, since, shown }}
+    renderHold={row => <QueueHold row={row} workspace={workspaceId} />}
+    decide={props.error || read.stale || props.data.workElsewhere ? null : props.decide} />;
 }

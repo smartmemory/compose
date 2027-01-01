@@ -98,17 +98,63 @@ describe('a start whose answer is lost', () => {
     expect(screen.getByTestId('start-build-submit').disabled).toBe(false);
   });
 
-  it('says so while Compose does not answer, and never "failed" or "not sent"', async () => {
+  it('keeps an early miss pending after an outage and polls the same request until a refusal', async () => {
     known = null;
     popover();
     await startFromPopover();
     expect(await screen.findByText(/Compose does not answer right now\. A second start is not possible/)).toBeTruthy();
     expect(screen.getByTestId('start-build-submit').disabled).toBe(true);
+    expect(screen.getByText('Check request details')).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/failed|not sent/i);
     known = { state: 'unknown' };
     await again();
-    expect(screen.getByText(/no record of it, so nothing was started\. You can start again/)).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toMatch(/No receipt yet.*may still arrive.*check again without starting a second build/);
+    expect(screen.getByText(/^Requested /)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/nothing was started|you can start again/i);
+    expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull();
+    expect(screen.getByTestId('start-build-submit').disabled).toBe(true);
+    expect(looked).toEqual([sent[0].request, sent[0].request]);
+    known = { state: 'refused', reason: 'The plan changed.' };
+    await again();
+    expect(screen.getByRole('status').textContent).toMatch(/It was not started.*The plan changed/);
     expect(screen.getByTestId('start-build-submit').disabled).toBe(false);
+    expect(sent).toHaveLength(1);
+  });
+
+  it('keeps checking a missing receipt automatically and never resends the original request', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      known = { state: 'unknown' };
+      popover();
+      await startFromPopover();
+      expect(screen.getByTestId('start-build-submit').disabled).toBe(true);
+      known = { state: 'running' };
+      await act(async () => { await vi.advanceTimersByTimeAsync(5100); });
+      expect(screen.getByRole('status').textContent).toMatch(/It is running/);
+      expect(looked).toEqual([sent[0].request, sent[0].request]);
+      known = { state: 'unknown' };
+      await again();
+      expect(screen.getByTestId('start-build-submit').disabled).toBe(true);
+      expect(screen.queryByText('Check request details')).toBeNull();
+      expect(sent).toHaveLength(1);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('only stops checking on explicit choice and warns that the original request is still live', async () => {
+    known = { state: 'unknown' };
+    popover();
+    await startFromPopover();
+    const summary = screen.getByText('Check request details');
+    expect(summary.closest('details').open).toBe(false);
+    fireEvent.click(summary);
+    expect(screen.getByText(sent[0].request)).toBeTruthy();
+    expect(screen.getByText(/does not cancel the original request.*run the work twice/)).toBeTruthy();
+    expect(screen.getByTestId('start-build-submit').disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Stop checking this request' }));
+    expect(screen.queryByRole('region', { name: 'Earlier starts' })).toBeNull();
+    expect(screen.getByTestId('start-build-submit').disabled).toBe(false);
+    expect(Object.keys(sessionStorage).filter(key => key.startsWith(PREFIX))).toEqual([]);
+    expect(sent).toHaveLength(1);
   });
 
   it.each([
@@ -164,12 +210,16 @@ describe('a start whose answer is lost', () => {
       JSON.stringify({ kind: 'build', workspace, request, code, mode: 'feature', at: '2026-12-25T01:00:00.000Z' }));
     row('desk', 'before-reload', 'FOO-1');
     row('other', 'elsewhere', 'FOO-9');
+    known = { state: 'running', code: 'FOO-1' };
     popover();
     expect(await screen.findByText(/It is running/)).toBeTruthy();
     expect(screen.queryByText(/FOO-9/)).toBeNull();
     expect(looked).toEqual(['before-reload']);
     expect(screen.getByTestId('start-build-submit').disabled).toBe(true);
     expect(sent).toEqual([]);
+    known = { state: 'ended', code: 'FOO-1', outcome: 'complete' };
+    await again();
+    expect(screen.getByTestId('start-build-submit').disabled).toBe(false);
   });
 });
 
@@ -182,7 +232,7 @@ describe('a second start of something that runs', () => {
     expect((await screen.findByRole('alert')).textContent).toMatch(/already running for FOO-1/);
     expect(screen.getByText('The bug fix of FOO-1')).toBeTruthy();
     expect(screen.getByTestId('start-build-submit').disabled).toBe(true);
-    known = { state: 'ended', outcome: 'complete' };
+    known = { state: 'ended', mode: 'bug', code: 'FOO-1', outcome: 'complete' };
     await again();
     expect(looked).toEqual(['the-first']);
     expect(screen.getByTestId('start-build-submit').disabled).toBe(false);

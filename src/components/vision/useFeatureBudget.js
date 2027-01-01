@@ -14,7 +14,7 @@ export const BUDGET_POLL_MS = 60_000;
 
 /** Changes with the step of the build (money is spent in between) and with the rule for reaching a limit. */
 export const budgetMark = (build, settings) => [
-  build?.featureCode, build?.status, build?.currentStepId, build?.stepNum, settings?.budget?.at_ceiling,
+  build?.featureCode, build?.flowId, build?.startedAt, build?.status, build?.currentStepId, build?.stepNum, settings?.budget?.at_ceiling,
 ].join(' ');
 
 /** Calls `read` when a limit was changed, and every minute while the page is visible. Returns the stop. */
@@ -41,12 +41,12 @@ const readBudget = async (featureCode) =>
   answerOf(await wsFetch('/api/lifecycle/budget?featureCode=' + encodeURIComponent(featureCode)), UNREADABLE);
 
 /** A new limit in dollars, or null to take it away. `revision` is the version the person saw. */
-async function writeCeiling({ featureCode, usd, revision }) {
+async function writeCeiling({ featureCode, usd, revision, expectedAttempt }) {
   const removes = usd === null;
   return answerOf(await wsFetch('/api/lifecycle/budget/ceiling', {
     method: removes ? 'DELETE' : 'PUT',
     headers: withComposeToken({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify({ featureCode, revision, ...(removes ? {} : { usd }) }),
+    body: JSON.stringify({ featureCode, revision, expectedAttempt, ...(removes ? {} : { usd }) }),
   }), NOT_SAVED);
 }
 
@@ -57,7 +57,8 @@ const NOTHING = { budget: null, error: null };
 /** `{budget, error, save}`. `save({usd, revision})` answers null when it is stored, else the sentence that says why not. */
 export default function useFeatureBudget(featureCode) {
   const workspace = useVisionStore((s) => s.snapshotWorkspace);
-  const mark = useVisionStore((s) => budgetMark(s.activeBuild?.featureCode === featureCode ? s.activeBuild : null, s.settings));
+  const mark = useVisionStore(s => budgetMark(s.activeBuild?.featureCode === featureCode
+    ? s.activeBuild : s.otherBuilds?.find(build => build.featureCode === featureCode), s.settings));
   const place = JSON.stringify([workspace, featureCode]);
   const [state, setState] = useState({ place: null, ...NOTHING });
   const latest = useRef({ place, turn: 0 });
@@ -74,10 +75,10 @@ export default function useFeatureBudget(featureCode) {
   useEffect(() => onBudgetNews((code) => { if (!code || code === featureCode) read(); }), [read, featureCode]);
   useEffect(() => { const box = latest.current; return () => { box.place = null; }; }, []);
 
-  const save = useCallback(async ({ usd, revision }) => {
+  const save = useCallback(async ({ usd, revision, expectedAttempt }) => {
     if ((getWorkspaceId() ?? null) !== (workspace ?? null)) return OTHER_PROJECT;
     try {
-      const budget = await writeCeiling({ featureCode, usd, revision });
+      const budget = await writeCeiling({ featureCode, usd, revision, expectedAttempt });
       latest.current.turn += 1; // a read that was under way is older than this
       settle({ budget, error: null });
       return null;
@@ -87,5 +88,5 @@ export default function useFeatureBudget(featureCode) {
     }
   }, [workspace, featureCode, settle]);
 
-  return { ...(state.place === place ? { budget: state.budget, error: state.error } : NOTHING), save };
+  return { ...(state.place === place ? { budget: state.budget, error: state.error } : NOTHING), save, refresh: read };
 }

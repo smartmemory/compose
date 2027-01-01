@@ -4,6 +4,7 @@ import { wsFetch } from '../../lib/wsFetch.js';
 import { withComposeToken } from '../../lib/compose-api.js';
 import { agentStatusWord } from '../../lib/agentStatus.js';
 import Refusal from '../../components/shared/Refusal.jsx';
+import ConnectionNotice from './ConnectionNotice.jsx';
 
 
 function eventLine(evt, idx) {
@@ -13,7 +14,7 @@ function eventLine(evt, idx) {
   try { return JSON.stringify(evt); } catch { return `(unserializable #${idx})`; }
 }
 
-export default function AgentDetailView({ agent, onClose }) {
+export default function AgentDetailView({ agent, onClose, offline = false, asOf = null }) {
   const id = agent?.agentId || agent?.id;
   const { events } = useAgentStream({ agentId: id, attemptId: agent?.attemptId });
   const bottomRef = useRef(null);
@@ -53,13 +54,13 @@ export default function AgentDetailView({ agent, onClose }) {
       <header className="m-overlay-header">
         <div className="m-overlay-header-inner">
           <div className="m-overlay-title" title={id}>{id}</div>
-          <span className="m-status-pill" data-status={agent.status}>{agentStatusWord(agent.status)}</span>
+          <span className="m-status-pill" data-status={agent.status}>{offline ? `Last reading: ${agentStatusWord(agent.status)}` : agentStatusWord(agent.status)}</span>
         </div>
         <div className="m-overlay-actions">
           <button
             type="button"
             className="m-btn m-btn-danger m-btn-sm"
-            disabled={killing}
+            disabled={killing || !['running', 'unknown'].includes(agent.status)}
             onClick={handleKill}
             data-testid="mobile-agent-detail-kill"
           >
@@ -75,6 +76,7 @@ export default function AgentDetailView({ agent, onClose }) {
           </button>
         </div>
       </header>
+      {offline && <div className="m-build-card-meta m-build-detail-note"><ConnectionNotice asOf={asOf} /></div>}
 
       <div className="m-overlay-body m-agent-log">
         {agent.attemptId && <p style={{ overflowWrap:'anywhere' }}>Attempt {agent.attemptId}</p>}

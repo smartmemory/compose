@@ -203,3 +203,29 @@ test('filed launch status uses one receipt across CLI and MCP without an offer o
   assert.deepEqual(JSON.parse(cli.stdout),answer);
   assert.equal(existsSync(a.journal),false);
 });
+
+test('a verified workflow can be inspected by its exact original request across CLI and MCP', { timeout:75_000 }, async t => {
+  const { reviewedProject, localHost } = await import('./helpers/reviewed-start.js');
+  const { reviewedPreview, startReviewed } = await import('../lib/reviewed-start.js');
+  const { hash } = await import('../lib/roadmap-journal.js');
+  const p = await reviewedProject(t);
+  const { root, subject, entry, summary } = p;
+  const parent = resolve(root, '..');
+  mkdirSync(join(parent, '.git'));
+  const authority = join(parent, '.compose', 'roadmap-authorities');
+  mkdirSync(authority, { recursive:true });
+  writeFileSync(join(authority, hash(root) + '.json'), JSON.stringify(p.authority), { mode:0o600 });
+  const host = localHost(p);
+  const result = await startReviewed(root, reviewedPreview(root, { subject, entry, summary }, host), host);
+  assert.equal(result.state, 'accepted');
+  const query = { launchRequest:summary.request };
+  const { call } = await session(t, parent, root);
+  const status = await call('work_status', query);
+  assert.equal(status.receipt.origin.workflowRevision, p.workflowRevision);
+  assert.equal(status.receipt.origin.run, 'real-test-run');
+  const cli = spawnSync(process.execPath, ['bin/compose.js', 'work-control', 'status', '--root', root],
+    { env:{ HOME:parent, PATH:process.env.PATH }, encoding:'utf8', input:JSON.stringify(query), timeout:30000 });
+  assert.equal(cli.status, 0, cli.stderr);
+  assert.deepEqual(JSON.parse(cli.stdout), status);
+  assert.equal(p.starts().length, 1);
+});

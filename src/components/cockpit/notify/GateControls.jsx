@@ -1,6 +1,6 @@
 /**
  * GateControls.jsx — COMP-UI-GATES-IN-DRAWER-1 (#62): a pending Compose gate is resolved from its alert drawer row.
- * Approve, Revise (optional comment) and Kill (reason required) call the vision store's `resolveGate`, the one request
+ * Approve, Revise and Kill (both need a reason) call the vision store's `resolveGate`, the one request
  * a decision sends: POST /api/vision/gates/:id/resolve {outcome, comment}. App hands it
  * over through the navigation context (`resolveGate`, `gateOf`), so the notify modules never import the store; with no
  * provider (tests, the mobile shell) there is nothing to resolve with and nothing renders.
@@ -82,10 +82,11 @@ export default function GateControls({ gateId, scope, confirmApproval = false, o
     setComment('');
   };
 
-  // 2. Revise sends its comment or none; Kill needs a reason.
+  // 2. Revise and Kill need a reason: whoever gets the work back has to know what to change.
   const submit = () => {
-    if (mode === 'kill') { if (comment.trim()) send('killed', comment); }
-    else if (mode === 'revise') send('revised', comment || undefined);
+    if (!comment.trim()) return;
+    if (mode === 'kill') send('killed', comment);
+    else if (mode === 'revise') send('revised', comment);
   };
   const toggle = (m) => { setMode(mode === m ? null : m); setComment(mode === m ? '' : readDraft(slotOf(m)) ?? ''); setError(null); };
   const onKey = (e) => {
@@ -150,12 +151,12 @@ export default function GateControls({ gateId, scope, confirmApproval = false, o
             disabled={busy}
             autoFocus
             className="min-w-0 flex-1 rounded border border-border bg-background px-1.5 py-0.5 text-[11px]"
-            placeholder={mode === 'kill' ? 'Reason (required)' : 'What should change? (optional)'}
+            placeholder={mode === 'kill' ? 'Reason (required)' : 'What should change? (required)'}
             value={comment}
             onChange={(e) => { setComment(e.target.value); saveDraft(slotOf(mode), e.target.value); }}
             onKeyDown={onKey}
           />
-          <button type="button" className={BTN} data-testid="gate-submit" disabled={off || (mode === 'kill' && !comment.trim())}
+          <button type="button" className={BTN} data-testid="gate-submit" disabled={off || !comment.trim()}
             onClick={submit}>{mode === 'kill' ? 'Kill gate' : 'Send revise'}</button>
         </div>
       )}

@@ -18,7 +18,7 @@ import { StartCopy, useWorkStart } from './StartCopy.jsx';
 // `review(args, ran)`: `ran` is the past build that runs again. The question then names its workflow and its task.
 // `called`: what the question calls work that has no code of its own.
 // `held(args)`: an earlier start of the same thing has no known outcome yet, so a second one is not offered. `receipts` says why.
-export function useBuildReview(onConfirm) {
+export function useBuildReview(onConfirm, { prerequisite, receiptCode } = {}) {
   const [request, setRequest] = useState(null);
   const [ran, setRan] = useState(null);
   const [name, setName] = useState(null);
@@ -87,6 +87,8 @@ export function useBuildReview(onConfirm) {
   const action = retry ? (preview?.state !== 'ready' ? 'Retry' : preview.goesOn ? 'Continue' : 'Restart') : request?.resume ? 'Resume' : 'Start';
   const kind = request?.mode === 'bug' ? 'Bug fix' : request?.mode === 'new' ? 'New feature' : 'Feature build';
   const mode = ran?.workflow ? `Workflow ${ran.workflow}` : kind;
+  const waiting = fresh && about?.state === 'held' && prerequisite && Array.isArray(about.waitsFor)
+    ? about.waitsFor.map(prerequisite).filter(Boolean) : [];
   const dialog = request && (
     <Dialog.Root open onOpenChange={open => { if (!open) setRequest(null); }}>
       <Dialog.Portal>
@@ -123,9 +125,20 @@ export function useBuildReview(onConfirm) {
               {!!about.prerequisites?.length && <p>Depends on {about.prerequisites.join(', ')}</p>}
               {about.planWarning && <p role="status">{about.planWarning}</p>}
               {(about.plan || !about.planWarning) && <p className="text-muted-foreground">{about.plan ? `Plan: ${about.plan}` : 'No plan is written yet. The build writes one first.'}</p>}
+              {about.planExcerpt && <blockquote className="mt-1 border-l-2 border-border pl-2">{about.planExcerpt}</blockquote>}
             </div>
           )}
-          {fresh && about?.state === 'held' && <p role="alert" className="mb-3 text-destructive">{about.why}</p>}
+          {fresh && about?.state === 'held' && (
+            <div className="mb-3 rounded-md border border-border p-3">
+              <p role="alert" className="font-medium">{about.hold || about.why}</p>
+              {waiting.map(({ id, title, open }) => (
+                <button key={id} type="button" className="mt-2 block text-left text-sm underline underline-offset-2"
+                  onClick={() => { setRequest(null); open(); }}>
+                  Open {id} · {title}
+                </button>
+              ))}
+            </div>
+          )}
           {fresh && about?.state === 'unknown' && <p role="status" className="mb-3 text-muted-foreground">The plan and prerequisites could not be checked. Try again before starting.</p>}
           {ran && (
             <div className="mb-3">
@@ -136,8 +149,8 @@ export function useBuildReview(onConfirm) {
           {request.description && <p className="max-h-[30vh] overflow-auto whitespace-pre-wrap">{request.description}</p>}
           {copies && (
             <div className="mt-3 border-t border-border pt-3">
-              <p className="mb-1 text-xs font-medium text-muted-foreground">What happens to the project</p>
-              <StartCopy start={copy} code={request.featureCode} goesOn={Boolean(request.resume || (retry && preview?.goesOn))} />
+              {!fresh && <p className="mb-1 text-xs font-medium text-muted-foreground">What happens to the project</p>}
+              <StartCopy compact={fresh} start={copy} code={request.featureCode} goesOn={Boolean(request.resume || (retry && preview?.goesOn))} />
             </div>
           )}
           </div>
@@ -152,7 +165,8 @@ export function useBuildReview(onConfirm) {
       </Dialog.Portal>
     </Dialog.Root>
   );
-  return { review, dialog, held, receipts: rows.length > 0 && <StartReceipts rows={rows} /> };
+  const visible = receiptCode ? rows.filter(row => row.code === receiptCode) : rows;
+  return { review, dialog, held, receipts: visible.length > 0 && <StartReceipts rows={visible} /> };
 }
 
 export function buildOutcome(result, code, fallback) {

@@ -2,14 +2,15 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://compose.smartmemory.dev/contracts/feature-budget.schema.json",
   "title": "feature-budget",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "The budget of one feature. Rounds and time as before, and apart from them `money`: the measured spend, the limit a person set and the calls without a price, as separate values. Spend comes from the record of agent calls (contracts/ledger-record.schema.json), the limit is kept in .compose/data/budget-ledger.json. Code: lib/feature-budget.js, words: lib/budget-words.js.",
   "_routes": {
     "GET /api/lifecycle/budget?featureCode=": "-> feature-budget | 400 without a featureCode | 500 when the stored budget cannot be read",
     "GET /api/lifecycle/budget/limits": "-> { limits: [definitions.reachedLimit] }, only features whose limit is reached or cannot be checked under \"stop\" | 500 when the stored limits cannot be read",
-    "PUT /api/lifecycle/budget/ceiling": "{ featureCode, usd, revision, by? } -> feature-budget | 400 amount, code or missing version | 403 phone | 404 no such feature | 409 CeilingChanged with `budget` | 500 not written",
-    "DELETE /api/lifecycle/budget/ceiling": "{ featureCode, revision, by? } -> feature-budget, refusals as above",
+    "PUT /api/lifecycle/budget/ceiling": "{ featureCode, usd, revision, expectedAttempt?, by? } -> feature-budget | 400 amount, code or missing version | 403 phone | 404 no such feature | 409 CeilingChanged or BudgetAttemptChanged with `budget` | 500 not written",
+    "DELETE /api/lifecycle/budget/ceiling": "{ featureCode, revision, expectedAttempt?, by? } -> feature-budget, refusals as above",
     "message": "featureBudgetUpdate { featureCode, budget } to every open page of the workspace after a change and after a 409",
+    "expectedAttempt": "Send the entire attempt from the displayed feature budget, including null for no build. The service checks it under the build writer lock before the ledger revision. Omission means no active build was observed. A revision-only client must refresh and name the attempt before changing an active build.",
     "setting": "What happens at the limit is budget.at_ceiling in contracts/settings.schema.json."
   },
   "type": "object",
@@ -23,6 +24,18 @@
   "properties": {
     "featureCode": {
       "type": "string"
+    },
+    "attempt": {
+      "description": "Newest active build of this feature, including when another feature has started since. Resume only a limit_reached feature or bug with a nonempty flowId.",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["flowId", "status", "mode", "startedAt"],
+      "properties": {
+        "flowId": { "type": ["string", "null"] },
+        "status": { "type": ["string", "null"] },
+        "mode": { "type": "string" },
+        "startedAt": { "type": ["string", "null"] }
+      }
     },
     "feature_total": {
       "type": "object",

@@ -32,6 +32,7 @@ import {
   OTHER_PROJECT_REFUSAL,
   otherProject,
   setOtherProject,
+  EXPIRY_KEY,
   REFRESH_KEY,
   getValidAccessToken,
   getSensitiveToken,
@@ -89,6 +90,12 @@ export function safeNextPath(p) {
   if (p.startsWith('/m/pair')) return null;
   return p;
 }
+
+// Paired in another tab of this browser: this page goes on with that pairing, and keeps what is typed on it. The expiry is
+// written last. A page the server signed in itself has no use for it.
+if (typeof window !== 'undefined') window.addEventListener?.('storage', (event) => {
+  if (event.key === EXPIRY_KEY && event.newValue && desktop === false) adoptStoredPairing();
+});
 
 // This marker is not a credential. The server independently verifies the
 // page origin and browser process on every connection, including after reload.

@@ -27,6 +27,7 @@ import {
 } from '../../lib/view-keys.js';
 import { Header } from './Overview.jsx';
 import { destinationTitle, useSuiteSearch } from './destinations.js';
+import { ReaderPlace } from '../components/roadmap/reader/readerPlace.js';
 import { RoomDecisions } from './RoomDecisions.jsx';
 import { Navigation } from './Navigation.jsx';
 import './overview.css';
@@ -68,13 +69,15 @@ export function RoomFrame({
   focus = null, selected = null, colleague = null, workspace = null, notice = null, children,
 }) {
   const [nav, setNav] = useState(false);
+  const [place, setPlace] = useState(null);
+  const reader = place?.entry === activeView ? place : null;
   const body = useRef(null);
   const panel = useRoomPanel(tabs);
   const closeNav = useCallback(() => setNav(false), []);
   useEffect(() => setNav(false), [activeView]);
   useRoomPlace(body, activeView, workspace);
   const navigation = {
-    current: currentOf(activeView), activeView, shell, availability, go: onPage, filter: () => onPage?.('work'), onNavigate, onOpenRooms,
+    current: currentOf(activeView), activeView, reader, shell, availability, go: onPage, filter: () => onPage?.('work'), onNavigate, onOpenRooms,
   };
   const scope = framed && shell?.workspaceId && onPage ? shell.readingKey : null;
   return (
@@ -95,12 +98,14 @@ export function RoomFrame({
         {framed && activeView !== 'first' && (
           <PlaceRow
             activeView={activeView} availability={availability} onNavigate={onNavigate} tabs={tabs} panel={panel}
-            focus={focus} selected={selected} colleague={colleague}
+            focus={focus} selected={selected} colleague={colleague} reader={reader}
           />
         )}
         <div className="room-body">
           {framed && activeView !== 'first' && panel.shown && <RoomPanel panel={panel} />}
-          <div className="room-content" ref={body}>{children}</div>
+          <div className="room-content" ref={body}>
+            <ReaderPlace.Provider value={setPlace}>{children}</ReaderPlace.Provider>
+          </div>
         </div>
       </div>
       {framed && nav && <NavDrawer mode={mode} onClose={closeNav}><Navigation {...navigation} drawer closeDrawer={closeNav} /></NavDrawer>}
@@ -109,10 +114,16 @@ export function RoomFrame({
   );
 }
 
-function PlaceRow({ activeView, availability, onNavigate, tabs, panel, focus, selected, colleague }) {
+function PlaceRow({ activeView, reader, availability, onNavigate, tabs, panel, focus, selected, colleague }) {
   const { room, label: roomName, views } = placeOf(activeView, availability);
   const destination = destinationTitle(activeView, useSuiteSearch());
-  const label = destination ?? roomName;
+  const shortcuts = !!reader && !reader.view;
+  const label = shortcuts ? (reader.tab === 'grooming' ? 'Product planning' : reader.label) : destination ?? roomName;
+  function switchView(key) {
+    if (reader && key === reader.view) return;
+    if (reader && key === activeView) return reader.openEntry();
+    onNavigate?.(key);
+  }
   const paneLabel = key => key === activeView && ['sessions', 'process'].includes(key) && destination
     ? destination : SUB_LABELS[key] ?? key;
   return (
@@ -121,9 +132,10 @@ function PlaceRow({ activeView, availability, onNavigate, tabs, panel, focus, se
       {views.length > 0 && (
         <PaneSwitcher
           panes={views.map((key) => ({ key, label: paneLabel(key), testId: 'sub-tab-' + key }))}
-          active={activeView}
-          onChange={onNavigate}
-          label={label + ' views'}
+          active={reader?.view ?? activeView}
+          shortcuts={shortcuts}
+          onChange={switchView}
+          label={(reader ? roomName : label) + ' views'}
           // Fleet and Library hold tools with panes of their own, which own the [ and ] keys there.
           keys={PROJECT_ROOMS.includes(room)}
         />
@@ -327,7 +339,7 @@ export function ItemsPanel({
         </fieldset>
       )}
       {active > 0 && <button type="button" className="room-tool" data-testid="items-clear" onClick={onClear}>Clear {active === 1 ? 'the filter' : active + ' filters'}</button>}
-      {untriaged > 0 && <button type="button" className="room-tool" data-testid="items-untriaged" title="View untriaged ideas" onClick={onIdeas}>{untriaged} untriaged ideas</button>}
+      {(untriaged === null || untriaged > 0) && <button type="button" className="room-tool" data-testid="items-untriaged" title="View untriaged ideas" onClick={onIdeas}>{untriaged === null ? 'Ideas could not be read' : `${untriaged} untriaged ideas`}</button>}
     </div>
   );
 }

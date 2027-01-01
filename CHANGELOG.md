@@ -10,6 +10,321 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 - The [release sequence](docs/features/COMP-ROOM-ACCEPTANCE/v2.2.md) prioritizes V2.1 delivery and focused fixes, then V2.2 usability improvements. Product knowledge and test management move to V2.3. The agent workspace, guided handoffs and delegation are proposed for V2.4 through V2.6.
 
+## [2.1.0] - 2027-01-02
+
+Compose 2.1 is about daily operation: Monitor with Portfolio and Replay, Decisions, saved planning proposals with their dependency graph, simulated waves, plan comparison and approval, and release records with their evidence. Approving a plan records it and starts no work.
+
+### What you will notice when updating from 2.0.2
+
+- An automatic merge now needs passing tests on the exact revision being delivered. When there is no test command, no test ran or the result cannot be read, Compose keeps the private copy. In Past builds you can retry, or approve that one revision without tests. A project without tests can declare that once in Settings. A failed test still stops delivery.
+- Delivery no longer runs the receiving project's own Git hooks, so an install or a notification in `post-merge` no longer runs. Put required checks into the build's own verification.
+- The check before a push runs only the tests your change touches. Run `compose hooks install --pre-push` once to get the new hook.
+- The default checks of a guided build use only the `package.json` of the project folder. Tests with pytest or mocha ignore their settings in folders above your repository.
+
+### Not proven and known limits
+
+- No Wiki path has been verified in this release.
+- The cost limit has not been verified for the case where the record of a cost cannot be read.
+- From an attempt, Cadence opens all units of its feature, not only the unit of that attempt.
+- Publishing a package does not record it in Releases by itself. Published reads Not recorded until the receipt is added.
+
+### Changes
+
+- A check of a release counts only for the deployment it followed. After another deployment to the same place, or after going back to that version, an earlier pass is kept and shown as passed before the latest deployment, not checked since. A failure stays open until the same kind of check passes again.
+- The builder status pages and the built app no longer show a file from outside their folder through a link. The page says why it is refused, and links that stay inside the folder work as before. The same holds for the figures on the Process page and for a cited report or wave file.
+- Work on a release hold, and work on an item that was dropped for good, is refused also when another listed product has no roadmap folder. Before, only a warning was logged and the work started. When the missing folder may be the one that holds the item, the log says that nobody could tell.
+- One listed product without its roadmap folder no longer empties the project's feature list in Overview or on the phone. The other features are shown and the missing product is named.
+- A failed check of a release says which check failed. "Not the expected version" is said only when the server answered and named another build.
+- Monitor and Replay say what their numbers count: the workflow attempt, and the handoff revision.
+- On a narrow screen the buttons of an approval opened from Monitor stay in view while its text loads.
+- Sending work back asks for a reason wherever a page offers it, as stopping it does. The command line and the API take the same answers as before.
+- Typed workflow text that no longer fits its workflow can be discarded, under the text itself. The warning on leaving the page ends with it.
+- Pairing a device with the other project asks first when an idea was typed and closed, not only when words are on the page.
+- A browser that is not paired is refused as before. The way to pair opens in a new tab, so what was typed stays, and the page works again once the browser is paired.
+- A package that lists proved changes also names its other files that no listed review covers, on the Releases page, in the build record and in `compose release list`. They hold nothing back. A package recorded earlier says nothing about them.
+- An attempt opened in Past builds is open again after a reload, and on Back from another app.
+- Graph tools say how the links of the tracker differ from the roadmap that the Map and the Graph draw: how many prerequisites both have, and by name the ones only one of them has.
+- A link that would close a circle is refused with the circle named item by item, on the page where a prerequisite is added, when a plan change is saved and when an idea is placed in the plan. What is refused stays the same.
+- Plan review says at the place of the Approve button that approving records the plan and starts no work, also while an approval is unconfirmed and on a computer that may not approve. A computer without any roadmap permission is told so. The receipt says that no work was started.
+- Switching between Portfolio, Landscape and Command center, or changing a filter there, no longer scrolls Monitor: the control you used stays where it was.
+- A product that is on the product list but has no roadmap folder no longer stops the roadmap reading of every other product. Monitor names it as listed without a roadmap, and does not count it as empty. Starts and saved changes still refuse until the folder exists.
+- A lesson trial counts every run that was offered its text, also after the text was replaced, approved again or put back, and keeps what it measured. A build that was there before the trial is not counted as new work. When the lesson history is incomplete the trial shows no numbers instead of zeros.
+- A result is not credited to a guidance text when the guidance changed, came back or was withdrawn between the offer and the result. It is shown as unknown in baselines, in trials and on the lesson pages, which say why.
+- The baseline list names the newest guidance text first. Before, the order came from the record ids and could differ from one project to the next.
+- A release record keeps the health check, signing in and the workflow apart (`compose release add read_back --check sign-in`). A passing health check no longer hides a failed sign-in, in Releases, Review and `compose release list`.
+- Going back names the exact build it went back to (`--to <fingerprint>`) and says whether the workflow was checked there again. Without that check the service is not called restored. Older records say that it is unknown.
+- Releases says beside the name of a package which check failed and where it was rolled back, before it is opened. After a recorded rollback the restored build reads as in use, not the one that was left.
+- A package made from a folder of a registered repository, such as `compose-mcp`, is matched with its commit and lists the reviewed changes it contains. A package with generated files, such as a built `dist`, still says that its contents are unknown.
+- "Published" is a step of its own. Only a receipt with the checksum of the exact archive that was downloaded from the registry proves it, so another build of the same version cannot claim it. Releases names the steps nobody recorded.
+- Cadence inside Compose keeps its pane, lane filter and open unit for this tab and project. A reload, or a visit to another app and Back, no longer drops them. A unit opened from another page is always shown, also when a kept lane filter would hide it.
+- With Stratum not installed, its page says so and offers Retry and the way back. It stayed on "Checking whether Stratum is available" for ever.
+
+- The header and its alert list name an interrupted build that waits to be resumed, instead of "All clear" and "Nothing open".
+- New work can be filed again in a roadmap that has both a section and an older table row for an item, also when that row differs from the record. Nothing is rewritten, and `compose roadmap check` still reports the copies that disagree.
+- Monitor names an item whose roadmap file and record disagree also in a project with live operations, and opens Review for the whole list. When the two cannot be compared it says so.
+- Review no longer calls what landed unknown when only Compose's own work record is empty. It says what was read and where other landings stand.
+- The alert tray no longer closes by itself after the last approval is answered, and Escape puts the keyboard focus back on the button that opened it, on Monitor too.
+- Ideas that could not be read are said to be unknown, in the line above the board, in Analytics, on the triage button, on Home and beside the items. They are no longer shown as 0 or left out.
+- The copy line of a build is read again when the build ends, so it no longer says Building beside a finished result.
+- The copy of a running build stands in full lines on the phone page. A long folder path no longer squeezes its badge to one letter a line.
+- A finished build that needs review says so on its phone page, in the last build line and in Live build, as Past builds does.
+- A new lifecycle that finished, failed or was stopped is now listed once in Past builds.
+- Home and Day no longer say that nothing needs you beside an interrupted build. The line counts it and opens the place where it goes on.
+- The header no longer says All clear while a dismissed approval still waits. It counts the approval, and the count opens it with its answers.
+- After an approval is answered, Review and Monitor no longer say that this project has no decision on record.
+- Monitor no longer says "0 held steps" or "0 held efforts" while the record of a run cannot be read. It says that held work is unknown.
+- A package record of a change that spans repositories says how many of its parts are verified, such as "1 of 2 parts verified", in Releases, Review and `compose release list`. A list saved before parts were counted says that the parts of the whole work are unknown.
+
+- An approval withdrawn after a package was recorded is flagged beside the change in Releases, Review and `compose release list`. The change stays listed and the recorded receipt is not changed. An approval that can no longer be proved says it cannot be checked.
+
+- Dependencies: the Graph cards and the possible groups now show a hold and where it is recorded, as Lanes and List already do. A hold in the work list still does not change what may start.
+
+- When a feature code is filed again after its item was deleted, an earlier design approval counts for the new item only if it was given for that exact design and the project document still has the same text. The approval keeps its original record, and the new item shows it. Before, the same code could be enough.
+
+- Answering an approval after its item was deleted is recorded in the decision log of that feature. Earlier approvals stay as they were.
+
+- A priority or description change that would overwrite older notes on an item now says so. It no longer calls the change a rename.
+
+- Day keeps its news since the last visit when Monitor was opened in between. Each page now remembers its own last visit.
+
+- On the phone, the open page of an agent says its status is the last reading while the connection is lost, and how old it is.
+
+- On a first visit, a page picked before the project's settings arrive stays open. The default page is used only when nothing was picked.
+
+- The phone's message and the cockpit's bottom strip no longer name one of two items that share a feature code for a waiting design review.
+
+- A plan step says RUNNING only when the program of its job was found on this computer. A claim nobody could check is shown as recorded, not checked.
+
+- A reload or a close of the page asks first while an opened workflow carries a new name that is not saved.
+
+- Monitor also names the project when it has no queue and opens on the project features.
+
+- Monitor and Releases name the project their reading comes from. The name follows the reading, not the product filter.
+
+- An unanswered inbox reply stays with its original question when you switch projects. A late answer leaves other replies alone.
+
+- A workflow name typed while a save is slow is kept as an unsaved edit after the reply. The saved file keeps the name that was sent, and saving the new name creates its own file.
+
+- Show other project asks before it discards an unsent idea whose form is no longer on screen.
+
+- A retry that is refused no longer loses the idea when newer words wait behind it. The refused draft opens for correction, and the newer one returns after it is saved, discarded or cancelled.
+
+- Releases flags excluded roadmap entries and counts only visible changes. Refresh restores the full count after a record is repaired.
+
+- A completed build updates its matching planned section and row, even when the start changed only the record. Conflicts remain visible on retry. A phase cannot count a protected row as finished.
+
+- Releases checks the files selected by the package against the recorded revision before attributing changes. Delivery by commit alone is labeled in both views.
+
+- Fleet shows the unit, folder and branch of a detached job again when both readings carry the same launch id. A reused job name with another id or process still lends none.
+
+- The "needs you" count on Day and Dashboard opens a list that holds the approval it names, also one opened before the last build.
+
+- The phone's Builds tab now marks a build waiting on a review that was requested before its feature was filed, as Home does.
+
+- The Graph paints only the item that records the running feature code. An item whose title merely reads like the code is no longer colored as waiting.
+
+- An alert for an old design review no longer names one of two items that share its feature code. The question stays in the alerts without an owner.
+
+- "Last round asked" on an approval now comes only from an earlier round of the same design. A comment on another feature's early review is no longer shown.
+
+- A project switch keeps an unfinished resolution with its warning in the banner or inbox until it is sent or canceled.
+
+- An idea retry stays with its question and project. Changing projects while a save finishes can no longer link the idea to another project.
+
+- A step retried under a newer lesson text now stands once under each text, and no longer makes the whole lesson history read as damaged. The older text shows that result as unknown when it was recorded after the newer text was offered.
+
+- A lesson step with no results while a text was offered is left out of the baseline choices. It no longer makes the whole lesson history read as damaged.
+
+- A saved lesson comparison, and its preview, say "Too few to compare" when either side has fewer known results than the recorded minimum, counted after the exclusions.
+
+- The record contract includes the learning kind, so a store that holds a saved lesson comparison is valid.
+
+- The generic records command refuses to open a learning record, as it does a release. Only Save a baseline writes one, so a half made record can no longer hide the saved comparisons.
+
+- Past builds and Overview open the recorded Stratum run and return to the same attempt. A previous run remains a separate choice.
+
+- A Cadence link keeps its lane and unit on the way to the Board and back. Ambiguous matches are labeled in place.
+
+- Completed builds and historical completions update matching written statuses. Roadmap checks expose conflicting copies and phase holds. Phase totals count written work and generated rows together.
+
+- Idea forms keep unsent text by project. An earlier save or retry cannot clear a newer edit on desktop or phone.
+
+- Home and the graph connect approvals to recorded feature codes and individual decisions. Similar titles no longer send a review to the wrong task.
+
+- Settings explains which cost stops Reset will clear. Escape closes Display first and returns the keyboard to its button in More.
+
+- Phone builds retain a marked last reading offline. Stopped agents, long paths and warning acknowledgments now show the actual outcome, including after a project switch.
+
+- An open start receipt survives a temporary interruption with an earlier-reading warning and no actions. A denied read hides it. Escape returns to the nearest available control.
+
+- Closing a tracker detail with the original row filtered out returns keyboard focus to search.
+
+- Deleting a tracker item retains its approvals and the original item name. Waiting approvals remain accessible through Decisions after a newer build starts.
+
+- Unfinished workflow fields stay with their original document. Import explains invalid draft text, and late saves use the submitted filename.
+
+- Fleet checks launch evidence before pairing a job with its unit and folders. An unread seat registry no longer appears empty.
+
+- A rename that would replace older structured notes with a longer roadmap description stops before either record changes.
+
+- Dependencies distinguishes work marked in progress from a checked running job and shows confirmed holds with their source.
+
+- Day explains when a unit cannot be opened on the Cadence board. Graph tools keep readable contrast.
+
+- Day separates queued work from activity. The selected lane keeps its own blocker, finished shortlist items stay visible, and Claude quota warnings identify the provider.
+
+- Initiative records show local times and include the year when needed. Expected landing distinguishes missing profiles, sparse evidence and unavailable estimates.
+
+- Enter opens the tracker row under the keyboard, Close has a name and focus returns to the row after dismissal.
+
+- New ideas keep the words typed while a project opens. Documents can open over the current page while Wiki is loading. Search safely reads older descriptions and rejects new non-text input without changing existing records.
+
+- Design reviews opened before a feature reached its tracker now follow the exact feature across Decisions history, Dashboard, Graph and feature detail. Phase filters keep matching reviews visible without guessing between duplicate codes.
+
+- Fleet now shows verified current jobs on a selected seat and links back to All seats for finished work. Session counts follow the selection. Sessions sharing a name show clearly labeled combined totals.
+
+- Status edits now update a matching handwritten roadmap entry in place. Overview and `compose roadmap check` flag conflicting statuses and preserve both copies. Existing text ownership and Build all stops still apply.
+
+- Embedded Stratum hides private values in the workflow opened from a run, including a matched document and the JSON download. Historical copies with hidden values have no save target. Open the original to edit it.
+
+- Roadmap finds the second selection correctly and picks up status edits in handwritten roadmaps. Ordinary note titles no longer supply a group. Review distinguishes unreadable builds and unknown route coverage, checks configured neighbors in both the page and CLI, and shows artifact names and missing snapshot text.
+
+- Monitor shows daily automatic summary usage for this project on this computer. The default is 20 calls. Existing limits including zero stay in effect. A failed usage reading shows no count.
+
+- Idea triage leaves the reason empty after the K shortcut. Launch marks the selected action and outlines its fields. Phones wrap owner questions. Decisions distinguishes sent-back, closed and approved versions and reports unreadable or answered history separately from an empty inbox.
+
+- Reviewed jobs can record a verified end against the exact worker. Preserve the original start, keep failed or unproven work from clearing dependencies, and require retirement plus fresh approval before a cancelled job can be tried again.
+
+- Launch receipts flag verified workers missing from the plan. Reconnect the original step after a released hold without starting a second worker. A missing checked receipt stays unresolved even after preview expiry.
+
+- Tie a retry to the last verified request for the same feature and project. Require a new attempt, authorization and reservation. Explain refused starts without implying a job ran.
+
+- Keep the original file safe when the editor toolbar is translated. Protect unfinished JSON through reload warnings and pane switches. Keep late saves with the edit they belong to.
+
+- Let independent tasks keep their separate launch permissions after another task starts. Recheck the exact approved history and verified job links, preserving every hold and review.
+
+- Keep the running job when progress or reports change, preserve original evidence and require review of changed requirements. Identify unresolved starts separately from human stops.
+
+- Recheck the original queue and filed holds after capacity checks and before a reviewed launch. Refuse direct termination without a verified worker.
+
+- A manual hold follows a feature across reviewed plans for its project. Hold a waiting step before its prerequisites finish, then release it from the original plan. A confirmed refusal clears the previous start wait on the next approval.
+
+- A new plan review keeps completed work and its original proof when a dependency leaves the plan. Updated documents require a fresh comparison. Approvals stay with the right project when identical feature codes or unrelated project settings are present.
+
+- New and Import in the workflow editor now start without a filename. Save under an unused name to keep a separate workflow. Bring back any unsaved edits while the app is open. Reopening a saved workflow still checks its version before updating it.
+
+- Under Learning loop, save a comparison for one step and guidance revision. Exclude an incomparable run with a reason, see the counts change, then reopen the original report. CLI and MCP history show the same saved results.
+
+- Launch and Roadmap now show the original plan version, approved workflow, recorded run and step, and dated executor reference on a verified start. Close the details to return to the same receipt. Reading it never contacts the worker.
+
+- Monitor and Review withhold release details when a response belongs to a different workspace or mixes up destinations. Records saved before the destination breakdown remain readable.
+
+- Release verification uses the shared Git reader to compare the original file bytes, including binary data and trailing spaces, with the packaged files.
+
+- Planning labels the first comparison as proposed until approved, checks the exact project, target and version before showing a saved approval, and stops at finished prerequisites when listing owners.
+
+- The launch preview shows dated capacity, the manual reserve and the risk that active work could cross it. If a reply is lost, choose **Check original executor** to check that one request without starting more work. Compose confirms the worker only when the job mark, approval and work all match. It reports progress separately.
+
+- Isolated hosts can now check a reviewed build against its active assignment, approved inputs, human stops and dated capacity before starting. After a lost reply, Compose checks the same worker and links its verified mark to the original plan once. Existing installations keep their current launcher.
+
+- Planning now compares one project's part of a target's plan, after filing and under Compare waves. The comparison needs your reason, shows qualified names, preserved work and decisions to review, and is voided when the reason or the recorded roadmap changes.
+
+- Planning now approves that comparison with one press by a permitted person and shows the saved receipt. A lost reply stays unconfirmed, also after a reload, until the same request is repeated or found in the saved history.
+
+- Planning now lists a project's approved plan versions with the saved receipt and approved comparison, and each version has a link that reopens it. Owners still pending when approved are shown apart from those pending now, which reads as unknown when it cannot be established.
+
+- Planning can now compare and approve one project's changes at a time through the roadmap service, CLI and MCP. The original receipt remains available after a later revision. Held work keeps its stop, and approval never starts a build.
+
+- Compare waves keeps held, blocked, running and completed work in the comparison. It identifies unconfirmed membership separately and shows when worker or machine limits change.
+
+- Compose now checks plan comparisons, approval requests, saved revisions and start evidence separately. The package includes the shared validation rules.
+
+- Planning shows a pending design review on the feature it names in ordinary projects and registered portfolios, even before a tracker item exists. If a design review cannot be tied to exactly one feature, Planning says the decision list may be incomplete and does not show work as assumed clear.
+
+- Monitor also keeps an unanswered merge visible when the next assignment is a review only. The warning stays until the original merge has a result, and the review assignment gets no right to merge.
+
+- A host can recover a launch bound to an approved plan revision using the original request. Compose keeps uncertain attempts on hold and verifies the worker and run before recording acceptance. This change leaves existing launch settings in place.
+
+- Monitor → Releases and the release record in the Review room show each destination on its own, with earlier failures, evidence that names only the commit and a read back that is missing. They list the changes proved to be inside a package by project, and say when the contents are unknown.
+
+- `compose release list --destinations` and `GET /api/release-record?destinations=1` show each destination on its own. Without the option both answer as before.
+
+- The release record no longer lets one destination's success cover another. Installed, served, deployed, read back and rolled back show a failure or an unconfirmed claim at any destination. Read back shows as not recorded while a deployed destination has no reading. A failure of the exact package stays until that package is seen to work there. `readReleaseRecord` can return the breakdown by destination with `destinations: true`. Stored records are unchanged.
+
+- Monitor keeps an unanswered merge visible when work changes hands. It shows the new assignment and asks you to check the original result before continuing.
+
+- `compose release packed` records a feature revision when its filed work passed an exact review, landed and matches the files inside that archive byte for byte. `compose release list --json` keeps that evidence on the packing receipt. Missing or transformed files leave inclusion unverified.
+
+- Planning can read an approval that has no linked tracker item yet. Open approvals without a link count separately, and an answered one no longer makes the comparison look incomplete.
+
+- Review saved builds against the current destination in Past builds or with `compose builds inspect`. If the destination moves before a reviewed merge, or the private changes differ before a reviewed merge or discard, Compose keeps the copy for another look. An approval, a merge without tests and the wait for a test slot are all in the same review.
+
+- A new cost limit or a reopened feature no longer offers a second continuation while the first request is unresolved. Follow the original request in Earlier starts.
+
+- In Handoffs, Monitor now shows a matching human stop before the worker’s next step. You can still see the assignment status, tool refusals and unconfirmed results when a stop is in effect.
+
+- In Parallel paths, trying a decision keeps missing prerequisites and incomplete readings visible. A missing estimate affects the time shown. It does not by itself prevent the preview from showing what would clear.
+
+- After a lost reply to a feature build, Fix, GSD or New, Compose keeps checking the original request even if its receipt has not arrived. **Stop checking this request** clears the reminder without canceling the work.
+
+- [Feature budgets](README.md#review-a-feature-limit) show the paused run as Builds shows it, the priced usage and what is still unknown. A limit edit checks both the run you saw and the limit revision. Continuing the same run requires a separate action, and the same run can go on again after it pauses a second time. An API client that sends only the revision is refused while a build is active. Send `expectedAttempt` from the budget you read.
+
+- Monitor and Builds now distinguish reported, estimated and missing step costs. In Find a build, inspect what the latest failed or aborted attempt would repeat. Review in Builds checks that exact attempt again. Cancel and return to the same search. A retry still needs confirmation.
+
+- From a roadmap record, review a local build, inspect the plan and return from an unfinished prerequisite. In a portfolio, open Work controls for the exact project. List now opens records on the first visit to the map. The selection keeps the project name when two projects share a code.
+
+- Find a build now opens Agent jobs across recorded dates, including earlier attempts without an active task. A finished attempt keeps later cleanup for its own checkout and excludes folders created after it ended.
+
+- Monitor now opens Releases beside Find a build. Compare roadmap groups and version tags with separately recorded package steps. Filter by major, minor or exact version and narrow the roadmap by product.
+
+- Monitor opens build history directly. When a failure names a Wiki document in quotes, select the title to check the current text. Return to the same build with its search and attempt details intact.
+
+- The Roadmap header now names the screen you are reading. History, Parallel paths and other detail screens keep Map, Graph and List available without highlighting the wrong one. Returning to a narrow diagram brings a clipped first stage into view.
+
+- Decisions history shows which repositories still use an approved rule and where a later decision replaced it. Open **Record** for the saved state.
+
+- Monitor shows which planned work needs a decision’s task and which other prerequisites remain. Open the dependency diagram from a hold and return to the same record, including targets in a collapsed list.
+
+- Fleet distinguishes detached Claude slots from each provider’s remaining quota. A free slot is an upper bound. The estimate names the seat and reports missing readings. Both windows stay visible on small screens.
+
+- Compare repeat failures across two guidance revisions under **Learning loop**. Select a count to inspect the exact results and the recorded run. Unknown outcomes and small samples stay visible.
+
+- Open **Feature history** from a linked Monitor record. History shows feature names and IDs, includes earlier plan changes and restores keyboard focus on return. An uncertain match or failed refresh leaves the shortcut out.
+
+- Parallel paths now shows release holds on the original input and the work behind it. The first-step list and wave preview both exclude held work. Comparing targets keeps the shared hold visible.
+
+- Open **Roadmap paths** from Dependencies. A selected target keeps its own prerequisites together. Short paths stack vertically in narrow windows. Back restores the selected search result even after **Show more**.
+
+- Reopen a saved idea by title or ID. Closing the details or using Back returns keyboard focus to the selected idea. Escape leaves an unfinished comment intact.
+
+- In **Day → Live work**, Week shows daily rows, distinct units and weekly landings. Only today’s open work contributes to the current moving and stuck counts. Earlier days show recorded activity and flag missing queue history.
+
+- Find Monitor records by linked roadmap title, current code or earlier code. Press Enter to reach the matches. A ready record can appear before its first dispatch without adding a milestone to the chart.
+
+- Switch projects in Monitor without carrying a selection, a decision count or a task name into the next project. Browser Back offers to reopen the original record. Decisions identifies questions from another project.
+
+- Read the last progress note on a handoff without leaving Monitor. Compose shows the text only when the local file matches that report. If the file changed, it keeps the original reference and explains why the text is unavailable.
+
+- Inspect a workflow step and a failed build separately on Monitor. Search past runs for the failed operation and its cause. Going back after a refresh warns if the workflow has moved to a different attempt.
+
+- Open handoffs from the Monitor heading. Find an assignment by person or task, check its acceptance and last progress, and return to your search. A failed refresh marks the previous reading as stale.
+
+- Select **held steps** on Monitor to see the failed step or search across efforts. Return from answering a question to the same step, filter and position. A new attempt cannot silently replace the one you were inspecting.
+
+- Select a pending project approval in Monitor to open the exact request in Decisions. The selected report comes first in the heading. Other projects and Cadence follow-ups stay separate. Browser Back returns to the pending link.
+
+- Monitor shows the personal total separately from team follow-ups. Select a question to open its reply in Decisions, or choose **View task** to inspect the step and attempt. If a reading is incomplete or the same unit has several active tasks, inspect the task before acting.
+
+- Open a project bar in Monitor to replay workspace activity for that day or hour. Return to the same chart, release comparison and filtered list. Flow distinguishes a historical hour from the last hour.
+
+- Monitor shows a shortcut to the last complete day of landings and any holds in view. Check a date or project without changing the dashboard. The list uses the landing time even if a review arrived later.
+
+- Open a held Monitor record to see the queue note and the questions for its active task. When you return from Decisions while an answer is still being saved, Monitor waits for the result before checking what remains blocked.
+
+- Monitor uses one period, product and queue state across Portfolio, Landscape, Command center and Activity. Project cards wrap down the page. Compare a day or hour across projects, open a hold directly, or search a project's records without losing your place. Recorded targets can be compared by release series and patch. A landing outside the selected dates shows its own date.
+
+- Monitor groups capitalization variants under a unique roadmap name. When a saved name matches several products, choose by ID. Open work stays in view as links arrive, and Monitor shows when the links were read separately from the queue.
+
 - Monitor offers Retry when it cannot load roadmap links. A selected product keeps its count hidden until the links are available. Projects without a roadmap still show their queue.
 
 - Monitor keeps work together across roadmap IDs, display names and renamed features. A failed refresh labels the last known grouping until the next successful reading.
@@ -30,8 +345,6 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 - A build that tests your project with pytest or mocha now ignores their settings (`pytest.ini`, `conftest.py`, `.mocharc` and the like) in the folders above your repository. Before, such a file could turn failed tests into passed ones.
 
-- The quick check before a push now always runs the tests that read whole folders of the repository, ask Git or npm for its files, or ask every server route. Before, it skipped them because they do not name the changed file. A new test of this kind without its mark (`tree-wide: <what it reads>`) fails the tests. The check also runs its page and tracker tests after a failed first part, and says how each part ended. A test that is too slow for a push is named when it is left out.
-
 - [Record completed work](docs/features/COMP-ROOM-ROADMAP/model.md#record-previously-landed-work) for a task, with the same landed commits and approval as a feature. Its parent and the other tasks stay as they are.
 
 - Open the exact saved approval from Decisions after approving, requesting a revision or stopping work. If a reply is lost, check the recorded result before offering another response.
@@ -39,8 +352,6 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 - Keep typing in a comment when a different approval finishes. Its receipt still appears in Decisions.
 
 - In Decisions, keep other projects visible when a review refused a different revision or a verified approval identifies the affected topic. Only an exact match can carry the review outcome.
-
-- Keep the browser flow servers and their restarts from calling an installed Claude, Codex or Gemini command. Summary requests stop inside the temporary project.
 
 - Recover a local feature created or updated as a project opens, even if the system misses the first file notification. You no longer need to save again or reload the project.
 
@@ -63,8 +374,6 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 - [File a reviewed planning proposal](docs/features/COMP-V21-PROPOSAL/plan.md#file-in-backlog) one project at a time. Preview each change, see which projects still need approval, and reopen a receipt after an interrupted reply. Filing only updates backlog work.
 
 - Recover an interrupted filing from the roadmap or CLI with current project permission, even if the draft is unavailable. Keep complete filings and undo partial ones. If the roadmap changes between projects, review an editable draft of the remaining work before filing again.
-- Check that proposal filing detects an outdated roadmap, a conflicting dependency, a concurrent proposal edit and a changed approval on retry.
-
 - Stop completion when a private build’s ownership record or write protection cannot be checked. Identify where to correct a hook setting, distinguish hook changes from ordinary edits in a shared folder and show how to [configure pre-merge checks](docs/configuration.md#checks-before-merging).
 
 - Pause delivery when a Git hook name cannot be read exactly. Explain settings errors and warn when a build changes the project’s hook folder. Compose leaves automatic Git maintenance to your own commands. See [private build checks](docs/private-builds.md#git-and-hooks-in-a-build).
@@ -73,13 +382,9 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 - Skip the receiving project's hook folder on every build merge, including later merges that only change application files. Delivery no longer runs a `post-merge` install. Keep required checks in [private build verification](docs/private-builds.md#git-and-hooks-in-a-build). Explicit roadmap commits and your own Git commands keep their checks.
 
-- Keep the MCP workspace switch check inside its two test projects even when the temporary folder is under another checkout.
-
 - Build all recognizes a generated table in a feature section and a first row for a completed prerequisite. It also keeps going when the first table appears before a preserved block or when the roadmap writer adds a status to a feature’s phase heading.
 - [Build all](README.md#what-a-code-build-uses) can resume a feature after a temporary hold. A title mentioning a status no longer stops work. Check the receipt for a hold in a section or heading. Review a saved edit before regenerating a roadmap.
 - During Build all, [parking, blocking or removing an upcoming item](README.md#what-a-code-build-uses) in the generated roadmap holds it and its dependents. Earlier completions and separate filings preserve the edit, including a hold in a named heading or on a completed prerequisite that first appears during the run. Each skipped item keeps its reason on the receipt after a reload.
-
-- Test changes to a reviewed status, reopening a proposal and receiving a newer revision during review. Check that a comparison belongs to the selected project and proposal.
 
 - Update a [saved view](docs/features/COMP-V21-1/plan.md) with the current page and filters. Confirm the change by name or cancel it. Other views and unsaved form edits stay separate.
 
@@ -88,10 +393,6 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 - See what landed since your last visit in [Projects](docs/features/COMP-V21-2/plan.md), even with an empty tracker. Switching tabs keeps the count and list open. Projects and Day remember visits separately. A failed reading offers Retry without advancing the visit time.
 
 - Pick up a shared roadmap edit made just as a project opens or its file watch restarts. The open page catches up without another edit or a manual refresh.
-
-- Run the [Dock service checks](scripts/macos/README.md) in a separate checkout with `npm run test:macos`. Test discovery now checks the Mac runner alongside the default suites.
-
-- Track all 128 [release journeys](docs/features/COMP-ROOM-ACCEPTANCE/readiness.md), including ten new checks for private builds, costs, activity and decisions. Each still requires its own evidence.
 
 - Check the order you confirmed before starting a chain of tasks. An ordinary refresh of a roadmap table can update the displayed words from the reviewed records without interrupting the remaining work.
 - Keep untouched proposal fields up to date through repeated edits from another tab. Resume unsaved edits after reopening a proposal. If an earlier revision is damaged, the other verified revisions keep their original numbers.
@@ -137,8 +438,6 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 - Open [Compose for macOS](scripts/macos/README.md) from the Dock. Reuse the running project or start it without a terminal, check its status and stop it separately. The launcher keeps its own service record. Project files retain normal permissions and login items stay unchanged.
 - Keep questions visible when another Fleet source is slow. Preserve answers received during an interrupted refresh. Mark the readings still refreshing in the alert count, activity summary, Fleet, capacity and queue.
 
-- Record a separate [agent session monitoring audit](docs/features/COMP-SESSION-AUDIT/plan.md) after V2.1 acceptance.
-
 - Show which other questions still hold the work alongside a saved answer in Decisions. An unread source stays unknown.
 
 - See a revised question once with its current choices. When a unit appears in several tasks, open the question directly without guessing the attempt. Decisions explains when replies are paused and which question an answer cleared.
@@ -154,29 +453,15 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 - Keep dependency map zoom and pan when returning from an item or another room. Back, Forward and the roadmap’s Reload button use the latest position in that visit. New visits and changed plans still start with their own view.
 
 - Restore change labels in compact plan comparisons. Show the difference and the status for the selected side in the preview. Use the Monitor name on recovery links and keep return destinations consistent with the menu.
-- Link the [shared navigation design](docs/features/COMP-V21-1/design.md) and [prerequisite design](docs/features/COMP-V21-GRAPH/design.md) to the active V2.1 plans.
-
-- Connect all twelve V2.1 plans in the [delivery stages](docs/features/COMP-ROOM-ACCEPTANCE/v21-build.md#delivery-checkpoints). Add an offline check for diagram, journey, panel and service coverage.
-- Plan [Decisions in place](docs/features/COMP-V21-DECISIONS/plan.md) for V2.1. Put responses on the row, keep required approvals in context and connect current decisions to their history. Distinguish the Activity Replay service key from artifact reads.
-
-- Plan [Activity Replay](docs/features/COMP-V21-REPLAY/plan.md) for V2.1. Follow recorded handoffs in Flow, inspect their receipts and return to the same interval in Skyline or lanes.
-
 - Keep all declared prerequisites when a section and a feature record each name one. Preserve project names and reconcile finished or held records before preview and launch. Keep healthy work visible when a record or sibling roadmap cannot be read.
 - Show unavailable decisions in the navigation, menu and Day. Keep the selected room label and larger text aligned with the sidebar.
 - Use the same destination names in search, saved views and the sidebar. Keep waiting decisions visible at narrow widths, respect text size and restore the roadmap reading position on Back. Fleet tools and Agent workspace now open distinct panes.
 - Add text and shape cues to compact dependency cards. Focus or tap a card to inspect the full title and status.
-- Extend the V2.1 acceptance register with separate checks for merging and discarding saved builds, Build all and cost ceilings. Document the isolated implementation start and use example cases in the suite walkthrough.
 - Show the affected codes and reasons for duplicate rows, invalid prerequisites and dependency cycles. Independent work can proceed. The terminal and Build all now suggest the same order, and unreadable records preserve the failure policy of an ordered table.
 - Use declared prerequisites for Build all and keep independent work eligible ([COMP-V21-GRAPH](docs/features/COMP-V21-GRAPH/plan.md)).
 - Group suite navigation and keep dependency titles legible across screen sizes ([COMP-V21-1](docs/features/COMP-V21-1/plan.md)).
-- Prepare the [V2.1 implementation baseline](docs/features/COMP-ROOM-ACCEPTANCE/v21-start.md) and plan checks for navigation and build selection.
-
 - Name the folder of your operations records once with `ops_root` in `.compose/compose.json`. The roadmap map and its activity, unit lists, status pages, the decisions ledger, owner questions, efforts and Cadence read it there. Answering an owner question also closes it there. A named folder that is not there is reported, on the status pages too.
 - Name the sessions whose ledger lines are the owner's own words with `decisionWriters`. It only changes how lines are read. A name in a relay is read whole: `via owner-chat+west` is no longer taken for `owner-chat`, also without the setting. `ownerGateSessions` still decides alone who may answer an owner question. Without these two settings nothing else changes.
-
-- Publish the packages, version and temporary tag that the reviewed release manifest names, one package or several. Exact pins to other packages must be public on npm. The release waits up to 15 minutes for npm, and a temporary tag that cannot be removed is a warning once `latest` is right. It stops when npm already has a higher stable version or the release tag points at another commit, and an incomplete run ends red. Only one publishing workflow runs at a time ([how to run it](.github/release/README.md)).
-
-- Add a manual release for the five approved 2.0.0 npm packages. It verifies the reviewed archives, checks new installations and advances the default versions only after all five downloads match.
 
 ## [2.0.2] - 2026-12-30
 

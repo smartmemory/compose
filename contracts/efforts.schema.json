@@ -412,6 +412,22 @@
       "const": true,
       "description": "Present only when the efforts are read from an operations folder that is not the open project's: Find work then leaves them out."
     },
+    "roadmapDiffers": {
+      "description": "Only for a project with live operations: items on which the roadmap file and the records disagree, or that this could not be compared. Absent when they agree. Without live operations projectWork carries the details.",
+      "oneOf": [
+        { "type": "object", "additionalProperties": false, "required": ["unavailable"], "properties": { "unavailable": { "const": true } } },
+        {
+          "type": "object", "additionalProperties": false, "required": ["count", "rows"],
+          "properties": {
+            "count": { "type": "integer", "minimum": 1 },
+            "rows": { "type": "array", "maxItems": 3, "items": {
+              "type": "object", "additionalProperties": false, "required": ["code", "row", "record"],
+              "properties": { "code": { "type": "string" }, "row": { "type": "string" }, "record": { "type": "string" } }
+            } }
+          }
+        }
+      ]
+    },
     "projectWork": {
       "type": "object",
       "additionalProperties": false,
@@ -420,6 +436,7 @@
         "unavailable": { "type": "string", "minLength": 1 },
         "skipped": { "type": "integer", "minimum": 0 },
         "unread": { "type": "array", "items": { "type": "string" }, "description": "Codes of skipped feature records that could not be read." },
+        "absent": { "type": "array", "items": { "type": "string" }, "description": "Listed projects whose roadmap folder does not exist. Nothing of them is in items, and they are not in skipped." },
         "missingStatus": { "type": "array", "items": { "type": "string" }, "description": "Handwritten roadmap headings without a status." },
         "tableConflicts": {
           "type": "array",
@@ -454,8 +471,16 @@
               {
                 "type": "object", "additionalProperties": false, "required": ["code", "reason", "row", "record"],
                 "properties": {
-                  "code": { "type": "string" }, "reason": { "enum": ["heading", "invalid"] },
+                  "code": { "type": "string" }, "reason": { "enum": ["heading", "invalid", "written"] },
                   "row": { "type": "string" }, "record": { "type": "string" }
+                }
+              },
+              {
+                "type": "object", "additionalProperties": false, "required": ["code", "reason", "statuses", "record"],
+                "properties": {
+                  "code": { "type": "string" }, "reason": { "const": "conflict" },
+                  "statuses": { "type": "array", "items": { "type": "string" }, "minItems": 2, "uniqueItems": true },
+                  "record": { "type": "string" }
                 }
               }
             ]
@@ -752,6 +777,10 @@
               "id": {
                 "type": "string",
                 "description": "COMP-OVERVIEW-1: the seat id usage_watch prints (reconciles two rows with one label)"
+              },
+              "vendor": {
+                "type": "string",
+                "description": "Provider reported by usage monitoring. Omitted when unknown."
               },
               "fiveH": {
                 "type": "object",

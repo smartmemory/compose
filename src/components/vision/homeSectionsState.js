@@ -7,6 +7,7 @@
  */
 import { isGatePending, isTerminalBuildStatus } from '../../lib/pipeline-steps.js';
 import { computeAttentionQueue, ATTENTION_PRIORITY } from './attentionQueueState.js';
+import { gateItemFinder } from '../roadmap/reader/decisionPaths.js';
 
 export const HOME_RECENT_LIMIT = 5;
 const ERROR_LIMIT = 3;
@@ -38,12 +39,12 @@ export function interruptedBuilds(activeBuild, otherBuilds) {
  * }}
  */
 export function deriveHomeSections({ items = [], gates = [], agentErrors = [], activeBuild = null, otherBuilds = [], spawnedAgents = [], buildHistory = [] } = {}) {
-  const itemById = new Map(items.map(i => [i.id, i]));
+  const itemOf = gateItemFinder(items);
 
   // "Pending" is the gate badge's rule: status === 'pending'.
   const pendingGates = gates
     .filter(g => g.status === 'pending')
-    .map(gate => ({ gate, item: itemById.get(gate.itemId) ?? null }));
+    .map(gate => ({ gate, item: itemOf(gate) }));
 
   // Blocked items and open decisions; pending gates are listed as their own rows.
   const queue = computeAttentionQueue(items, gates)
@@ -61,9 +62,12 @@ export function deriveHomeSections({ items = [], gates = [], agentErrors = [], a
 
   const build = activeBuild && !isTerminalBuildStatus(activeBuild.status) ? activeBuild : null;
 
+  // The build reading matches by item id, so each approval carries the id of the item it was placed on.
+  const placed = pendingGates.map(({ gate, item }) => ({ ...gate, itemId: item?.id ?? null }));
+
   return {
     needsYou: { gates: pendingGates, queue, errors },
-    running: { build, waiting: isGatePending(build, pendingGates.map(p => p.gate), items), agents: spawnedAgents.filter(a => a.status === 'running') },
+    running: { build, waiting: isGatePending(build, placed, items), agents: spawnedAgents.filter(a => a.status === 'running') },
     // Their programs are gone (Compose was closed), and they can go on.
     interrupted: interruptedBuilds(activeBuild, otherBuilds),
     inProgress,

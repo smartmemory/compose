@@ -580,3 +580,28 @@ test('structured project links never suggest rewriting a prose label', t => {
   assert.match(hold.why, /not confirmed by project desk/);
   assert.doesNotMatch(hold.why, /text label|desk: SC-2/);
 });
+
+test('only a reviewed start quotes introductory prose from the same checked plan', t => {
+  const cwd = folder(t);
+  writeFileSync(join(cwd, 'docs/ROADMAP.md'), TABLE);
+  record(cwd, 'BD-1');
+  const dir = join(cwd, 'docs/features/BD-1');
+  const read = (evidence = true) => checkBuildStart({ cwd, code: 'BD-1', evidence });
+  const plan = text => writeFileSync(join(dir, 'plan.md'), '# Checkout\n\n' + text);
+  writeFileSync(join(dir, 'blueprint.md'), '# Older design\n\nDifferent steps.');
+  plan('Show the price\nbefore payment.\n\n## Later\nReceipt.');
+  const preview = read();
+  assert.equal(preview.plan, 'Checkout');
+  assert.equal(preview.planExcerpt, 'Show the price before payment.');
+  assert.equal(read(false).planExcerpt, undefined);
+  plan('Now ask for confirmation.\n\n## Later\nReceipt.');
+  assert.notEqual(read().sourceRevision, preview.sourceRevision);
+  assert.equal(read().planExcerpt, 'Now ask for confirmation.');
+  for (const body of ['## Checklist', '    example', '[Home](./)', '<!-- notes -->', '| title |', '- [ ] Task']) {
+    plan(body + '\nAnother section.');
+    assert.equal(read().planExcerpt, undefined);
+  }
+  plan('Do this. '.repeat(1024));
+  assert.ok(read().planExcerpt.length <= 200);
+  assert.ok(read().planExcerpt.endsWith('…'));
+});

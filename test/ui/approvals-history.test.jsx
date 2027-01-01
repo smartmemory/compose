@@ -5,6 +5,7 @@
  */
 import '../helpers/idle-socket.js'; // first: the store connects when it is loaded
 import React from 'react';
+import { WorkspaceProvider } from '../../src/contexts/WorkspaceContext.jsx';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor, act, within } from '@testing-library/react';
 
@@ -40,7 +41,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); window
 
 async function open(search, gates = GATES) {
   window.history.pushState({}, '', '/' + search);
-  render(<App />);
+  render(<WorkspaceProvider><App /></WorkspaceProvider>);
   await act(async () => { useVisionStore.setState({ items: ITEMS, gates: useVisionStore.getInitialState().gates, connected: true }); });
   await act(async () => { useVisionStore.setState({ gates, snapshotWorkspace: 'ws-a' }); });
 }
@@ -49,6 +50,18 @@ const rows = (el) => within(el).queryAllByTestId('decided-approval');
 const view = () => new URLSearchParams(window.location.search).get('view');
 
 describe('A14 P1: every decided approval of the project', () => {
+  it('an approval of a deleted item names the later item only when its design was verified for it', async () => {
+    const filed = { ...ITEMS[0], featureCode: 'SP-1' };
+    const gone = { flowId: 'design-SP-1', itemId: 'old', deletedItem: { title: 'First search page', type: 'feature', featureCode: 'SP-1', deletedAt: at(1) } };
+    await open('?view=gates', [decided('d1', null, 'approved', 2, gone), decided('d2', null, 'approved', 3, { ...gone, round: 2, reusedFor: ['i1'] })]);
+    await act(async () => { useVisionStore.setState({ items: [filed, ITEMS[1]] }); });
+    const [bare, reused] = rows(await page());
+    expect(bare.textContent).toContain('First search page (deleted)');
+    expect(bare.textContent).not.toContain('reused for');
+    expect(reused.textContent).toContain('First search page (deleted)');
+    expect(reused.textContent).toContain('Same design reused for Search page');
+  });
+
   for (const status of ['expired', 'superseded']) it('search opens the exact unlinked ' + status + ' review without a decision time', async () => {
     const closed = { ...GATES[0], id: 'old-review', itemId: null, fromPhase: 'specification', status };
     await open('?view=build-history', [closed, ...GATES]);
@@ -75,6 +88,24 @@ describe('A14 P1: every decided approval of the project', () => {
     expect(prior.textContent).not.toMatch(/Replaced/);
     expect(within(prior).queryByRole('button', { name: 'Approve' })).toBeNull();
     expect(writes).toEqual([]);
+  });
+
+  it('older questions without a current item remain actionable through Open waiting approvals', async () => {
+    const gone = { title: 'Old stock check', type: 'task', deletedAt: at(1) };
+    const waiting = { ...GATES[0], itemId: null, createdAt: at(4), summary: 'Review the older plan' };
+    await open('?view=gates', [waiting, decided('deleted', 'gone', 'approved', 3, { deletedItem: gone })]);
+    await act(async () => { useVisionStore.setState({
+      buildHistoryWorkspace: 'ws-a', buildHistory: [{ flowId: 'unrelated', startedAt: at(2) }],
+    }); });
+    const el = await page();
+    expect(el.textContent).toContain('1 approval is waiting');
+    fireEvent.click(within(el).getByRole('button', { name: 'Open waiting approvals' }));
+    const tray = await screen.findByTestId('notify-tray');
+    const row = await within(tray).findByText(/Review the older plan/);
+    expect(within(row.closest('[data-gate-row]')).getByRole('button', { name: 'Approve' })).toBeTruthy();
+    expect(within(el).getByTestId('decided-approval').textContent).toContain('Old stock check (deleted)');
+    expect(writes).toEqual([]);
+    await act(async () => { useVisionStore.setState({ buildHistory: [], buildHistoryWorkspace: null }); });
   });
 
   it('?view=gates shows all six decided, the unlinked ones too, read-only, and says what is still waiting', async () => {

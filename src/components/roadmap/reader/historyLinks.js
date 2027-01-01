@@ -39,13 +39,28 @@ export function learningUrl(search, period) {
   return '?' + params;
 }
 
-/** Roadmap History over a period, with one change opened. An older roadmap place in the address is not carried in. */
-export function historyUrl(search, { workspace, period, event }) {
+// A new task starts from a clean reader address. Preserve the surrounding app state.
+function readerParams(search, workspace, tab) {
   const old = new URLSearchParams(search);
   for (const key of [...old.keys()]) if (/^rm(_|Tools$|$)/.test(key)) old.delete(key);
   const params = new URLSearchParams(buildUrl({ view: 'roadmap-map', pane: null, ribbonHash: '', node: null, open: [], unit: null }, old.toString()));
   params.set('rm', workspace);
-  params.set('rm_tab', 'history');
+  params.set('rm_tab', tab);
+  return params;
+}
+
+/** Inspect the exact target and its prerequisites, without prior filters. */
+export function pathUrl(search, workspace, target) {
+  const params = readerParams(search, workspace, 'lanes');
+  params.set('rm_target', target);
+  params.set('rm_item', target);
+  return '?' + params;
+}
+
+/** Roadmap History for a feature or period, optionally with a change opened. An older roadmap place in the address is not carried in. */
+export function historyUrl(search, { workspace, period, event, feature }) {
+  const params = readerParams(search, workspace, 'history');
+  if (feature) params.set('rm_feature', feature);
   if (period?.from) params.set('rm_since', period.from);
   if (period?.to) params.set('rm_until', period.to);
   if (event) params.set('rm_event', event);

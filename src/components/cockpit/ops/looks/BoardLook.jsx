@@ -3,7 +3,7 @@
  * One day: flat lists per step, LANDED in four time-of-day bands (fix r1); the week: by day. Each column scrolls inside itself.
  */
 import React from 'react';
-import { LOOK_STATES, MOVE_STEPS, LIVE_ONLY_STEPS } from '../lookData.js';
+import { LOOK_STATES, MOVE_STEPS, LIVE_ONLY_STEPS, UNSTARTED_STEPS } from '../lookData.js';
 import { groupItems, landBands } from './lookParts.js';
 import { Zone, FOCUS, blockLabel, linkAttr, linkOutline, DOT_NOTCH_CLIP } from './lookUi.jsx';
 
@@ -46,10 +46,11 @@ export default function BoardLook({ data, day, items, ui }) {
   const stuck = items.filter((i) => i.zone === 'stuck');
   const moving = items.filter((i) => i.zone === 'moving');
   const landed = items.filter((i) => i.zone === 'landed').sort((a, b) => (b.since ?? 0) - (a.since ?? 0));
+  const unstarted = UNSTARTED_STEPS.flatMap((s) => items.filter((i) => i.zone === 'unstarted' && i.state === s));
   return (
-    <div className="grid h-full min-h-0 gap-2" style={{ gridTemplateColumns: '1fr 2.4fr 1fr' }} data-testid="look-board">
-      <Zone title="STUCK" count={stuck.length} testId="board-col-stuck"><Groups items={stuck} keyOf={keyOf} ui={ui} /></Zone>
-      <Zone title="MOVING" sub="by step" count={moving.length} testId="board-col-moving">
+    <div className="grid h-full min-h-0 gap-2" style={{ gridTemplateColumns: unstarted.length ? '1fr 2.4fr 1fr 1fr' : '1fr 2.4fr 1fr' }} data-testid="look-board">
+      <Zone title={week ? 'STUCK TODAY' : 'STUCK'} count={week || isToday ? stuck.length : 'unknown'} testId="board-col-stuck"><Groups items={stuck} keyOf={keyOf} ui={ui} /></Zone>
+      <Zone title={isToday ? 'MOVING' : 'OTHER ACTIVITY'} sub={isToday ? 'by step' : 'daily rows'} count={moving.length} testId="board-col-moving">
         <div className="flex gap-1.5 h-full min-h-0">
           {MOVE_STEPS.map((s) => {
             const l = moving.filter((i) => i.state === s);
@@ -68,6 +69,9 @@ export default function BoardLook({ data, day, items, ui }) {
           )}
         </div>
       </Zone>
+      {unstarted.length > 0 && (
+        <Zone title="NOT STARTED" count={unstarted.length} testId="board-col-unstarted"><Groups items={unstarted} keyOf={keyOf} ui={ui} /></Zone>
+      )}
       <Zone title="LANDED" sub={week ? undefined : 'by time of day'} count={landed.length} testId="board-col-landed">
         {week ? <Groups items={landed} keyOf={keyOf} ui={ui} /> : landBands(landed, data.offsetMin).map(([band, list]) => (
           <div key={band} className="my-px" data-testid="board-land-band">

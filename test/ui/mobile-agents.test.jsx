@@ -142,6 +142,12 @@ describe('<AgentsTab>', () => {
     fireEvent.click(screen.getByTestId('mobile-gate-card-F:s1:1'));
     expect(screen.getByTestId('mobile-gate-sheet')).toBeTruthy();
 
+    // Sending back asks what should change first; nothing leaves the phone without it.
+    fireEvent.click(screen.getByTestId('mobile-gate-outcome-revise'));
+    await act(async () => { fireEvent.click(screen.getByTestId('mobile-gate-submit')); });
+    expect(screen.getByTestId('mobile-gate-sheet').textContent).toContain('Say what should change');
+    expect(resolveGate).not.toHaveBeenCalled();
+
     fireEvent.click(screen.getByTestId('mobile-gate-outcome-approve'));
     await act(async () => {
       fireEvent.click(screen.getByTestId('mobile-gate-submit'));

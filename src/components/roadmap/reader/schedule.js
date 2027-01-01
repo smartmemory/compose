@@ -1,8 +1,9 @@
+import { priorityRank } from '../../../../lib/roadmap-reader/pack-waves.js';
 // Structural depth only. A layer makes no claim about available seats, time or authorization.
 import { done, inactive, disputed, statusOf } from './model.js';
 
 /** The most urgent first; an item without a priority comes last. */
-export const priorityRank = (p) => ({ P0: 0, P1: 1, HIGH: 1, P2: 2, MEDIUM: 2, P3: 3, LOW: 3 })[p] ?? 4;
+export { priorityRank };
 export const isOpen = (row) => !done(row) && !inactive(row);
 export function ordering(index, project, defaultProject) {
   const pending = new Map(),

@@ -53,7 +53,7 @@ export function PlanComparison({ workspace, data, route, go, index, report, sour
   const choose = (key) => (e) => go({ [key]: e.target.value, [key === 'old' ? 'since' : 'until']: '' }, true);
   return (
     <>
-      <HistoryFilters {...{ route, ids, projects }} groups={groupChoices([{ ...source, own: true }])} set={(change) => go(change, true)}
+      <HistoryFilters items={source.byId} {...{ route, ids, projects }} groups={groupChoices([{ ...source, own: true }])} set={(change) => go(change, true)}
         status={rows ? count(rows.length, 'item differs', 'items differ') : ''}>
         {revisions.length > 1 && [['old', 'Earlier plan', old], ['recent', 'Later plan', recent]].map(([key, name, chosen]) => (
           <label key={key}>

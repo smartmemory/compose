@@ -3,6 +3,11 @@
  * Cadence's parts and in Compose's own cards. wsFetch is mocked: no network.
  */
 import React from 'react';
+import { execFileSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/react';
 
@@ -15,6 +20,8 @@ vi.mock('../../src/lib/wsFetch.js', () => ({
 import { NavigationContext } from '../../src/lib/navigation.jsx';
 import { CadenceFleet } from '../../src/components/cockpit/FleetView.jsx';
 import FleetPanels from '../../src/components/cockpit/FleetPanels.jsx';
+import { withJobFacts } from '../../server/fleet-job-facts.js';
+import { resolveCadenceUiDir } from '../../lib/cadence-ui-link.js';
 
 const cadenceLinked = typeof __CADENCE_UI__ !== 'undefined' && __CADENCE_UI__;
 const at = new Date(new Date().setHours(12, 5, 0, 0)).toISOString();
@@ -50,6 +57,60 @@ describe.skipIf(!cadenceLinked)('Fleet with Cadence', () => {
     fireEvent.click(within(a).getByText('fix-a/compose'));
     await within(a).findByText(/not opened: no such file or folder/);
     expect(within(document.querySelector('[data-job="job-b"]')).getByTestId('job-facts').textContent).toBe('Started 12:05Unit unknownFolder unknown · Branch unknown');
+  });
+
+  it.each([
+    ['conflicting attempt', { scope: { attempt: 'first' } }, { mark: 'second' }],
+    ['no launch identity', { startedAt: null }, {}],
+    ['conflicting process', { pid: 42 }, { pid: 901 }],
+  ])('does not borrow facts after restart with %s', async (_label, fact, job) => {
+    render(ui(nav(), <CadenceFleet client={client([row('job-a', job)])} fleet={fleet([{ ...known, ...fact }])} />));
+    fireEvent.click(await screen.findByText('show all (1 more)'));
+    expect(screen.getByTestId('job-facts').textContent).toContain('Unit unknown');
+    expect(screen.getByTestId('job-facts').textContent).not.toContain('fix-a/compose');
+  });
+
+  // The two readers behind the row, over records shaped as the writers leave them. detach_job.py writes the launch record
+  // (`started_ts`) and then adds the registry row with jobs.py (`ts`, a later clock reading), both with the launch's `mark`.
+  // Compose takes the start from the record, Cadence from the row.
+  const STARTED = 1798794172.955544;
+  async function realReading({ recordMark = 'job-a:1f2e', rowMark = 'job-a:1f2e', rowPid = 4242 } = {}) {
+    const dir = mkdtempSync(join(tmpdir(), 'fleet-launch-'));
+    try {
+      writeFileSync(join(dir, 'job-a.json'), JSON.stringify({ schema: 4, state: 'running', pid: 4242, session: 'lane-a', label: 'job-a',
+        mark: recordMark, started_ts: STARTED, unit: 'UNIT-1', cwd: join(dir, 'Shop'), worktree: join(dir, 'fix-a', 'compose'), branch: 'agent/fix-a' }));
+      const [facts] = await withJobFacts([{ session: 'lane-a', id: 'job-a', kind: 'detached', vendor: 'claude', age: 60, pid: 4242, alive: true }],
+        { detachedDir: dir, jobsDir: dir, worktreesDir: dir });
+      const add = { op: 'add', session: 'lane-a', id: 'job-a', label: 'job-a', kind: 'detached', ts: STARTED + 1.435, pid: rowPid, pid_start: STARTED, mark: rowMark };
+      // Cadence's server module runs in Node, outside the page's module graph.
+      const read = `import { foldJobs } from ${JSON.stringify(pathToFileURL(join(resolveCadenceUiDir(), 'server', 'sources.mjs')).href)};
+        const { jobs } = foldJobs([{ session: 'lane-a', text: process.argv[1] }], new Map([[${rowPid}, ${STARTED}]]), {}, ${(STARTED + 60) * 1000});
+        console.log(JSON.stringify(jobs[0]));`;
+      const job = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', read, JSON.stringify(add)], { encoding: 'utf8' }));
+      return { facts, job };
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  }
+  const shownFacts = async (reading) => {
+    const { facts, job } = await realReading(reading);
+    expect(job.startedAt).not.toBe(facts.startedAt);
+    render(ui(nav(), <CadenceFleet client={client([job])} fleet={fleet([facts])} />));
+    fireEvent.click(await screen.findByText('show all (1 more)'));
+    return screen.getByTestId('job-facts').textContent;
+  };
+
+  it('one launch id on both sides keeps its unit, folder and branch, though the two records read the clock apart', async () => {
+    const text = await shownFacts();
+    expect(text).toContain('Unit UNIT-1');
+    expect(text).toContain('fix-a/compose · Branch agent/fix-a');
+  });
+
+  it.each([
+    ['another launch id under a reused job id', { rowMark: 'job-a:9c9c' }],
+    ['another process under the same launch id', { rowPid: 5151 }],
+  ])('lends no facts: %s', async (_label, reading) => {
+    const text = await shownFacts(reading);
+    expect(text).toContain('Unit unknown');
+    expect(text).not.toContain('fix-a/compose');
   });
 
   it('a session shows its own jobs only and can be cleared; a job id of another session lends no facts', async () => {

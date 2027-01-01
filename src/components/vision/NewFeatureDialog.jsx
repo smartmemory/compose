@@ -13,7 +13,8 @@ import React, { useState, useRef, useEffect } from 'react';
 import { FilePlus, Check } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog.jsx';
 import { Button } from '@/components/ui/button.jsx';
-import { getWorkspaceId, pairLinkBackTo, wsFetch } from '@/lib/wsFetch.js';
+import { getWorkspaceId, wsFetch } from '@/lib/wsFetch.js';
+import PairLink from '../shared/PairLink.jsx';
 import { draftSlot, dropDraft, readDraft, saveDraft } from '@/lib/formDraft.js';
 
 const CODE_RE = /^[A-Z][A-Z0-9-]*[A-Z0-9]$/; // mirror lib/feature-code.js FEATURE_CODE_RE_STRICT
@@ -23,7 +24,7 @@ export default function NewFeatureDialog({ open, onClose, onCreated, needsPairin
   const [description, setDescription] = useState('');
   const [phase, setPhase] = useState('');
   const [expired, setExpired] = useState(false);
-  const pairLink = () => <a className="underline" href={pairLinkBackTo(window.location.pathname + window.location.search)}>Pair this browser</a>;
+  const pairLink = () => <PairLink words={false} />;
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState(null); // { code, featurePath }

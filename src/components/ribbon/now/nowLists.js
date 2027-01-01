@@ -6,7 +6,7 @@
  * empty list, so "nothing is running" and "we could not tell" never look the same.
  */
 import { livePanel, liveWorkers, quietFor, unitOfJob } from '../../cockpit/fleetLogic.js';
-import { etaWord } from '../lane/laneLogic.js';
+import { etaWord, noEstimateWhy } from '../lane/laneLogic.js';
 import { stripTag } from '../../cockpit/notify/notifyLogic.js';
 import { newsAfter } from '../../cockpit/what/whatRules.js';
 import { laneState } from '../ribbonLayout.js';
@@ -189,8 +189,9 @@ export function phoneLines(feed, index, now = Date.now()) {
     // S2: a stale unit has no live estimate, so it shows none. S1: an owner wait reads "on answer", as the ribbon's ETA does.
     // U2 M3: any other wait has no ETA (the unit lands after the wait, and nobody knows when that ends).
     const waiting = st?.kind === 'wait' || (!st && waits.length > 0);
-    const eta = tone === 'stale' ? 'none (stale)' : l.eta && tone === 'owner' ? 'on answer' : waiting ? null
-      : l.eta?.noData ? 'no data' : l.eta ? etaWord(l.eta.p50, nowIso) : 'unknown';
+    const why = noEstimateWhy(l.eta);
+    const eta = tone === 'stale' ? 'none (stale)' : l.eta && !l.eta.error && tone === 'owner' ? 'on answer' : waiting ? null
+      : why ? `none (${why})` : l.eta?.noData ? 'no data' : l.eta ? etaWord(l.eta.p50, nowIso) : 'unknown';
     const t = clip(String(title));
     out.push({ lane: l.lane, tone, state, title: t, eta, text: eta === null ? `${t} · ${state}` : `${t} · ${state} · ETA ${eta}` });
   }

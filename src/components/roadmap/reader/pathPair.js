@@ -66,9 +66,11 @@ export function sumWords({ minutes, counted, missing, gaps }) {
 /** Why a path has no length, in words. Empty when it has one. */
 function unclear(plans) {
   const all = (key) => new Set(plans.flatMap((p) => p[key]));
-  const [missing, conflicts, unavailable] = ['missing', 'conflicts', 'unavailable'].map((key) => all(key).size);
+  const missing = [...all('missing')];
+  const [conflicts, unavailable] = ['conflicts', 'unavailable'].map((key) => all(key).size);
   return [
-    missing && amount(missing, 'prerequisite is', 'prerequisites are') + ' not in this plan',
+    missing.length && amount(missing.length, 'prerequisite is', 'prerequisites are') + ' not in this plan (' +
+      missing.slice(0, 3).join(', ') + (missing.length > 3 ? ', +' + (missing.length - 3) : '') + ')',
     plans.some((p) => p.cycle) && 'The recorded order runs in a circle',
     conflicts && amount(conflicts, 'record needs', 'records need') + ' review',
     unavailable && amount(unavailable, 'item is', 'items are') + ' set aside or unreadable',

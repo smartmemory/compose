@@ -122,6 +122,28 @@ describe('App landing (COMP-AUDIT-17)', () => {
     window.history.pushState({}, '', '/');
   }, 90000);
 
+  it('a page picked before the settings arrive stays; the default page is only for somebody who picked none', async () => {
+    const { useVisionStore } = await import('../../src/components/vision/useVisionStore.js');
+    const settingsArrive = () => act(async () => useVisionStore.setState({ settings: { ui: { defaultView: 'graph' } } }));
+    const visits = [
+      { name: 'Day picked', pick: 'Day', want: 'day-view' },
+      { name: 'Monitor, already shown, picked', pick: 'Monitor', want: 'first-screen' },
+      { name: 'nothing picked', want: 'sub-tab-graph' },
+    ];
+    for (const visit of visits) {
+      cleanup(); localStorage.clear(); sessionStorage.clear(); window.history.replaceState(null, '', '/');
+      useVisionStore.setState({ settings: null });
+      mockFetch();
+      await renderApp();
+      await screen.findByTestId('first-screen');
+      if (visit.pick) fireEvent.click(screen.getAllByRole('button', { name: visit.pick, exact: true })[0]);
+      await settingsArrive();
+      expect(await screen.findByTestId(visit.want), visit.name).toBeTruthy();
+      if (visit.pick) expect(screen.queryByTestId('sub-tab-graph'), visit.name).toBeNull();
+    }
+    useVisionStore.setState({ settings: {} });
+  }, 90000);
+
   it('Cmd+K first row is "Back to Fleet tools › Ops" when another tab left Ops open, and choosing it opens Ops', async () => {
     localStorage.setItem('compose:activeView', 'ops');
     mockFetch({ opsPages: ['status'] });

@@ -152,3 +152,20 @@ it('describes route impact without claiming test results and distinguishes a fai
   expect(screen.queryByTestId('qa-scope-evidence')).toBeNull();
   cleanup();
 });
+
+it('says adjacent routes were not checked when there are no known routes, instead of none', async () => {
+  mockScope(scopeResponse({ adjacent: [], adjacentChecked: false }));
+  render(<QaScopeView featureCode="COMP-X" />);
+  const adjacent = await screen.findByTestId('qa-scope-adjacent');
+  expect(adjacent.textContent).toContain('Not checked.');
+  expect(adjacent.textContent).not.toMatch(/\(0\)|\(none\)/);
+  cleanup();
+});
+
+it('says the current build could not be read instead of saying there is none', async () => {
+  wsFetch.mockResolvedValue({ ok: false, status: 503, json: async () => ({ error: 'Cannot read the current build record.' }) });
+  render(<QaScopeView featureCode={null} />);
+  await waitFor(() => expect(screen.getByTestId('qa-scope-empty').textContent).toContain('could not be read'));
+  expect(screen.getByTestId('qa-scope-empty').textContent).not.toContain('No active build');
+  cleanup();
+});

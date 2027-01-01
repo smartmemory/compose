@@ -112,21 +112,31 @@ export function slotEvidence(data, now = Date.now()) {
 /** Is every active seat of a current reading spent? Seats of other providers may be missing from it, so it is never a zero. */
 const allSpent = (data, seats, now) => !notCurrent('Seat reading', data?.times?.seats, now) && seats.length > 0 && seats.every(spent);
 
+// The slots reported by the scripts backend cover a specific pool. Its bound
+// does not limit other providers, and their seats cannot fill those slots.
+const inPool = (seat, data) => data?.slotScope !== 'detached-claude' || seat.vendor === 'claude';
+const poolSeats = (data, now) => seatRows(data?.seats, now)?.active.filter(s => inPool(s, data));
+const pool = data => data?.slotScope === 'detached-claude' ? { scope: 'Detached Claude jobs' } : {};
+/** What "no seat" is a statement about. A pool of Claude seats only says nothing about another provider, so it names itself. */
+const claudeOnly = (seats, data) => data?.slotScope === 'detached-claude' || (seats.length > 0 && seats.every((s) => s.vendor === 'claude'));
+const seatNoun = (claude) => (claude ? 'Claude seat' : 'seat');
+
 // ---- 2b. How many can start at once -------------------------------------------------------------------------------------
 /** Why the seats of a reading say nothing about room, or null when at least one seat has a current number. */
 function seatGapOf(data, now) {
-  const seats = seatRows(data?.seats, now)?.active;
+  const seats = poolSeats(data, now);
   if (!seats) return 'Seat reading unavailable';
   const gap = notCurrent('Seat reading', data?.times?.seats, now);
   if (gap) return gap;
-  if (!seats.length) return 'No active seat in the reading';
-  return seats.some((s) => !allowanceIssue(s) || spent(s)) ? null : 'No seat has a current allowance reading';
+  const noun = seatNoun(claudeOnly(seats, data));
+  if (!seats.length) return 'No active ' + noun + ' in the reading';
+  return seats.some((s) => !allowanceIssue(s) || spent(s)) ? null : 'No ' + noun + ' has a current allowance reading';
 }
 
 /** The slots of one reading, as startBound needs them. */
 export function slotFacts(data, now = Date.now()) {
   const { free, gap = null } = slotEvidence(data, now);
-  return { free, gap, max: data?.max ?? null, seatGap: seatGapOf(data, now), full: free === 0 ? slotShortfall(1, data) : null, spent: allSpent(data, seatRows(data?.seats, now)?.active ?? [], now) };
+  return { ...pool(data), ...(claudeOnly(poolSeats(data, now) ?? [], data) && { claude: true }), free, gap, max: data?.max ?? null, seatGap: seatGapOf(data, now), full: free === 0 ? slotShortfall(1, data) : null, spent: allSpent(data, poolSeats(data, now) ?? [], now) };
 }
 
 /**
@@ -135,8 +145,13 @@ export function slotFacts(data, now = Date.now()) {
  * the pieces clear of holds, and how many of those only start as a step of a wave. The wave limit holds for those alone.
  * -> {most: number|null, why, beside: [sentence]}
  */
-export function startBound({ free, gap, max, full, seatGap, spent: noQuota }, work, waveLimit) {
-  const quota = noQuota ? 'No seat has quota left' : null;
+export function startBound(facts, work, waveLimit) {
+  const result = bound(facts, work, waveLimit);
+  return facts.scope ? { ...result, scope: facts.scope } : result;
+}
+
+function bound({ free, gap, max, full, seatGap, spent: noQuota, claude }, work, waveLimit) {
+  const quota = noQuota ? 'No ' + seatNoun(claude) + ' has quota left' : null;
   const say = (...parts) => parts.filter(Boolean).join('. ');
   if (free === 0) return { most: 0, why: say(full ?? 'No slot is free', quota), beside: [] };
   if (work === null) return { most: null, why: 'The holds could not be read', beside: [] };
@@ -149,7 +164,7 @@ export function startBound({ free, gap, max, full, seatGap, spent: noQuota }, wo
   if (free == null) return { most: null, why: gap ?? 'Slot count unavailable', beside: [] };
   return {
     most: Math.min(free, ready),
-    why: say([free + ' of ' + max + ' slots free', clear].filter(Boolean).join(', '), taken, quota, seatGap && seatGap + ', so it is not known whether any seat has room'),
+    why: say([free + ' of ' + max + ' slots free', clear].filter(Boolean).join(', '), taken, quota, seatGap && seatGap + ', so it is not known whether any ' + seatNoun(claude) + ' has room'),
     beside: [
       work?.waveSteps > 0 && !Number.isSafeInteger(running) && 'It could not be read how many wave places are taken',
       'It is not known which seat each free slot is on',
@@ -159,7 +174,12 @@ export function startBound({ free, gap, max, full, seatGap, spent: noQuota }, wo
 }
 
 /** The bound in words, never a promise. `what` = 'of the first wave', or [one, many] such as ['more job', 'more jobs']. */
-export function startWords({ most, why }, what) {
+export function startWords(starts, what) {
+  return (starts.scope ? starts.scope + ' · ' : '') + boundWords(starts, what);
+}
+
+/** For the detail directly beneath the named pool. Standalone estimates use startWords. */
+export function boundWords({ most, why }, what) {
   const [one, many] = Array.isArray(what) ? what : [what, what];
   if (most == null) return 'How many ' + many + ' can start now is not known. ' + why + '.';
   if (most === 0) return '0 ' + many + ' can start now. ' + why + '.';
@@ -171,13 +191,13 @@ export const besideWords = ({ beside }) => beside.map((text) => text + '.').join
 // Quota and occupancy are necessary but only a current launcher admission
 // can establish that the named seats may take this many jobs together.
 export function capacityFor(size, data, now = Date.now()) {
-  const seats = seatRows(data?.seats, now)?.active ?? [];
-  const seatGap = notCurrent('Seat reading', data?.times?.seats, now) ?? (seats.length ? null : 'No active seat in the reading');
+  const seats = poolSeats(data, now) ?? [];
+  const seatGap = notCurrent('Seat reading', data?.times?.seats, now) ?? (seats.length ? null : 'No active ' + seatNoun(claudeOnly(seats, data)) + ' in the reading');
   const slots = Array.isArray(data?.slots) ? data.slots : [];
   const aggregate = slotGapOf(data, now);
   const shortfall = aggregate ? null : slotShortfall(size, data);
-  const facts = [allSpent(data, seats, now) ? 'No seat has quota left' : null, shortfall].filter(Boolean);
-  const answer = (state, text) => ({ state, text, facts: facts.filter((f) => f !== text) });
+  const facts = [allSpent(data, seats, now) ? 'No ' + seatNoun(claudeOnly(seats, data)) + ' has quota left' : null, shortfall].filter(Boolean);
+  const answer = (state, text) => ({ ...pool(data), state, text, facts: facts.filter((f) => f !== text) });
   // No free slot is a no by itself: the seats cannot change it.
   if (slotEvidence(data, now).free === 0) return answer('none', shortfall);
   if (seatGap || aggregate) return answer('unconfirmed', seatGap ?? aggregate);
@@ -212,7 +232,8 @@ export function capacityFor(size, data, now = Date.now()) {
 }
 
 /** The capacity answer in one line: unconfirmed is said first, then each known shortfall by itself. */
-export const capacityLine = ({ state, text, facts }) => [state === 'unconfirmed' ? 'Unconfirmed' : null, text, ...facts].filter(Boolean).join('. ') + '.';
+export const capacityReason = ({ state, text, facts }) => [state === 'unconfirmed' ? 'Unconfirmed' : null, text, ...facts].filter(Boolean).join('. ') + '.';
+export const capacityLine = (fit) => (fit.scope ? fit.scope + ' · ' : '') + capacityReason(fit);
 
 /**
  * What the reading does say about one more job when no "yes" can be given: how many slots are free, which seats have room
@@ -220,13 +241,13 @@ export const capacityLine = ({ state, text, facts }) => [state === 'unconfirmed'
  */
 export function roomFacts(data, now = Date.now()) {
   if (notCurrent('Seat reading', data?.times?.seats, now)) return null;
-  const seats = seatRows(data?.seats, now)?.active ?? [];
+  const seats = poolSeats(data, now) ?? [];
   const { free } = slotEvidence(data, now);
   if (!seats.length || free == null) return null;
   const open = seats.filter((s) => !allowanceIssue(s) && !spent(s));
   const resets = seats.flatMap((s) => [s.fiveH, s.sevenD].filter((w) => !w.issue && !w.idle && Date.parse(w.resetsAt) > now)
     .map((w) => ({ seat: s.title, at: w.resetsAt }))).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
-  return { free, max: data.max, open: open.map((s) => s.title), nextReset: resets[0] ?? null };
+  return { noun: seatNoun(claudeOnly(seats, data)), free, max: data.max, open: open.map((s) => s.title), nextReset: resets[0] ?? null };
 }
 
 const WINDOWS = [['fiveH', '5 hour'], ['sevenD', '7 day']];
@@ -242,7 +263,8 @@ const issueOf = (w) => (w.left == null && w.issue !== 'rate limited' ? 'no readi
 export function afterRelease(seatKey, needs, data, now = Date.now()) {
   const seat = seatRows(data?.seats, now)?.active.find((s) => s.key === seatKey);
   if (!seat) return null;
-  const slot = slotEvidence(data, now);
+  const slot = inPool(seat, data) ? slotEvidence(data, now)
+    : { free: null, gap: 'the slot reading covers detached Claude jobs only' };
   const slots = slot.free == null ? { free: null, max: null, why: slot.gap } : { free: slot.free, max: data.max };
   const resets = WINDOWS.map(([k, name]) => ({ name, at: seat[k].resetsAt })).filter((r) => Date.parse(r.at) > now);
   const answer = (a, reasons, left = null) => ({ answer: a, reasons, left, resets, slots });
@@ -255,7 +277,7 @@ export function afterRelease(seatKey, needs, data, now = Date.now()) {
       return name + ' allowance is short by ' + n + (n === 1 ? ' point (' : ' points (') + Math.floor(seat[k].left) + '% left)';
     });
   // Active may exceed the limit (5 of 4): then one release still leaves none.
-  if (Number.isInteger(data?.active) && Number.isInteger(data.max) && !slotGapIsAge(data, now) && data.active > data.max)
+  if (inPool(seat, data) && Number.isInteger(data?.active) && Number.isInteger(data.max) && !slotGapIsAge(data, now) && data.active > data.max)
     short.push(data.active + ' of ' + data.max + ' slots are in use, so one release still leaves none free');
   if (short.length) return answer('no', short);
   const gaps = WINDOWS.filter(([k]) => issueOf(seat[k])).map(([k, name]) => name + ' allowance: ' + issueOf(seat[k]));
@@ -270,10 +292,10 @@ export function shortReason(reason, entry) {
   if (reason.kind === 'people') return 'Decision or hold open';
   if (reason.kind === 'record') return 'Record needs checking';
   if (entry?.scope && !entry.scope.files) return 'File scope unknown';
-  return entry?.overlaps?.length ? 'Shares files with running work' : 'Running work has unknown files';
+  return entry?.overlaps?.length ? 'Shares files with work in progress' : 'Work in progress has unknown files';
 }
 
-const ORDER = ['Decision or hold open', 'Record needs checking', 'Shares files with running work', 'File scope unknown', 'Running work has unknown files'];
+const ORDER = ['Decision or hold open', 'Record needs checking', 'Shares files with work in progress', 'File scope unknown', 'Work in progress has unknown files'];
 
 /** Why no group is ready: the reason most of the clear steps share, the weightier one on a tie. */
 function groupReason(reading, codes) {

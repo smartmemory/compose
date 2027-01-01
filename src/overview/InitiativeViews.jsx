@@ -10,10 +10,10 @@
  * 6. Possible groups
  */
 import React from 'react';
-import { CheckCircle2, CircleDashed, CircleDot, CirclePause, CircleHelp, Clock3 } from 'lucide-react';
+import { CheckCircle2, CircleDashed, CircleDot, CirclePause, CircleHelp, Clock3, Hand } from 'lucide-react';
 import { layout } from './model.js';
 import { Diagram } from './Paths.jsx';
-import { checkReason, isEntry, lanesOf, onChains, plural, START_WORDS, timingWords } from './initiativePick.js';
+import { checkReason, isEntry, lanesOf, holdLines, onChains, plural, JOB_WORDS, START_WORDS, timingWords } from './initiativePick.js';
 
 // ---- 1. Words for one step --------------------------------------------------------------------------------------------
 const ICONS = { running: CircleDot, waiting: Clock3, blocked: CirclePause, not_confirmed: CircleHelp, candidate: CircleDashed, not_open: CheckCircle2 };
@@ -42,7 +42,7 @@ export function stepWords(entry) {
   return {
     dependencies: entry.waits.length ? 'Waits on ' + firstAndMore(entry.waits) : 'Clear',
     files: entry.overlaps.length
-      ? 'Shared with running ' + firstAndMore([...new Set(entry.overlaps.map((o) => o.code))])
+      ? 'Shared with in progress ' + firstAndMore([...new Set(entry.overlaps.map((o) => o.code))])
       : entry.scope.files ? plural(entry.scope.files.length, 'path') : SCOPE_GAPS[entry.scope.reason],
     people: holds.length ? firstAndMore(holds.map((p) => p.role)) : entry.people.length ? 'No start hold' : 'None recorded',
   };
@@ -54,7 +54,7 @@ function Step({ entry, current, open, focused, chained }) {
   const check = checkReason(entry);
   const name = entry.title ?? entry.code;
   const spoken = [name, entry.title && entry.code, START_WORDS[answerOf(entry, current)], 'Dependencies: ' + words.dependencies,
-    'Files: ' + words.files, 'People: ' + words.people, chained && 'On a longest chain', entry.stale && 'Record out of date', check?.slice(0, -1)].filter(Boolean);
+    'Files: ' + words.files, 'People: ' + words.people, entry.job && JOB_WORDS[entry.job.check], ...holdLines(entry), chained && 'On a longest chain', entry.stale && 'Record out of date', check?.slice(0, -1)].filter(Boolean);
   return (
     <li>
       <button className={'stepRow' + (focused ? ' focused' : '')} aria-label={spoken.join('. ')} aria-current={focused ? 'true' : undefined}
@@ -63,6 +63,8 @@ function Step({ entry, current, open, focused, chained }) {
           <strong>{name}</strong>
           <small>{[entry.title && entry.code, chained && 'on a longest chain', entry.stale && 'record out of date'].filter(Boolean).join(' · ')}</small>
           {check && <small data-testid={'initiative-check-' + entry.code}>{check}</small>}
+          {entry.job && <small data-testid={'initiative-job-' + entry.code}>{JOB_WORDS[entry.job.check]}</small>}
+          {holdLines(entry).map((line) => <small key={line} data-testid={'initiative-hold-' + entry.code}>{line}</small>)}
         </span>
         <StartState entry={entry} current={current} />
         <span data-label="Dependencies">{words.dependencies}</span>
@@ -73,7 +75,7 @@ function Step({ entry, current, open, focused, chained }) {
   );
 }
 
-const EMPTY_LANES = { running: 'Nothing is running here.', clear: 'No step is clear of dependencies.', waiting: 'Nothing is waiting.' };
+const EMPTY_LANES = { running: 'Nothing is in progress here.', clear: 'No step is clear of dependencies.', waiting: 'Nothing is waiting.' };
 
 /** `as`: 'lanes' aligns the four answers in columns, 'list' stacks them in one ordered list per group. */
 export function StepGroups({ reading, shown, current, open, as }) {
@@ -109,18 +111,23 @@ export function StepGroups({ reading, shown, current, open, as }) {
 const NODE_STATES = { running: 'moving', waiting: 'wait', blocked: 'held', not_confirmed: 'held', candidate: 'next' };
 
 /** A graph card: a short title over the stable ID. The drawer, the tooltip and the spoken name carry the full wording. */
-const cardBody = (icon, title, below) => (
+const cardBody = (icon, title, below, held = false) => (
   <>
-    {icon}
+    <span className="stepMarks">
+      {icon}
+      {held && <Hand size={15} data-hold="" aria-hidden="true" />}
+    </span>
     <strong>{title}</strong>
     <small>{below}</small>
   </>
 );
 
+/** A hold is said beside the start answer and never changes it: what may start is decided by the reading alone. */
 const stepNode = (e, answer) => ({
   id: e.code, name: e.title ?? e.code, state: NODE_STATES[answer] ?? 'wait', answer,
-  words: (e.title ? e.code + '. ' : '') + START_WORDS[answer],
-  body: cardBody(<Answer answer={answer} iconOnly />, e.title ?? e.code, e.title ? e.code : START_WORDS[answer]),
+  words: (e.title ? e.code + '. ' : '') + [START_WORDS[answer], ...holdLines(e)].join('. '),
+  held: !!e.holds?.length, holdGap: !!e.holdGap,
+  body: cardBody(<Answer answer={answer} iconOnly />, e.title ?? e.code, e.title ? e.code : START_WORDS[answer], !!e.holds?.length),
 });
 
 /** A prerequisite with no roadmap record: what it is, and when it bites. */
@@ -239,6 +246,20 @@ function centerStep(root, id, reveal = false) {
   if (reveal) canvas.scrollIntoView?.({ block: 'center' });
 }
 
+/** What the hold mark on a card means, and how many shown cards have a hold nobody could read. */
+function GraphHolds({ graph }) {
+  const cards = graph.levels.flat();
+  const gaps = cards.filter((n) => n.holdGap).length;
+  const held = cards.some((n) => n.held);
+  if (!held && !gaps) return null;
+  return (
+    <p className="muted graphHolds" data-testid="initiative-graph-holds">
+      {held && <span><Hand size={15} aria-hidden="true" /> Held. Open the step to see where. A hold in the work list does not change the start answer. </span>}
+      {gaps > 0 && <span>Hold status unavailable for {plural(gaps, 'step')}.</span>}
+    </p>
+  );
+}
+
 export function InitiativeGraph({ reading, shown, current, open, scoped, setScoped }) {
   const root = React.useRef(null);
   const end = shown.target?.end;
@@ -271,6 +292,7 @@ export function InitiativeGraph({ reading, shown, current, open, scoped, setScop
         {!only && done > 0 && plural(done, 'finished, parked or group entry').replace('entrys', 'entries') + ' left out. '}
         A → B means A depends on B. Columns show dependency order.
       </p>
+      <GraphHolds graph={graph} />
       {graph.unresolved.length > 0 && (
         <p className="caution">Cycle detected: {graph.unresolved.map((n) => n.id).join(', ')} cannot be placed in order.</p>
       )}
@@ -290,11 +312,18 @@ export function InitiativeGraph({ reading, shown, current, open, scoped, setScop
 
 // ---- 6. Possible groups -----------------------------------------------------------------------------------------------
 const NO_SETS = {
-  running_scope_unknown: (t) => 'No group can be checked: running ' + t.runningUnknown.join(', ') + ' has an unknown file scope.',
+  running_scope_unknown: (t) => 'No group can be checked: in progress ' + t.runningUnknown.join(', ') + ' has an unknown file scope.',
   too_few_candidates: () => 'No group: fewer than two clear steps have a known file scope.',
   every_pair_shares_a_file: () => 'No group: every pair of clear steps shares a file.',
   no_pair_confirmed: () => 'No group: every pair of clear steps shares a file or has a link that is not ruled out.',
 };
+
+/** The members of the groups that are held, with where the hold is recorded. The groups themselves stay as computed. */
+function HeldMembers({ reading, sets }) {
+  const held = [...new Set(sets.flat())].map((code) => [code, reading.entries[code] ? holdLines(reading.entries[code]) : []]).filter(([, lines]) => lines.length);
+  if (!held.length) return null;
+  return <p data-testid="initiative-groups-held">{held.map(([code, lines]) => code + ': ' + lines.join(', ')).join('. ')}.</p>;
+}
 
 /** The groups dependencies and files allow across all work. They are possible groups, never a start claim. */
 export function PossibleGroups({ reading, shown }) {
@@ -306,6 +335,7 @@ export function PossibleGroups({ reading, shown }) {
       {t.sets.length > 0
         ? <ul>{t.sets.map((set) => <li key={set.join()}>{set.join(', ')}</li>)}</ul>
         : <p>{NO_SETS[t.reason]?.(t) ?? 'No group found.'}</p>}
+      <HeldMembers reading={reading} sets={t.sets} />
       <p className="muted">Not every combination is listed. People and capacity are not counted here.</p>
       {t.clashes.length > 0 && (
         <details>

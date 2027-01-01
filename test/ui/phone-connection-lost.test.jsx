@@ -12,6 +12,8 @@ let up;
 let state;
 let items;
 let builds;
+let agents;
+let reached;
 let sockets;
 let posts;
 
@@ -34,19 +36,23 @@ beforeEach(() => {
   vi.useFakeTimers({ now: Date.parse('2026-12-24T10:00:00Z') });
   localStorage.clear();
   setSensitiveToken('test-token');
-  up = true; sockets = []; posts = [];
+  up = true; reached = true; sockets = []; posts = [];
   state = null;
+  agents = [];
   items = [{ id: 'one', title: 'First item', status: 'planned' }];
   builds = [{ flowId: 'old', featureCode: 'OLD-1', status: 'complete', completedAt: '2026-12-24T09:00:00Z' }];
   globalThis.WebSocket = ServerWS;
+  Element.prototype.scrollIntoView = () => {}; // jsdom has none, the agent page scrolls its log with it
   globalThis.EventSource = class { addEventListener() {} close() {} };
   globalThis.fetch = vi.fn(async (url, opts = {}) => {
     const u = String(url);
     if (opts.method && opts.method !== 'GET') posts.push(u);
+    if (!reached) throw new TypeError('Failed to fetch');
     if (!up) return answer(undefined, 503); // what public/m-sw.js answers for a server that is away
     if (u.includes('/api/build/state')) return answer({ state });
     if (u.includes('/api/builds')) return answer({ builds });
     if (u.includes('/api/vision/items')) return answer({ items });
+    if (u.includes('/api/agents/tree')) return answer({ agents });
     if (u.includes('/api/vision/gates')) return answer({ gates: [] });
     if (u.includes('/api/ideabox')) return answer({ ideas: [{ id: 'I1', num: 1, title: 'An idea', priority: 'P1' }] });
     return answer({});
@@ -186,4 +192,38 @@ it('Roadmap: a card shows its title and group, never the internal id', async () 
   expect(screen.getByTestId('mobile-item-group').textContent).toBe('Later');
   expect(screen.getByText('Untitled')).toBeTruthy();
   expect(document.body.textContent).not.toMatch(/0f9c2a7e|7b1d/);
+});
+
+it('Agents: the open page of an agent says its status is the last reading, and that the connection is lost', async () => {
+  agents = [{ agentId: 'agent-1', status: 'running', startedAt: '2026-12-24T09:59:00Z' }];
+  await open('agents');
+  fireEvent.click(screen.getByTestId('mobile-agent-card-agent-1'));
+  const page = screen.getByTestId('mobile-agent-detail');
+  const status = () => page.querySelector('.m-status-pill').textContent;
+  expect([status(), notice()]).toEqual(['running', null]);
+  await away();
+  await pass(5 * 60_000 + 5_000);
+  expect(status()).toBe('Last reading: running');
+  expect(page.contains(notice())).toBe(true);
+  expect(notice().textContent).toContain('Connection lost. What you see was read 5 minutes ago');
+
+  agents = []; // it ended meanwhile
+  up = true;
+  await pass(6_000);
+  expect([status(), notice()]).toEqual(['ended', null]);
+});
+
+it('Agents: the open page notices a connection that is gone while its live channel still counts as open', async () => {
+  agents = [{ agentId: 'agent-1', status: 'running', startedAt: '2026-12-24T09:59:00Z' }];
+  await open('agents');
+  fireEvent.click(screen.getByTestId('mobile-agent-card-agent-1'));
+  const status = () => screen.getByTestId('mobile-agent-detail').querySelector('.m-status-pill').textContent;
+  expect([status(), notice()]).toEqual(['running', null]);
+  reached = false; // the phone lost its network: no channel closes, no read is answered
+  await pass(6_000);
+  expect(status()).toBe('Last reading: running');
+  expect(notice().textContent).toContain('Connection lost. What you see was read less than a minute ago');
+  reached = true;
+  await pass(6_000);
+  expect([status(), notice()]).toEqual(['running', null]);
 });

@@ -37,7 +37,7 @@ import { resetSourceReads } from '../../src/components/first/shared/useSourceRea
 import { InitiativeLinks } from '../../src/components/roadmap/InitiativeLinks.jsx';
 import { resetFleetPoller } from '../../src/lib/fleetPoller.js';
 import { graphOf, placesOf } from '../../src/overview/InitiativeViews.jsx';
-import { layout } from '../../src/overview/model.js';
+import { layout, localStamps } from '../../src/overview/model.js';
 import { resetInitiativePaths } from '../../src/overview/useInitiativePaths.js';
 import { buildWorld, incompleteWorld } from '../fixtures/initiative-paths/build-world.js';
 
@@ -234,7 +234,8 @@ describe('Initiatives: the answers', () => {
   it('records to check name the local edit, the stale record and the disputed link', async () => {
     openAt(PLAN + '&initiative=all');
     const text = (await screen.findByTestId('initiative-reconcile')).textContent;
-    for (const line of [...ready.localEdits, ...ready.stale]) expect(text).toContain(line);
+    for (const line of [...ready.localEdits, ...ready.stale]) expect(text).toContain(localStamps(line));
+    expect(text).not.toMatch(/\d{4}-\d\d-\d\dT\d\d:\d\d/);
     expect(text).toContain('Record and plan disagree');
   });
 });

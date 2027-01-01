@@ -50,7 +50,7 @@ Compose sits above Claude Code, Codex, and Devin rather than in place of them. I
 - **Node.js 24 or newer** covers both programs (`node --version` to check). Compose itself asks for 22.15 or newer. `@smartmemory/stratum`, the engine it runs on, asks for 24 or newer, and on an older Node.js `npm` prints an "unsupported engine" warning for it.
 - **git** (optional to start, needed for `compose hooks install` and for builds to commit their work: run `git init` in a new project first).
 - **Claude Code** (`claude`) for the agent steps. The OpenAI `codex` CLI is only needed for Codex review steps, and a Devin-capable Stratum for Devin agents.
-- Compose 2.0.2 installs Stratum and its UI at 2.0.0 and bundles the 2.0.0 Wiki and Cadence screens. Run `compose init` to register the installed engine's MCP entry point. See the [installation guide](docs/install.md) for details.
+- Compose 2.1.0 installs Stratum 2.1.0 and its UI 2.0.0 and bundles the 2.0.0 Wiki and Cadence screens. Run `compose init` to register the installed engine's MCP entry point. See the [installation guide](docs/install.md) for details.
 
 ### Install
 
@@ -102,6 +102,8 @@ Use [Roadmap → Grooming](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md#revi
 Follow the [production readiness checklist](docs/features/COMP-ROOM-ACCEPTANCE/readiness.md) with `node scripts/compose-readiness.mjs`. Use [queue review](docs/features/COMP-ROOM-ACCEPTANCE/work-views.md#reconcile-queue-identities) to inspect repeated IDs before dispatch.
 
 In Dependencies → Initiatives, [hold a reading](docs/features/COMP-ROOM-ACCEPTANCE/work-views.md#held-initiative-readings) to compare paths without a refresh changing the evidence. The link lasts up to one hour on the same server. Return to live to check capacity.
+
+To save something for later, open **Research & ideas → New idea**, give it a title and select **Add idea**. Search by title or idea ID when you return. Open a match with Enter. Close the details with **Close idea**, Back or Escape to return to the same search. Escape in a text field leaves the editor open. Saving an idea does not place it on the roadmap.
 
 If **Ideas** shows **Source review**, inspect the existing file before importing. [Rehearse on a temporary copy](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md#check-an-existing-ideabox) and compare repeated IDs across sections. Use **Check roadmap** to inspect each idea in a joint promotion, find conflicting statuses and follow a match to the feature. **Code match** only confirms the destination exists. **Links back** means the feature also names that idea. Check child work in the owning workspace. A blocked import keeps the source read-only.
 
@@ -169,13 +171,19 @@ Use the diagonal arrows in a visual’s toolbar for full screen. Escape or the i
 
 Open **Roadmap → Work** to [monitor a feature, explore parallel stages and inspect available controls](docs/features/COMP-ROOM-ACCEPTANCE/work-views.md). [Check current assignments](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md#verify-current-execution-assignments) separately from historical matches. Browsing and trying a scenario leave the plan unchanged. Work filing and review requests require a configured local project and role.
 
+Open **Operations → Fleet** to see how much quota each seat has left over five hours and seven days. When Stratum reports **Detached Claude jobs**, those slots cover only that pool. To check a possible job, pick a seat under **Could another job start?** and adjust the two shares. The estimate shows what would remain. It cannot reserve a seat, start a job or confirm that a provider will accept it.
+
 In **Fleet → Process**, inspect the flow diagram by keyboard or open its source rows. Use **Compare lanes** for paired stage times over matching UTC landing dates. Check the included counts and inspect either lane. Under **Time split per lane**, choose **Inspect** to see which observations contributed minutes and why others were excluded. See [delivery evidence](docs/features/COMP-ROOM-LEARNING/design.md) for the read-only reconciliation command.
 
 If Wiki Graph fails to download, you can still use Search. **Reload Compose** reopens the Graph pane after reconnecting. If the workspace has Wiki disabled, the saved link stays open with a retry option. In other rooms **Retry panel** retries the failed panel. You can also switch rooms to continue working.
 
+Under **Learning loop**, choose **Load lesson history**. When the last two guidance texts have comparable results, **Repeat failures** shows both windows beginning with the first offer of each text. The top row covers steps offered guidance and the second covers steps without an offer. Each count includes unknown outcomes. Select a count to inspect the individual steps. Matching wording, missing reports of use and differences between runs limit what you can conclude.
+
 Use **Inspect run** on a source, result or comparison in Lesson history to read the latest Stratum attempt details. Escape returns to the comparison. **Open full run in Stratum** leaves Process. Within Stratum, returning from a run keeps your search and status filter.
 
-Choose **Load lesson history** in Fleet → Process to inspect local Stratum guidance and filter later results by run and step. There you can also propose a text, decide on it, review it on its date and withdraw it. Use `compose lesson-history` or MCP `get_lesson_history` for [the same workspace snapshot](docs/features/COMP-ROOM-LEARNING/design.md#workspace-lesson-history). Requires Stratum with `learn evidence` support.
+Select **Save a baseline** to preserve the results for one workflow step during one guidance revision. Mark **Exclude** and enter the reason for any run that cannot be compared. The bars show recurrences among known results, with offered and unoffered runs counted separately. Unknown and excluded results remain visible. Open **Saved baselines** to inspect the original run or check whether the source has since changed. Saving does not edit guidance or start any work. [How comparisons are recorded](docs/features/COMP-V21-3/learning.md).
+
+In the same reading, filter later results by run and step. You can also propose a text, decide on it, review it on its date and withdraw it. Use `compose lesson-history` or MCP `get_lesson_history` for [the same workspace snapshot](docs/features/COMP-ROOM-LEARNING/design.md#workspace-lesson-history). Requires Stratum with `learn evidence` support.
 
 ## What a code build uses
 
@@ -185,7 +193,7 @@ Use **Batch build → Build all open features** to review the order and choose w
 
 Typing a search leaves your choices alone. **Select matches** replaces them with eligible matches across all pages. A matching feature that needs an unselected prerequisite stays out. Clear the search to add that prerequisite, then choose the feature. Use **Selected only** to check the final list.
 
-If the reply is lost, open **Past builds → Earlier starts** in the same tab. Compose looks up the original request and shows the reason for each skipped feature when recorded. A request can arrive after its first lookup. Wait for the receipt before starting another batch. **Check request details → Stop checking this request** dismisses the reminder and leaves the original build alone.
+If a start reply is lost, open **Past builds → Earlier starts** in the same tab. The first lookup can arrive before the original request. Compose keeps checking without resending it. Feature builds, Fix and GSD wait for the same code to clear. A pending **New** request blocks another **New** request. A pending batch blocks another batch. Check the project before choosing **Check request details → Stop checking this request**. That clears the reminder and allows another start without canceling the original. Starting again could run the work twice.
 
 **Build all** rechecks each item against your confirmation before starting it. Mark a feature `PARKED` or `BLOCKED` in the generated roadmap before preview or while another item builds. Compose keeps the mark in its row, section or named heading when a build finishes or another feature is filed during the run. Removing a confirmed row or section also stops that item. Independent work can continue while the confirmed order and prerequisites still hold.
 
@@ -205,7 +213,7 @@ If your computer lets only so many test runs go at once, name the command that h
 
 Git can run commit and merge hooks in the private clone. Delivery skips the receiving project’s hooks and automatic maintenance. Review changes to the hook folder before running Git yourself. See [how to configure checks](docs/private-builds.md#git-and-hooks-in-a-build).
 
-When delivery succeeds, Compose records the integrated revision and can remove the private clone. If delivery stops, inspect the retained folder before starting over. Keep both copies until the changes are accounted for.
+When delivery succeeds, Compose records the integrated revision and can remove the private clone. If delivery stops, open **Past builds** and choose **Review merge**. Compare the saved changes with the current destination before you confirm. **Discard** shows what the private copy holds before you delete it. If the copy changes, inspect it again. For the same check in a terminal, use [`compose builds inspect`](docs/private-builds.md#on-the-command-line).
 
 ## Fleet warnings and owner questions
 
@@ -382,6 +390,8 @@ In the bound workspace root, pipe a single JSON command to `compose roadmap prev
 
 Review the returned before and after values. Only after approval, add the returned `digest` to the original command and pipe it to `compose roadmap apply`. Retry an uncertain result using the identical command and digest. The UI, HTTP and MCP clients share the same validation and receipt. Editing the plan never starts work.
 
+**Reviewing a change to an existing plan.** On a bound portfolio, use the same preview command with [an owner and target](docs/features/COMP-V21-REPLAN/backend.md#reviewing-a-revision). A review shows held and unplaced work alongside the changed steps. The host must explicitly allow revision approval for that project. For this command, keep both the returned `scope` and `digest` with your approval. You can retrieve the original receipt from `plan-history` after another change. Approval leaves starts, completion, and manual holds separate.
+
 ## Run the cockpit
 
 On macOS, [install Compose in the Dock](scripts/macos/README.md) to open a source checkout in its own window. The launcher reuses the current project or starts it in the background. Closing the window leaves the service running. Use the [app’s service command](scripts/macos/README.md#open-check-or-stop) for a Dock start and use the original command for a service you opened from a terminal.
@@ -398,21 +408,69 @@ It uses `node` and `python3` from your `PATH`. Set `PORT`, `AGENT_PORT` and `VIT
 
 In **Day → Live work**, choose Flow, Skyline or Board. Select an hour in Skyline to inspect its named records. **List** searches the same scope, including quiet units. Escape returns to the mark. The last inspected unit stays highlighted across charts. On a phone, switch between Summary and Live work.
 
-The cockpit opens on **Monitor**. In a local workspace with queue activity, [Portfolio](docs/features/COMP-V21-PORTFOLIO/design.md) groups the last seven days by product and project. Choose **Landscape** for the hierarchy or **Command center** for the sortable list. Select a day or record for details. An asterisk marks suggestions from work IDs. Unassigned records remain available in the product filter. Queue states describe recorded work, and landing alone does not establish release or deployment. **Activity** keeps the original time, repository and lane controls.
+The cockpit opens on **Monitor**. With local queue data, [Portfolio](docs/features/COMP-V21-PORTFOLIO/design.md) groups work by product and project. The controls at the top set the period, product and current queue state for all views. Pick 1, 7, 14 or 28 days and an end date. The default is 14 days. Use **Landscape** to compare charts side by side with the work, **Command center** for a sortable list and **Activity** for repository, lane and milestone analysis. An asterisk marks suggestions from work IDs. Unassigned records remain available in the product filter.
+
+In **Activity**, use **Find work or feature** for a work ID, a name or a linked feature. For an exact code enter `feature:MAP-1`. Press Enter to reach the first result on the current page, then Enter again to expand it. A shared roadmap title appears once above the list. A ready item without a milestone can match a search or the **ready** state filter. The chart counts only recorded events. A landing alone does not establish that a feature shipped.
+
+When you switch projects, Monitor clears the previous selection. To return to it, use browser **Back**, then **Open original project**. This restores your dates and selected work. **Reset selection** keeps the current project open. If another project supplies the workflow feed, its questions appear separately in Decisions. Answer them in their own project.
+
+**Needs you** counts open questions and approvals for this project. One task can need several answers. **View task** opens the details in place. Select the question itself to open it in Decisions. The first two questions are visible on the task. Expand the rest as needed. When the task or attempt is uncertain, the shortcut stays unavailable. Return to the task after sending to see its current status and any remaining questions.
+
+**Ready for your review** lists the first two project approvals. Expand the rest as needed. Select a report to read the exact version in Decisions. Approving requires confirmation. A request for changes keeps its own draft and stopping a gate requires a reason. Use browser Back to return to Monitor. When a request has changed or is ambiguous, check the current list before choosing again.
+
+**Held steps** counts individual steps across the project. An effort marked **Needs you** can still contain a held step. Select the count to inspect one step directly or search multiple steps by name, effort, ID or reason. After answering a question, **Return to task** shows its receipt. **Back** restores the filtered steps. The separate **Held in view** count covers queue records in the selected chart period.
+
+Choose **Monitor → Releases** to compare versions without leaving Monitor. Choose a major line such as 2.x, a minor line such as 2.1.x or an exact version. The roadmap lists version tags and the immediate children of version-named initiatives. A 2.1 tag belongs to the minor line. It says nothing about a specific patch. When several products have groups, the product selector narrows only the roadmap. The activity period does not limit this lookup.
+
+Expand a package to check its recorded steps. Different builds can have the same version number. A package record lists only the changes proved to be inside that exact archive, by project, and everything else stays unknown. The roadmap groups show what is planned or complete, and a completed feature can still be unreleased. The product selector narrows the roadmap and the proved changes. Inside a record, each destination has its own lines, so a success at one never stands for another. **Show attempts** opens the earlier failures, claims and receipts there. A missing reading or a limit on older records appears separately.
+
+For an earlier agent attempt, choose **Monitor → Find a build → Agent jobs**. The search carries over, even if the feature has no Compose builds. Search by work ID, feature, lane, agent, session or machine. Results cover verified job records across dates in this workspace. The bars compare the durations shown. A last known state cannot confirm whether a process is running now.
+
+Select a job to check its machine, checkout history and source. The checkout labels identify folders recorded for that start. A later cleanup can appear even after the outcome. If the selected job disappears on refresh, select another explicitly. **Back to builds** returns to your original search.
+
+Open **Find a build** beside **Monitor** or from a workflow step to search across the workspace. On a step, **Inspect execution** checks the jobs for that exact step. A failed step in Stratum can be unrelated to a failed build. In build history, search by feature, product, failed step or cause. The first reading covers up to 50 records. For an older build, enter its exact feature ID and search history for that ID. A unique roadmap match adds a display name. A confirmed roadmap status describes the feature separately from the result of this attempt. **Attempt details** shows the recorded sequence. If you came from a step, **Back** returns to it. A new attempt needs a fresh selection. Nothing starts or retries here.
+
+In **Attempt details**, compare elapsed time, token counts, retries and violations where recorded. The bars compare priced steps with the most expensive visible step. A reported zero is different from an unknown price. A run can include fixes and checks outside the steps, so its recorded cost can differ from their sum. Older attempts keep the evidence they had.
+
+For the latest failed or aborted build, open **What would run again?** to check the workflow, steps and earlier results. If a search hides a newer outcome, the earlier failure shows the latest result and time. Unreadable results stay unknown. **Review in Builds** opens the exact attempt in Delivery and checks it again. You can cancel and choose **Back to Monitor** to return to the same search. A changed or superseded attempt requires a fresh selection. Only the confirmation in Builds can start the retry.
+
+If a failure says **See “Audio setup”**, select the quoted title to search the connected Wiki. One exact match opens immediately. For several matches, check the file paths and choose one. The text comes from the current catalog. A title alone cannot establish which version the build used. **Back to build**, Close and Escape return to the same results and expanded attempt. With Wiki off, the message remains readable.
+
+Select the **dated landing count** above the cards to see the latest complete day in the period. A one-day view shows that date, including the day in progress. The popup keeps your product and queue state. Change its date or narrow it to one project. Each row shows the landing time, even when a later review changed its last update. Some records can share a task ID. **Held in view** covers the current state of records in the selected period. Older holds without activity in that period are outside this count.
+
+Select a hold, a bar or the record count to inspect work in place. Use the arrow keys to compare the same interval across projects. **Back to records** restores the list and search. Escape closes the popup. Cards include work that became ready without a dated milestone. Charts count only recorded events in the chosen period. Current state can reflect a landing on a different date.
+
+Select the **handoff count** beside **Monitor** for the recorded assignments in this workspace. One opens directly. For several, search by person, work, status or attempt. The popup shows who offered the work, who accepted it and the latest recorded progress for this attempt. For a local text or Markdown note, choose **Read progress note**. Compose checks the file against the version the person reported. If it has changed or is missing, you can check again. Older records may have only a reference. A progress report describes work at the time it was written. **Back** returns to your filtered results. The handoff count is independent of the chart dates.
+
+A **Human stop** blocks the next matching start. Work already underway may still have a pending result. Wait for clearance even if a worker has accepted the assignment. Monitor checks the latest request for each step and any earlier request with an unconfirmed result. Before the first request, it shows stops that cover the whole work item or workspace. Clearing a stop leaves other stops, tool refusals, unconfirmed results and assignment blocks in place. Monitor cannot authorize a start.
+
+A handoff can say **Accepted** and **Execution unconfirmed** at the same time. If a previous assignment had a merge attempt with no final result, check that attempt before continuing. Canceling or replacing the assignment does not settle a merge. A matching human stop still takes priority.
+
+To follow a handoff, select a project bar and choose **Replay workspace activity**. Flow opens paused at that day or hour. It includes recorded activity across the workspace. A dispatch in the queue does not establish who received or accepted the work. Choose **Inspect attempt** to check the receipts. **Back to Activity** and **Return to Monitor** restore your chart and list, including the search and release comparison.
+
+When the queue specifies target releases, compare them in **Landscape**. Selecting a series updates the comparison in place. **View details** shows the exact versions. A target describes intent. A landing records a code change. Look for separate evidence of a release or deployment.
+
+If a shared Monitor link matches more than one product, choose its ID in **Product**. Roadmap links and queue events have separate reading times. Use **Refresh links** when the queue is newer or a refresh failed. A record stays open when its group changes, provided the same lane and record still identify it uniquely.
+
+Look for **Needed for** beside a question in Monitor. It identifies work that directly depends on the linked feature. Choose the held or blocked record, then **View path** to see the prerequisites together. Back returns to the same record and filters. A release target by itself cannot establish a dependency. Answering a question leaves other holds and approvals in place.
+
+In a Monitor popup or expanded Activity row, **Feature history** opens the recorded changes for that feature. The timeline includes changes from before the Monitor period. Use **Current group**, **From** and **Through** to narrow it. Open a change to see the old and new values, then expand **Author and recorded context** for the recorded reason. Back returns to the same record. The shortcut requires one confirmed roadmap link and a current reading.
 
 The sidebar groups destinations under **Operations**, **Lifecycle**, **Applications** and **Tools**. Use Flow to inspect work by area, Review for checks and approvals, Fleet for capacity, and Learning for outcomes. **Decisions waiting** counts your questions and approvals for the project shown in this window. This includes folders and private builds in its modules. A private build belongs to the project that started it when the saved record matches both the run and the copy. Opening that project through a link gives the same count. If the project cannot be read, select **Check project again** in Decisions. Expand **Cadence follow-ups** to see overdue reviews of landed work. **Other approvals** keeps workflows from other projects and those with an unverified project available without adding them to your count. When multiple active tasks share a unit, open the question from any affected work area. Flow flags each possible match and Plan next waits for clarification. Completed steps stay in history. Under Lifecycle, Delivery leads to design, builds and history. Fleet tools opens the agent and session tools. On a small screen, **Navigation** opens the full menu. **All rooms** includes descriptions, seats and alerts.
 
-When a project reports queue activity, **Monitor** shows dated milestones. Pick a bar to inspect its work records. Choose **Extend interval** and a second bar to include the time between them. Change to Trend, Calendar or Board without losing the selection. A lane record can have several reviews or fixes, so the event count can exceed the number of records. **Flow** opens handoffs for the project during that interval. Use Back to return. Partial readings stay labeled and leave your last visit unchanged.
+When a project reports queue activity, **Monitor** shows dated milestones. Pick a bar to inspect its work records. Choose **Extend interval** and a second bar to include the time between them. Change to Trend, Calendar or Board without losing the selection. A lane record can have several reviews or fixes, so the event count can exceed the number of records. **Flow** opens recorded workspace activity during that interval. Use Back to return. Partial readings stay labeled and leave your last visit unchanged.
 
 The header includes the project switch, search (Cmd-K), alerts and the Launch, New and Display menus. Choose a **Work area** in Work in focus, All work or Plan next. Under Dependencies, Initiatives shows what can start, what is blocked and the longest remaining chain. `compose initiative-paths --json` prints the same reading. Page addresses still use `?view=first&tab=<page>`. Old Briefing, Map and Storylines links open Monitor, Dependencies and Flow. Escape from a room returns to Monitor.
 
-When **Waiting on a decision** appears on Monitor, open a task and select its question. Choose an option and confirm it, or type a reply and send it. **Return to task** shows which question was answered, the recorded task status and anything else still waiting. Answering a question leaves the task under the workflow’s control. If an approval document changes, review the new version in Decisions before approving.
+Select **held** on a Monitor card to inspect a queue hold. If several records are held, pick one in the list. The note explains what the queue recorded. A hold can be intentional and may require no action. When the question and active task match uniquely, select the question to open **Decisions**. If the link is unclear, check Decisions for the project.
+
+You can also open a task under **Waiting on a decision** and select its question. Choose an option and confirm it, or type a reply and send it. **Return to task** shows which question was answered, the recorded task status and anything else still waiting. Answering a question leaves the task under the workflow’s control. If an approval document changes, review the new version in Decisions before approving.
 
 After an approval, **View result** opens the reviewed version in History. Editing the original file later leaves the saved copy unchanged. If a reply is interrupted, Decisions checks the recorded outcome. An unconfirmed result means you need to reload and check before deciding again.
 
 A revised question shows the latest wording and choices. If the same unit appears in multiple tasks, open its question directly. Compose leaves the attempt unspecified. If part of the question list cannot be read, replies pause until a complete reading. Choose **Retry** after the source is available.
 
-In **Decisions → In effect**, select a project and repository. Choose a date or the time of the selected attempt to see what applied then. Compare earlier decisions and open the approved document. **History** keeps project records, unverified instructions and the operations ledger accessible. From a task question, Back returns from the evidence to your draft. A reply to a question does not set a standing rule. The full Decisions workspace is available on the local server. See [how Compose verifies a decision](docs/features/COMP-V21-DECISIONS/plan.md#what-counts-as-evidence).
+In **Decisions → In effect**, select a project and repository. Choose a date or the time of the selected attempt to see what applied then. Compare earlier decisions and open the approved document. **History** shows which repositories still use the approved version and where a replacement applies. Choose **Earlier decision** to check the original reason across repositories. The **State** filter and **Record** refer to the record itself. An open record can already have approval. History also keeps unverified instructions and the operations ledger accessible. From a task question, Back returns from the evidence to your draft. A reply to a question does not set a standing rule. The full Decisions workspace is available on the local server. See [how Compose verifies a decision](docs/features/COMP-V21-DECISIONS/plan.md#what-counts-as-evidence).
 
 In a local workspace, open **Flow → Activity** to follow recorded work. **Live** follows incoming events. **Replay** holds the current reading until you refresh it. Select a bar to jump by time or step by event to distinguish receipts with the same timestamp. A delivery receipt confirms delivery only. **Waiting at this point** lists open handoffs, holds and queued retries. A refused launch stays in the event list. It counts as waiting only if a retry is queued. A later attempt of the same step clears the earlier queue entry. Inspect an attempt, then go Back to keep your place. You can also replay an hour from Skyline or the interval shown in Live work. Copied links open paused.
 
@@ -422,7 +480,15 @@ In **Monitor → Flow**, open an effort and focus or tap an underlined statement
 
 Run `compose roadmap durability status` from an enrolled workspace root to check Git tracking and journal health. See [roadmap history and recovery](docs/features/COMP-ROOM-ROADMAP/durability.md) for local commits, portable history, private backups and fresh-clone recovery.
 
-Choose **Project → Roadmap** for Map, Graph and List. On the dependency map, hover, focus or tap a shortened group name to see its full title. **Graph tools** opens the workspace graph with group filters and agent and idea overlays. **Compact** starts on for workspaces with 150 or more non-document items. It packs visible groups and keeps manual adjustments separate from the original positions. Turn it off to use the saved arrangement. **Fit** shows the whole graph.
+Choose **Roadmap** under **Lifecycle** for Map, Graph and List. The highlighted view follows the content. When you inspect History or Parallel paths, the heading names that screen and the three buttons become shortcuts. Choose **Map** to see the overview, **Graph** for dependencies or **List** for records. Back restores the previous visit. On the dependency map, hover, focus or tap a shortened group name to see its full title. **Graph tools** opens the workspace graph with group filters and agent and idea overlays. **Compact** starts on for workspaces with 150 or more non-document items. It packs visible groups and keeps manual adjustments separate from the original positions. Turn it off to use the saved arrangement. **Fit** shows the whole graph.
+
+From **Roadmap → List**, select an open local feature and choose **Review build** or **Review bug fix**. Check the plan, prerequisites, commit and merge target. Expand **How the copy works** for details. If the feature is waiting on another record, open that prerequisite and use Back to return. Only **Confirm start** requests a build. Use **Tracker list** for custom instructions.
+
+In a portfolio, select the project and feature together. **Work controls** opens the selected project’s filing and launch options. A roadmap entry may have no filed unit yet.
+
+From Monitor, open **Dependencies → Roadmap paths**. The Effort view shows execution steps. Roadmap paths uses the feature plan, even when the project has no recorded steps. Type a title or code and choose a target. Read stage one for independent inputs. **Critical only** can hide a shorter branch that the target still needs. **Rows** gives you the full list of direct links. Use Back to return to the same search.
+
+**Compare two targets** shows the work unique to each target and counts shared work once. A missing estimate leaves the total as a lower bound. **Try a decision** previews which work would still wait. If a prerequisite is missing, its ID appears on the path. When Compose cannot read every source of decisions, it keeps known holds visible and leaves clearance unknown. The chart shows the recorded plan throughout. **Return to the recorded plan** clears the assumption. The decision stays open until someone answers it.
 
 In the roadmap reader, **Parallel paths** shows the longest unblocked chains by remaining steps. Select a stage, group or target to narrow the view. Amber marks critical steps. A → B means A depends on B. Dashed cards keep outside prerequisites visible. Blocked paths and records that need review have their own lists. The stages describe dependency order only. Timing, available seats and approval are separate.
 
@@ -468,9 +534,11 @@ Enable a project with a `wiki` block in its `.compose/compose.json`. Set `tokenE
 
 Compose restricts Wiki access to `wiki-eng`. With a compatible Wiki host, signing in from the document pane reopens the selected note. **Refresh Wiki** reloads the current pane after a service interruption. Compose checks the workspace grant when the browser becomes visible again. If access fails, the reader closes and **Retry Wiki** checks access again.
 
-Open a review in **Overview → Work handoffs** to see its recorded intervals. In **Fleet → Process → Load lesson history**, expand a guidance revision and select **Compare runs** when a step has both a success and a recurrence. Select the run on each side. Unknown outcomes remain in the results list.
+Open a review in **Overview → Work handoffs** to see its recorded intervals. In **Learning loop → Load lesson history**, expand a guidance revision and select **Compare runs** when a step has both a success and a recurrence. Select the run on each side. Unknown outcomes remain in the results list.
 
 ### Trace a waiting approval
+
+In **Stratum → Runs**, open a workflow by its name to inspect the version that ran. The history view and its JSON export hide the same private values as the step details. Masking recognizes common field names and text patterns, so check the file before sharing it. To edit a workflow that contains hidden values, use **Open** to load the saved source. The historical copy has no save target.
 
 Open the waiting step in **Stratum**. Compose focuses a matching pending approval in the current workspace. If it cannot identify a single match, Stratum lists the gates for that run and shows the step you requested. Opening a gate leaves its decision unchanged.
 
@@ -482,6 +550,16 @@ Open the waiting step in **Stratum**. Compose focuses a matching pending approva
 
 Open **Builds → Attempt details** to inspect steps, run cost and failure evidence. **Retry** offers a new attempt for the latest failed or aborted feature or bug build. Review the old run and confirm separately. **Resume** in Launch continues the selected fix. On a phone, **Builds** keeps history available if the current run cannot be read. [Build checks and remaining limits](docs/features/COMP-ROOM-BUILD/plan.md#build-review-and-attempt-checks).
 
+### Review a feature limit
+
+On a feature that is on this project’s board, open **Budget** in its details. The meter shows measured cost. “At least” means part of the cost is unknown. Unpriced calls are listed separately. In project settings, **Warn** lets work continue. **Stop** checks the limit before the next step. Running steps can still exceed it.
+
+Changing or removing a limit leaves a paused build paused. Check the run ID before choosing **Go on with the build**. The panel follows this feature even when a different feature starts. If the run or limit changes, review the new reading before saving. A missing run ID can never start a replacement from here. When editing a limit through the [API](contracts/feature-budget.schema.json), send the displayed `attempt` as `expectedAttempt` with the budget revision. Omitting it means you saw no active build.
+
+If a continuation gets no reply, check **Earlier starts** in Builds. Changing a limit or reopening the feature does not confirm what happened. Stopping the lookup leaves the original request alone and can allow a duplicate start.
+
+A damaged build record can look like no active build. If you know a build record is unreadable, verify the run before editing the limit.
+
 ### Check a filed launch
 
 If a filed unit or wave step loses its launch response, use **Check original request** in Launch or Roadmap. Reopening in the same tab checks the saved request by ID. Keep the ID if tab storage is unavailable. A pending or missing receipt leaves the outcome unconfirmed. Verify the original job before considering another launch.
@@ -489,6 +567,10 @@ If a filed unit or wave step loses its launch response, use **Check original req
 If you closed the original tab, open **More controls → Launch → Find a launch receipt** in the original workspace. Enter the request ID shown before submission. This checks the saved response without starting another job. An unknown ID leaves the outcome unresolved. Confirm the actual attempt separately.
 
 The local API provides `GET /api/roadmap/execution/status?request=ID` with the current workspace header. In work-control projects, pass `{"launchRequest":"ID"}` alone to MCP `work_status` or on stdin to `compose work-control status --root DIR`. These are reads. See [recovery checks and limits](docs/features/COMP-ROOM-ACCEPTANCE/work-views.md#recover-a-filed-launch).
+
+On a verified start, **View start details** opens the original record in place. Check the approved plan version and workflow revision, recorded run and step, and when the executor was reserved. The reference numbers distinguish attempts and executors within this project. They give no current status or result. Press Escape to return to the receipt. If details are unavailable, **Read again** checks the same saved record without calling the worker.
+
+For a launch bound to an approved plan revision, keep the original request ID. Recovery checks the same executor, workspace and project folder. An offline executor or a missing local process leaves the request unresolved. A private backup preserves the launch evidence. Restoring it on another machine does not transfer permission to retry.
 
 ## Local work pilot
 
@@ -733,4 +815,4 @@ Versions released before 2026-09-25 were distributed under the MIT License and r
 
 ### Returning to Day
 
-The landing count, phone summary and open drawer use the same visit time. In Live work choose Week and expand **Compare days** for the recorded totals. Open the Day money meter and expand **Closed hours** for times and amounts in your local time zone. The open hour is separate.
+The landing count, phone summary and open drawer use the same visit time. In **Live work → Week**, a unit can appear on several days. The total includes quiet units in the folded group. Each lane and work ID counts once toward distinct units, even when the work spans several days. A landing counts on its recorded date. Moving and stuck counts describe today’s active group. Expand **Compare days** for the daily breakdown. Open the Day money meter and expand **Closed hours** for times and amounts in your local time zone. The open hour is separate.

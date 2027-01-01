@@ -237,6 +237,17 @@
       "type": "object",
       "required": ["op", "plan_id", "base_version", "version", "by", "ts", "summary", "effect"],
       "properties": {
+        "reviewHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "review": {
+          "description": "Host approval on a compatible create/import projection. Read using the G4 named definitions. Never an ordinary change input.",
+          "type": "object", "additionalProperties": false,
+          "required": ["command", "preview", "pins", "receipt", "pendingOwners", "authority"],
+          "properties": {
+            "command": { "type": "object" }, "preview": { "type": "object" }, "pins": { "type": "object" },
+            "receipt": { "type": "object" }, "pendingOwners": { "type": "array" },
+            "authority": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+          }
+        },
         "version": { "type": "integer", "minimum": 1 },
         "ts": { "type": "string", "format": "date-time" },
         "summary": { "type": "string" },

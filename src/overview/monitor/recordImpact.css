@@ -1,0 +1,33 @@
+.ov .mon-impact {
+  margin: 12px 0 8px;
+  padding-block: 10px;
+  border-block: 1px solid var(--rule);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.ov .mon-impact .mon-needed {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.ov .mon-impact .mon-dependency {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  margin-top: 4px;
+}
+.ov .mon-impact .mon-dependency > div { flex: 1 1 175px; min-width: 0; }
+.ov .mon-impact .mon-dependency small { color: var(--muted); display: block; }
+.ov .mon-impact .mon-dependency span { display: block; margin-top: 4px; }
+.ov .mon-impact .mon-dependency button { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; color: var(--accent); }
+.ov .mon-impact summary { padding-top: 8px; cursor: pointer; color: var(--accent); }
+.ov .waiting-questions .mon-impact-summary {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 3px 0 0;
+  overflow-wrap: anywhere;
+}
+.ov .waiting-questions .mon-impact-summary strong { color: var(--text); font-weight: 600; }

@@ -94,3 +94,50 @@ it('keeps a full backlog navigable without rendering every card or dropping late
   fireEvent.click(button('Show more in stage 1'));
   expect(button(/repo:040/)).toBeTruthy();
 });
+
+it('separates one named path from the rest of the stage counts without losing either', () => {
+  render(<View />);
+  const search = screen.getByLabelText('Find path target');
+  fireEvent.change(search, { target: { value: 'Build ship' } });
+  expect(screen.getByText('Matches · 1 item')).toBeTruthy();
+  fireEvent.click(button(/ship Build ship/));
+  expect(screen.queryByLabelText('Browse open work by stage')).toBeNull();
+  const target = screen.getByRole('heading', { name: 'Build ship' });
+  expect(target).toBeTruthy();
+  fireEvent.click(button('Browse all stages'));
+  expect(screen.getByLabelText('Browse open work by stage')).toBeTruthy();
+  fireEvent.click(button(/Needs review 1/));
+  expect(button(/missing Build missing/)).toBeTruthy();
+  fireEvent.click(button('Hide all stages'));
+  expect(screen.queryByLabelText('Browse open work by stage')).toBeNull();
+  expect(screen.queryByRole('button', { name: /missing Build missing/ })).toBeNull();
+  expect(screen.getByRole('heading', { name: 'Build ship' })).toBe(target);
+});
+
+it('uses the wave release holds when showing which of the first inputs are independent', () => {
+  const held = { ...row('wait'), planningFactors: { version: 1, release: 'hold' } };
+  const rows = [held, row('free'), row('merge', ['wait', 'free'])];
+  const route = { ...parallelAddress('', '', '', 'picked'), picks: JSON.stringify(['merge']) };
+  function Picked() {
+    const [view, set] = useState(route);
+    return <ParallelPaths data={data} index={catalog(rows)} route={view} go={changes => set(old => ({ ...old, ...changes }))} />;
+  }
+  render(<Picked />);
+  expect(screen.queryByRole('button', { name: /Parallel starts/ })).toBeNull();
+  expect(button(/wait · Build wait · On release hold/)).toBeTruthy();
+  expect(button(/merge · Build merge · Waits for wait, which is on release hold/)).toBeTruthy();
+  fireEvent.click(button('First step · 1'));
+  expect(button('free Build free Outside selection')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'wait Build wait Outside selection' })).toBeNull();
+  fireEvent.click(button('Rows'));
+  expect(screen.getByText('On release hold')).toBeTruthy();
+  expect(screen.getByText('Waits for wait, which is on release hold')).toBeTruthy();
+});
+
+it('does not suggest a first step if all first inputs have release holds', () => {
+  const held = { ...row('wait'), planningFactors: { version: 1, release: 'hold' } };
+  const route = { ...parallelAddress('', '', '', 'picked'), picks: JSON.stringify(['wait']) };
+  render(<ParallelPaths data={data} index={catalog([held])} route={route} />);
+  expect(screen.queryByRole('button', { name: /Parallel starts|First step/ })).toBeNull();
+  expect(screen.getByText('1 on or behind a release hold')).toBeTruthy();
+});

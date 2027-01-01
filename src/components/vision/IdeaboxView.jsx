@@ -21,7 +21,9 @@ import { Badge } from '@/components/ui/badge.jsx';
 import { Button } from '@/components/ui/button.jsx';
 import { useIdeaboxStore } from './useIdeaboxStore.js';
 import './ideabox.css';
-import { useIdeaCapture, CaptureDetails, CaptureRecovery } from '../shared/IdeaCapture.jsx';
+import { useIdeaFocus, closeIdeaOnEscape } from './useIdeaFocus.js';
+import { useProjectDraft, emptyDraft } from '../shared/IdeaCapture.jsx';
+import NewIdeaForm from './NewIdeaForm.jsx';
 import IdeaSourceReview from '../shared/IdeaSourceReview.jsx';
 import { featureHref } from './ideaLinks.js';
 import EntityLink, { LinkedText } from '../shared/EntityLink.jsx';
@@ -98,8 +100,9 @@ import IdeaboxTriagePanel from './IdeaboxTriagePanel.jsx';
 import IdeaboxPromoteDialog from './IdeaboxPromoteDialog.jsx';
 import IdeaboxMatrixView from './IdeaboxMatrixView.jsx';
 import { searchIdeas, matchedField } from '../shared/ideaSearch.js';
-import { ideaStatusKey, statusOptions, ideaState, matrixRows, needsTriage, isDeferred } from './ideaMetrics.js';
+import { ideaStatusKey, statusOptions, ideaState, matrixRows, needsTriage, isDeferred, ideasUnread } from './ideaMetrics.js';
 import IdeaboxAnalytics from './IdeaboxAnalytics.jsx';
+import IdeaboxDigest from './IdeaboxDigest.jsx';
 import { notLoadedWords } from '../../lib/sourceWords.js';
 
 // ---------------------------------------------------------------------------
@@ -191,7 +194,7 @@ function IdeaCard({ idea, match, selected, onClick, onDragStart, onDragEnd }) {
       </div>
 
       {/* Title */}
-      <button type="button" className="text-left text-[13px] text-foreground font-medium leading-snug mb-1 line-clamp-2">
+      <button type="button" data-open-idea={idea.id} className="text-left text-[13px] text-foreground font-medium leading-snug mb-1 line-clamp-2">
         {idea.title}
       </button>
       {idea.duplicateOf && <p className="text-xs text-muted-foreground">Duplicate of {idea.duplicateOf}</p>}
@@ -263,7 +266,8 @@ function IdeaDetailPanel({ workspace, idea, onSelect, onClose, onPromote, onKill
   if (!idea) return null;
 
   return (
-    <div className="idea-detail [overflow-wrap:anywhere] w-80 border-l border-border flex flex-col shrink-0 overflow-hidden">
+    <div role="region" aria-label={'Idea details · ' + idea.title} onKeyDown={event => closeIdeaOnEscape(event, onClose)}
+      className="idea-detail [overflow-wrap:anywhere] w-80 border-l border-border flex flex-col shrink-0 overflow-hidden">
       {/* Header */}
       <div className="px-3 py-2 border-b border-border flex items-center gap-2">
         <Badge variant="outline" className="text-[9px] px-1 py-0 h-4 font-mono">
@@ -274,7 +278,7 @@ function IdeaDetailPanel({ workspace, idea, onSelect, onClose, onPromote, onKill
           <Destination idea={idea} detail />
         </span>
         <button
-          onClick={onClose} aria-label="Close idea"
+          data-close-idea="" onClick={onClose} aria-label="Close idea"
           className="text-muted-foreground/60 hover:text-foreground text-sm p-2"
         >
           x
@@ -490,7 +494,7 @@ function GraveyardSection({ killed, onResurrect, onSelect }) {
                     <Badge variant="outline" className="text-[9px] px-1 py-0 h-4 font-mono shrink-0 opacity-60">
                       {idea.id}
                     </Badge>
-                    <button type="button" onClick={() => onSelect?.(idea.id)} title="Open this idea" data-testid="killed-idea-open"
+                    <button type="button" data-open-idea={idea.id} onClick={() => onSelect?.(idea.id)} title="Open this idea" data-testid="killed-idea-open"
                       className={cn('text-[11px] text-muted-foreground/70 line-clamp-1 font-medium text-left', TAG_BTN)}>
                       {idea.title}
                     </button>
@@ -518,85 +522,21 @@ function GraveyardSection({ killed, onResurrect, onSelect }) {
 }
 
 // ---------------------------------------------------------------------------
-// NewIdeaForm (COMP-UI-AUDIT-FIXES-1, F6): the desktop way to capture an idea.
-// Same route as the phone's Capture sheet: POST /api/ideabox/ideas via the store's addIdea.
-// addIdea throws on a refused request, so the error stays on screen and the text is kept.
-// ---------------------------------------------------------------------------
-
-function NewIdeaForm({ onAdd, onClose, workspace }) {
-  const capture = useIdeaCapture(workspace);
-  const [title, setTitle] = useState(capture.pending?.title ?? '');
-  const [description, setDescription] = useState(capture.pending?.description ?? '');
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState(null);
-
-  const submit = async (e) => {
-    e.preventDefault();
-    const t = title.trim();
-    if (!t || saving) return;
-    setSaving(true);
-    setError(null);
-    try {
-      if (await capture.send(onAdd, { title: t, description: description.trim(), source: 'ui' })) onClose();
-    } catch (err) {
-      setError(err?.message || 'Could not save the idea.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <form
-      onSubmit={submit}
-      onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
-      className="mt-2 flex flex-col gap-1.5 rounded border border-border p-2"
-      data-testid="new-idea-form"
-      aria-label="New idea"
-    >
-      {!saving && <CaptureRecovery capture={capture} onDiscard={onClose} />}
-      <fieldset disabled={saving || !!capture.pending} className="flex min-w-0 flex-col gap-1.5">
-        <input
-          autoFocus
-          type="text"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="Idea title"
-          aria-label="Idea title"
-          className="text-xs bg-background text-foreground px-2 py-1 rounded border border-input"
-        />
-        <textarea
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder="Why it matters (optional)"
-          aria-label="Idea description"
-          rows={2}
-          className="text-xs bg-background text-foreground px-2 py-1 rounded border border-input resize-y"
-        />
-        <CaptureDetails capture={capture} />
-      </fieldset>
-      {error && <p role="alert" className="text-[11px] text-destructive">{error}</p>}
-      <div className="flex items-center gap-2 justify-end">
-        <Button type="button" size="sm" variant="ghost" className="h-6 text-[11px]" onClick={onClose}>{capture.pending ? 'Close' : 'Cancel'}</Button>
-        <Button type="submit" size="sm" className="h-6 text-[11px]" disabled={!title.trim() || saving}>
-          {saving ? 'Saving…' : capture.pending ? 'Retry save' : 'Add idea'}
-        </Button>
-      </div>
-    </form>
-  );
-}
-
-// ---------------------------------------------------------------------------
 // IdeaboxView
 // ---------------------------------------------------------------------------
 
 export default function IdeaboxView() {
   const {
-    ideas, killed, loading, error, selectedIdeaId, filters,
+    ideas, killed, known, loading, error, selectedIdeaId, filters,
     hydrate, setPriority, killIdea, resurrectIdea,
     unreadable, roadmap, sourceReview, setSelectedIdea: select, updateFilters, addDiscussion, updateIdea, addIdea,
   } = useIdeaboxStore();
+  const unread = ideasUnread({ ideas, known, error, loading });
   const [setSelectedIdea, other] = useIdeaAddress(roadmap, select);
   const [newIdeaOpen, setNewIdeaOpen] = useState(false);
+  // One form and one unsent draft per project. The first read naming the project is not a change of project.
+  const { turn, draft: typed } = useProjectDraft('desktop', roadmap?.workspace);
+  const closeNewIdea = (keep) => { if (!keep) emptyDraft(typed); setNewIdeaOpen(false); };
 
   const [promoteIdea, setPromoteIdea] = useState(null); // idea to promote
   const [moveError, setMoveError] = useState('');
@@ -609,24 +549,6 @@ export default function IdeaboxView() {
   const viewMode = !withQuestions || research.question === null ? chosenMode : research.compare === null ? 'questions' : 'matrix'; // 'cards' | 'matrix' | 'questions'
   const setViewMode = (mode) => { setChosenMode(mode); if (withQuestions) research.go({}); };
   const compared = useCompared(withQuestions ? roadmap.workspace : null, research);
-
-  // ── Digest summary ────────────────────────────────────────────────────────
-
-  const digest = useMemo(() => {
-    const newCount = ideas.filter(i => ideaState(i) === 'New').length;
-    const untriaged = ideas.filter(needsTriage).length;
-    const active = ideas.filter(i => !isDeferred(i));
-    const p0Count = active.filter(i => i.priority === 'P0').length;
-
-    // Top P0 cluster (by count)
-    const clusterCounts = new Map();
-    active.filter(i => i.priority === 'P0' && i.cluster).forEach(i => {
-      clusterCounts.set(i.cluster, (clusterCounts.get(i.cluster) || 0) + 1);
-    });
-    const topCluster = [...clusterCounts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-
-    return { newCount, untriaged, p0Count, topCluster, onBoard: active.length };
-  }, [ideas]);
 
   // ── All available tags (for filter dropdown) ──────────────────────────────
 
@@ -688,6 +610,7 @@ export default function IdeaboxView() {
     () => ideas.find(i => i.id === selectedIdeaId) || killed.find(i => i.id === selectedIdeaId) || null,
     [ideas, killed, selectedIdeaId],
   );
+  const room = useIdeaFocus(roadmap?.workspace, selectedIdea?.id, newIdeaOpen);
 
   // ── Drag-and-drop handlers ────────────────────────────────────────────────
 
@@ -738,7 +661,7 @@ export default function IdeaboxView() {
       {other && <p role="alert">Open workspace {other} to inspect this idea.</p>}
       {unreadNote}
       {error && <p role="alert">{notLoadedWords('Refresh failed. Showing the last reading.', error)}</p>}
-      {newIdeaOpen && !sourceReview.blocked && <NewIdeaForm key={roadmap?.workspace} workspace={roadmap?.workspace} onAdd={addIdea} onClose={() => setNewIdeaOpen(false)} />}
+      {newIdeaOpen && !sourceReview.blocked && <NewIdeaForm key={turn} typed={typed} workspace={roadmap?.workspace} onAdd={addIdea} onClose={closeNewIdea} />}
       <IdeaSourceReview key={JSON.stringify([roadmap?.workspace, sourceReview.revision, selectedIdeaId])}
         workspace={roadmap?.workspace} review={sourceReview} refresh={hydrate} initialId={selectedIdeaId}>
         {!sourceReview.blocked && <button onClick={() => setNewIdeaOpen(true)}>New idea</button>}
@@ -748,7 +671,7 @@ export default function IdeaboxView() {
   );
 
   return (
-    <div data-visual="panel" className="ideas-room min-w-0 flex-1 flex flex-row overflow-hidden">
+    <div ref={room} data-visual="panel" className="ideas-room min-w-0 flex-1 flex flex-row overflow-hidden">
       {/* Main content */}
       <div className="ideas-board flex-1 flex flex-col overflow-hidden min-w-0">
         {/* Header */}
@@ -817,25 +740,12 @@ export default function IdeaboxView() {
               workspace={roadmap.workspace} ideas={ideas.filter(needsTriage)} />}
           </div>
 
-          {newIdeaOpen && <NewIdeaForm key={roadmap?.workspace} workspace={roadmap?.workspace} onAdd={addIdea} onClose={() => setNewIdeaOpen(false)} />}
+          {newIdeaOpen && <NewIdeaForm key={turn} typed={typed} workspace={roadmap?.workspace} onAdd={addIdea} onClose={closeNewIdea} />}
 
-          {/* Digest */}
-          <div className="flex flex-wrap items-center gap-3 text-[10px] text-muted-foreground">
-            {digest.newCount > 0 && (
-              <span className="text-emerald-400">{digest.newCount} new</span>
-            )}
-            <span>{digest.untriaged} untriaged</span>
-            {digest.p0Count > 0 && (
-              <span className="text-red-400">{digest.p0Count} P0</span>
-            )}
-            {digest.topCluster && (
-              <span>top cluster: <span className="text-foreground">{digest.topCluster}</span></span>
-            )}
-            <span className="text-muted-foreground/40">{digest.onBoard} on board</span>
-          </div>
+          <IdeaboxDigest ideas={ideas} unread={unread} />
 
           {/* Analytics section (collapsible) */}
-          <IdeaboxAnalytics roadmap={roadmap} ideas={ideas} killed={killed} matrix={matrix} />
+          <IdeaboxAnalytics roadmap={roadmap} ideas={ideas} killed={killed} matrix={matrix} unread={unread} />
         </div>
 
         {/* Filter bar */}

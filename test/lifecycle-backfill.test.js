@@ -403,6 +403,19 @@ after(async () => {
 // ===========================================================================
 
 describe('Flow C — guard off (BP-12)', () => {
+  test('a historical completion updates the written status without adding a row', async () => {
+    const ws = await makeWorkspace({ guard: false, currentPhase: 'ship', status: 'IN_PROGRESS' });
+    try {
+      const file = path.join(ws.root, 'ROADMAP.md');
+      const before = '# Roadmap\n\n## Current\n\n### BF-1\n**Status:** IN_PROGRESS · keep the date\n';
+      writeFileSync(file, before);
+      const result = await runBackfill(ws);
+      assert.equal(result.ok, true, JSON.stringify(result.reasons));
+      assert.equal(ws.featureStatus(), 'COMPLETE');
+      assert.equal(readFileSync(file, 'utf8'), before.replace('IN_PROGRESS', 'COMPLETE'));
+    } finally { ws.cleanup(); }
+  });
+
   test('a backfill succeeds with NO stratum process spawned', async () => {
     const ws = await makeWorkspace({ guard: false, currentPhase: 'ship' });
     const { marker, script } = spawnMarkerCli(ws);

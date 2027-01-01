@@ -92,7 +92,10 @@ const life = (step, body, extra = {}) => ({ route: ctx => ['POST', `/api/vision/
 const WRITES = {
   'item create': { route: () => ['POST', '/api/vision/items', { type: 'task', title: 'new one' }], saved: s => s.items.some(i => i.title === 'new one') },
   'item update': { route: ctx => ['PATCH', `/api/vision/items/${ctx.b.id}`, { status: 'ready' }], saved: (s, ctx) => itemOf(s, ctx.b.id).status === 'ready' },
-  'item delete': { route: ctx => ['DELETE', `/api/vision/items/${ctx.a.id}`], saved: (s, ctx) => !itemOf(s, ctx.a.id) && s.connections.length === 0 && s.gates.length === 0 },
+  'item delete': { route: ctx => ['DELETE', `/api/vision/items/${ctx.a.id}`],
+    // The approval stays as history and says what the deleted item was (CHANGELOG, test/item-delete-keeps-approvals.test.js).
+    saved: (s, ctx) => !itemOf(s, ctx.a.id) && s.connections.length === 0 && s.gates.length === 1
+      && s.gates[0].id === ctx.gate.id && s.gates[0].itemId === ctx.a.id && s.gates[0].deletedItem?.title === ctx.a.title },
   'connection create': { route: ctx => ['POST', '/api/vision/connections', { fromId: ctx.b.id, toId: ctx.a.id, type: 'blocks' }], saved: s => s.connections.length === 2 },
   'connection delete': { route: ctx => ['DELETE', `/api/vision/connections/${ctx.conn.id}`], saved: s => s.connections.length === 0 },
   'gate create': { route: ctx => ['POST', '/api/vision/gates', { flowId: 'flow', stepId: 'later', itemId: ctx.a.id }], saved: s => s.gates.length === 2 },

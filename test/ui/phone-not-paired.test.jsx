@@ -59,6 +59,10 @@ describe('a phone that is not paired', () => {
     type(container.querySelector('input[type="text"]'), 'An idea');
     fireEvent.submit(container.querySelector('form'));
     await readsHowToPair();
+    // The way to pair leaves the page, and what is typed on it, where they are.
+    expect(screen.getByRole('link', { name: 'Pair this browser' }).target).toBe('_blank');
+    expect(document.body.textContent).toContain('this page stays as it is');
+    expect(container.querySelector('input[type="text"]').value).toBe('An idea');
   });
 
   it('kills an idea', async () => {

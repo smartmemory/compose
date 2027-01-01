@@ -55,6 +55,8 @@ describe('NOTIFY-CHIP-1 M1: a failed fleet refresh over retained data', () => {
   it('is unknown, named, not All clear; a healthy fleet without an error is still All clear', () => {
     const clean = { queue: [], free: 500 };
     assert.equal(chipState(collect(src(clean), NOW)).state, 'all-clear');
+    const cut = chipState(collect(src(clean), NOW), 2);
+    assert.deepEqual([cut.state, chipLabel(cut)], ['waiting', '2 interrupted builds'], 'a build that waits to be resumed is not all clear');
     const c = collect(src({ ...clean, fleetError: 'fleet route 502' }), NOW);
     assert.deepEqual(c.unknown, [FLEET_UNREADABLE]);
     assert.equal(chipState(c).state, 'unknown');

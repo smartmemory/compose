@@ -17,6 +17,7 @@ import { useConfirm } from '../../components/ui/DialogProvider.jsx';
 import { notLoadedWords } from '../../lib/sourceWords.js';
 import BuildFolders from '../../components/build/BuildFolders.jsx';
 import { withWork } from '../../lib/buildWork.js';
+import { buildLabel } from '../../lib/buildDisposition.js';
 import { useBuildWork } from '../../lib/useBuildWork.js';
 
 const NONE = [];
@@ -43,7 +44,7 @@ export default function BuildsTab({ active, others = NONE, loading, error, offli
 
   const running = [...(hasActive ? [active] : []), ...others.filter((build) => !sameBuild(build, active))];
   const asItIsNow = (build) => [active, ...others].find((other) => sameBuild(other, build)) ?? null;
-  const opened = asItIsNow(detail);
+  const opened = withWork(asItIsNow(detail), work);
 
   const closeSheet = useCallback(() => {
     sent.current = null;
@@ -118,7 +119,7 @@ export default function BuildsTab({ active, others = NONE, loading, error, offli
             <div className="m-empty-title">{offline ? 'No active build at that time' : 'No active build'}</div>
             <div className="m-empty-body">
               {active && isTerminalBuildStatus(active.status)
-                ? `Last build: ${active.featureCode} (${active.status})`
+                ? `Last build: ${active.featureCode} (${buildLabel(withWork(active, work))})`
                 : 'Start a build to track progress here.'}
             </div>
             <button
@@ -165,6 +166,7 @@ export default function BuildsTab({ active, others = NONE, loading, error, offli
         <BuildDetailView
           active={opened}
           offline={offline}
+          asOf={asOf}
           onClose={() => setDetail(null)}
           onAbort={() => handleAbort(opened)}
         />

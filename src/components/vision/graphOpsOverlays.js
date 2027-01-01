@@ -7,6 +7,7 @@
 import { isPendingGate } from '../../../lib/gate-state.js';
 import { GRAPH_AGENT_COLORS } from './constants.js';
 import { itemFeatureCode } from '../cockpit/focusedFeature.js';
+import { designCode, gateItemFinder } from '../roadmap/reader/decisionPaths.js';
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
@@ -32,6 +33,35 @@ function findItemByFeatureCode(items, code) {
 }
 
 // ─── Functions ──────────────────────────────────────────────────────────────
+
+/** Every waiting approval of one item, early design reviews included: such a gate names its feature only in its link. */
+export function pendingGatesOf(item, items, gates) {
+  const itemOf = gateItemFinder(items);
+  return gates?.filter(g => isPendingGate(g) && itemOf(g)?.id === item.id) ?? [];
+}
+
+export const pendingGateOf = (item, items, gates) => pendingGatesOf(item, items, gates)[0];
+
+const NO_ITEM = 'Compose cannot tell which item this mark belongs to, so no decision is offered here.';
+const NO_APPROVAL = 'No waiting approval can be tied to this item alone, so no decision is offered here.';
+
+/** The one approval a Graph mark stands for: exactly the marked node, carrying exactly the marked code. Else `why` not. */
+export function markedApproval(featureCode, nodeId, items, gates) {
+  const item = items.find(i => i.id === nodeId);
+  if (!item || itemFeatureCode(item) !== featureCode) return { why: NO_ITEM };
+  const waiting = pendingGatesOf(item, items, gates);
+  if (waiting.length > 1) return { why: `${waiting.length} approvals wait for this item. Decide them in the alerts, one at a time.` };
+  if (waiting.length) return { gate: waiting[0] };
+  // Nothing to say when no waiting approval could be about this code.
+  const coded = new Set(items.filter(i => itemFeatureCode(i) === featureCode).map(i => i.id));
+  return gates?.some(g => isPendingGate(g) && (coded.has(g.itemId) || designCode(g) === featureCode)) ? { why: NO_APPROVAL } : {};
+}
+
+/** The nodes a code stands on. A node that records the code wins over one whose slug merely reads like it. */
+export function codeNodes(cy, featureCode) {
+  const recorded = cy.nodes().filter(n => n.data('featureCode') === featureCode);
+  return recorded.length ? recorded : cy.nodes().filter(n => n.data('slug') === featureCode);
+}
 
 /**
  * Compute a map of featureCode → buildState from the active build context.
@@ -63,9 +93,7 @@ export function computeBuildStateMap(activeBuild, items, connections, gates) {
     // Check if we're at a gate step with unresolved gates
     const isAtGate = currentStepId && currentStepId.endsWith('_gate');
     const featureItem = findItemByFeatureCode(items, featureCode);
-    const hasUnresolvedGate = isAtGate && featureItem && gates.some(
-      g => g.itemId === featureItem.id && isPendingGate(g)
-    );
+    const hasUnresolvedGate = isAtGate && featureItem && Boolean(pendingGateOf(featureItem, items, gates));
 
     if (hasUnresolvedGate) {
       result[featureCode] = BUILD_STATES.gate_pending;

@@ -7,13 +7,14 @@ import express from 'express';
 import { expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { createRequire } from 'node:module';
-import { claimStart, finishStart, launchReceipts } from '../../lib/roadmap-launch-receipts.js';
 import { getWorkspaceId, setWorkspaceId } from '../../src/lib/wsFetch.js';
 import { LaunchRecovery, useLaunchRecovery } from '../../src/components/LaunchRecovery.jsx';
 import LaunchUnitsPanel from '../../src/components/cockpit/LaunchUnitsPanel.jsx';
 
 // Load server modules natively so contract paths resolve to files under jsdom.
-const { attachLaunchScopeRoutes, launchConfig } = createRequire(join(process.cwd(),'package.json'))('./server/launch-scope-routes.js');
+const load = createRequire(join(process.cwd(), 'package.json'));
+const { claimStart, finishStart, launchReceipts } = load('./lib/roadmap-launch-receipts.js');
+const { attachLaunchScopeRoutes, launchConfig } = load('./server/launch-scope-routes.js');
 
 it('recovers a tab after a lost answer and checks only the original request, even without a queue', async () => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'test_compose_recovery_')));

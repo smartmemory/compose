@@ -28,6 +28,10 @@ export default function GatePromptSheet({ gate, item, onResolve, onClose, unavai
       setError('Reason is required when killing a gate');
       return;
     }
+    if (outcome === 'revise' && !reason.trim()) {
+      setError('Say what should change before sending the work back');
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
@@ -77,7 +81,7 @@ export default function GatePromptSheet({ gate, item, onResolve, onClose, unavai
 
           <label className="m-field">
             <span className="m-field-label">
-              Reason {outcome === 'kill' ? '(required)' : '(optional)'}
+              Reason {outcome === 'kill' || outcome === 'revise' ? '(required)' : '(optional)'}
             </span>
             <textarea
               className="m-textarea"

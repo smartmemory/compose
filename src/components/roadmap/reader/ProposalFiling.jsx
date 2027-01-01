@@ -4,6 +4,7 @@ import React, { useEffect, useRef } from 'react';
 import { ArrowRight, CheckCircle2, ChevronRight, Circle, FilePlus2, GitPullRequest, LockKeyhole, RotateCcw } from 'lucide-react';
 import { post, useCommand } from './useRoadmapCommand.js';
 import { filingStatus, workName } from './proposalApi.js';
+import { PlanRevision } from './PlanRevision.jsx';
 import { stamp } from './model.js';
 
 const requests = 'file-proposal';
@@ -22,7 +23,7 @@ function approved(answer, command, target, exact) {
     row.count > 0 && row.codes?.length === row.count && validHash(row.checksum) && Array.isArray(answer.pending);
 }
 
-export function ProposalFiling({ record, workspace, writable, go, reload, disabled, graph, continueRemaining }) {
+export function ProposalFiling({ record, workspace, writable, go, reload, disabled, graph, continueRemaining, data, route }) {
   const { id, selected, current, aside, filing, remaining } = record;
   const { content: { target }, revision, source } = selected;
   const [state, run, clear] = useCommand();
@@ -96,7 +97,10 @@ export function ProposalFiling({ record, workspace, writable, go, reload, disabl
     });
   }
   const retry = state.uncertain ?? recovery;
-  return <section className="rr-panel rr-pad rp-fields rp-filing" aria-label="File in backlog">
+  // A plan is compared only from a fully filed, latest proposal. Saved receipts stay readable for earlier ones.
+  const planReview = finished && data && <PlanRevision {...{ data, target, route, go }} proposal={id} proposalRevision={revision}
+    blocked={earlier ? 'Only the latest open revision can be compared.' : ''} />;
+  return <><section className="rr-panel rr-pad rp-fields rp-filing" aria-label="File in backlog">
     <div className="rr-line rr-between">
       <h3>File in backlog</h3>
       {!!projects.length && <span className="rp-progress" role="status">
@@ -148,7 +152,7 @@ export function ProposalFiling({ record, workspace, writable, go, reload, disabl
       {recovery ? 'Recovery uses the original approval. ' : finished ? 'Backlog updated. ' : 'Approve one project at a time. '}
       Active plans, output acceptance and running work stay unchanged.
     </small>}
-  </section>;
+  </section>{planReview}</>;
 }
 
 function Receipt({ receipt, go }) {

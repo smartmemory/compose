@@ -21,7 +21,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useEnvironmentHealth } from '../../hooks/useEnvironmentHealth.js';
 import { useWorkspace } from '../../contexts/WorkspaceContext.jsx';
-import { pairLinkBackTo, wsFetch } from '../../lib/wsFetch.js';
+import { wsFetch } from '../../lib/wsFetch.js';
+import PairLink from '../shared/PairLink.jsx';
 import { lostWords } from '../../lib/sourceWords.js';
 
 const SUMMARY_COLOR = {
@@ -307,7 +308,7 @@ function WorkspaceHealth({ ready }) {
                       {repairError && (
                         <span className="text-destructive text-[10px]">
                           {repairError}
-                          {repairError === NOT_SIGNED_IN && <> <a className="underline" href={pairLinkBackTo(window.location.pathname + window.location.search)}>Pair this browser</a></>}
+                          {repairError === NOT_SIGNED_IN && <> <PairLink /></>}
                         </span>
                       )}
                     </div>
@@ -336,10 +337,10 @@ function renderDeps(section, kind) {
   return (
     <>
       {missing.map((d) => (
-        <div key={d.id} data-testid={`env-health-${kind}-${d.id}`} className="flex items-center gap-1.5">
+        <div key={d.id} data-testid={`env-health-${kind}-${d.id}`} className="flex flex-wrap items-center gap-1.5">
           <Dot color={depColor(d)} />
           <span className="font-mono truncate">{d.id}</span>
-          <span className="text-muted-foreground flex-1">missing{d.optional ? ' (optional)' : ''}</span>
+          <span className="text-muted-foreground flex-1 whitespace-nowrap">missing{d.optional ? ' (optional)' : ''}</span>
           <CopyButton command={d.install} testid={`env-health-copy-${d.id}`} label="copy install" />
         </div>
       ))}

@@ -39,6 +39,8 @@ const ENV = {
   OWNER_QUEUE_OUTBOX: OUTBOX,
   OWNER_QUEUE_NOTIFIER: '/usr/bin/true',
   OPS_COMMIT_ON_WRITE: '0',
+  // A close otherwise leaves a detached process writing into SCRATCH while after() removes it.
+  OWNER_QUEUE_AFTER_CLOSE: 'inline',
 };
 for (const [k, v] of Object.entries(ENV)) { SAVED[k] = process.env[k]; process.env[k] = v; }
 for (const k of ['SM_OWNER_QUEUE', 'COMPOSE_RIBBON_OWNER_QUEUE', 'COMPOSE_GATE_TIMEOUT']) { SAVED[k] = process.env[k]; delete process.env[k]; }

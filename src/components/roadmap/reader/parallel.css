@@ -20,6 +20,8 @@
 .lp-list { max-height:32dvh; overflow:auto; }
 .rr .lp-list>button { width:100%; display:flex; justify-content:start; flex-wrap:wrap; font-weight:400; }
 .lp-head { padding:12px 15px 5px; }
+.lp-head h2 { overflow-wrap:anywhere; width:fit-content; }
+.lp-head h2:focus-visible { border-radius:3px; outline:2px solid var(--link); outline-offset:2px; }
 .lp-facts { margin-top:5px; gap:7px 18px; font-size:13px; }
 .lp-facts b { color:var(--lp-critical); }
 .lp-key,.lp-foot { color:var(--sub); padding:8px 15px; font-size:12px; }
@@ -30,7 +32,7 @@
 .lp-field { position:relative; margin:auto; }
 .lp-field>svg { position:absolute; inset:0; max-width:none; pointer-events:none; }
 .lp-stack { position:absolute; top:0; padding:0 15px; border-left:1px dashed color-mix(in srgb,var(--sub) 19%,transparent); }
-.lp-caption { height:44px; display:flex; align-items:center; gap:9px; color:var(--sub); font-weight:600; font-size:12px; }
+.lp-caption { display:flex; align-items:center; gap:9px; color:var(--sub); font-weight:600; font-size:12px; }
 .lp-caption span { color:var(--ink); padding:0 6px; border-radius:6px; background:var(--line); }
 .rr .lp-card { display:flex; width:100%; align-items:start; flex-direction:column; gap:3px; padding:7px 9px; border:1px solid var(--lp-other); border-left-width:3px; background:var(--panel); color:var(--ink); font-size:12px; }
 .lp-card b { font-size:11px; color:var(--sub); max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -42,6 +44,15 @@
 .rr .lp-card[data-outside=true] { border-style:dashed; }
 .lp-card[data-muted=true] { opacity:.52; }
 .rr .lp-card:is(:hover,:focus-visible,[aria-pressed=true]) { outline:2px solid var(--link); outline-offset:2px; opacity:1; }
+.lp-field[data-vertical=true] .lp-stack { padding:0; border:0; }
+.lp-caption em { color:var(--link); font-weight:600; font-style:normal; }
+.rr .lp-field[data-vertical=true] .lp-card {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-rows:14px 1fr;
+  gap:1px 6px; padding:4px 7px; align-items:center; text-align:left;
+}
+.lp-field[data-vertical=true] .lp-card span { grid-column:1/-1; grid-row:2; }
+.lp-field[data-vertical=true] .lp-card small { grid-column:2; grid-row:1; margin:0; max-width:86px; }
+.lp-field[data-vertical=true] .lp-card b { line-height:14px; }
 .lp-rows { padding:12px; }
 .lp-rows h3 { padding:10px 0; }
 .rr .lp-rows button { width:100%; flex-wrap:wrap; justify-content:start; border-top-color:var(--line); }

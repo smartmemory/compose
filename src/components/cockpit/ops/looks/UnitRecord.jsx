@@ -33,7 +33,7 @@ function Why({ r, off }) {
     <div className="space-y-0.5" data-testid="unit-record-why">
       <div className="font-semibold">{w.text}<Src s={w.source} /></div>
       <div className="text-muted-foreground">
-        step: {r.step ?? (r.filed ? `not shown, because this work is filed ${r.filed.length} times (${[...new Set(r.filed)].join(', ')})` : r.stampRow ? 'not recorded' : 'no stamp row')}{r.lane ? ` · lane ${r.lane}` : ''} · since {when(w.since, off)}
+        step: {r.step ?? (r.filed ? `not shown, because this work is filed ${r.filed.length} times ${new Set(r.filed).size === 1 ? `in ${r.filed[0]}` : `(${[...new Set(r.filed)].join(', ')})`}` : r.stampRow ? 'not recorded' : 'no stamp row')}{r.lane ? ` · lane ${r.lane}` : ''} · since {when(w.since, off)}
       </div>
     </div>
   );
@@ -130,11 +130,19 @@ export function UnitFileViewer({ id, name, file, onClose, reload }) {
 // 3. The record --------------------------------------------------------------------------------------------------------
 
 /** Names the sources that did not read cleanly (a missing unit folder is ordinary and is not listed). */
-function SourceFaults({ sources }) {
+/** The stamps are read one lane file each, so their line says how much was read and names the broken lanes. */
+function faultLine(key, raw, lanes) {
+  if (key !== 'stamps') return `${key} ${faultVerb(raw)}`;
+  if (raw === 'not found') return 'stamps were not found';
+  const words = String(raw).startsWith('partial') ? 'could only be read in part' : 'could not be read';
+  return `stamps ${words}${lanes?.length ? ` (${lanes.join(', ')})` : ''}`;
+}
+
+function SourceFaults({ sources, lanes }) {
   const bad = Object.entries(sources ?? {}).filter(([k, v]) => v !== 'ok' && !(k === 'unit folder' && v === 'not found'));
   if (!bad.length) return null;
   bad.forEach(([k, v]) => whyWords(`${k}: ${v}`)); // the reader's own text is in the browser console
-  return <div data-testid="unit-record-faults" className="text-amber-500">{bad.map(([k, v]) => `${k} ${faultVerb(v)}`).join(' · ')}</div>;
+  return <div data-testid="unit-record-faults" className="text-amber-500">{bad.map(([k, v]) => faultLine(k, v, lanes)).join(' · ')}</div>;
 }
 
 /** Opens the newest report file the record names (its VERDICT report, else the newest report file). */
@@ -204,13 +212,15 @@ export function UnitRecordView({ record: r, reload, offsetMin, initialFile = nul
       {open && <div ref={viewerRef}><UnitFileViewer key={JSON.stringify([r.id,open,file?.revision])} file={file} reload={reload} id={r.id} name={open} onClose={() => onOpen(null)} /></div>}
       <Why r={r} off={offsetMin} />
       <Row k="waits on" testId="unit-record-waits">
-        {r.waitsOn.length ? r.waitsOn.map((w, i) => <span key={i}>{i ? ' · ' : ''}{w.what}{w.since != null ? ` since ${when(w.since, offsetMin)}` : ''}<Src s={w.source} /></span>) : waitsUnread(r.sources) ?? 'nothing recorded'}
+        {r.waitsOn.length ? r.waitsOn.map((w, i) => <span key={i}>{i ? ' · ' : ''}{w.what}{w.since != null ? ` since ${when(w.since, offsetMin)}` : ''}<Src s={w.source} /></span>) : r.waitsUnknown ?? waitsUnread(r.sources) ?? 'nothing recorded'}
+        {r.waitsLane ? <span className="text-muted-foreground"> · in lane {r.waitsLane}</span> : null}
+        {r.waitsNote ? <span className="text-muted-foreground"> · {r.waitsNote}</span> : null}
       </Row>
       <Job job={r.job} count={r.jobCount} off={offsetMin} />
       <div data-testid="unit-record-verdicts"><Verdict label="review" v={r.verdicts.review} /><Verdict label="report" v={r.verdicts.report} /></div>
       <Files files={r.files} open={open} onOpen={onOpen} />
       <Events events={r.events} off={offsetMin} />
-      <SourceFaults sources={r.sources} />
+      <SourceFaults sources={r.sources} lanes={r.stampLanes} />
     </div>
   );
 }

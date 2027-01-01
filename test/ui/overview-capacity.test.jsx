@@ -142,8 +142,8 @@ it('keeps queue eligibility separate from seat availability and finds secondary 
 const ago = (min) => new Date(Date.now() - min * 60_000).toISOString();
 const seatBar = (id, left, resetIn, over = {}) => ({ id, name: id, status: 'active',
   fiveH: { left, observedAt: ago(1), resetsAt: ago(-resetIn), ...over }, sevenD: { left: 45, observedAt: ago(1), resetsAt: ago(-3000) } });
-function open({ stratum, cadence, tab = 'capacity' }) {
-  routes.efforts = { ...efforts, asOf: ago(1), seats: { line: '', bars: [seatBar('seat1', 60, 90), seatBar('seat2', 0, 30)] } };
+function open({ stratum, cadence, tab = 'capacity', bars }) {
+  routes.efforts = { ...efforts, asOf: ago(1), seats: { line: '', bars: bars ?? [seatBar('seat1', 60, 90), seatBar('seat2', 0, 30)] } };
   routes.fleet = { generated: ago(0), sources: { stratum, cadence: cadence ?? zero.sources.cadence, sm_status: zero.sources.sm_status } };
   render(<FirstScreen search={'?view=first&tab=' + tab} since={null} pollMs={600000} />);
 }
@@ -199,4 +199,31 @@ it('COMP-ROOM-FLEET: a person picks the seat that frees up and what the job need
   render(<FirstScreen search="?view=first&tab=capacity" since={null} pollMs={600000} />);
   fireEvent.change(await screen.findByLabelText('Seat released'), { target: { value: 'seat1' } });
   expect(answer().textContent).toContain('Unknown. 5 hour allowance: stale.');
+});
+
+it('states which slots are full and keeps quota, including other providers, separate', async () => {
+  const bars = [{ ...seatBar('seat1', 60, 90), vendor: 'claude' }, { ...seatBar('seat2', 85, 30), vendor: 'codex' }];
+  open({ stratum: ok({ ...slots(4), scope: 'detached-claude' }, Date.now()), bars });
+  const text = (await screen.findByTestId('overview-fit')).textContent;
+  expect(text).toContain('Detached Claude jobs · All 4 slots are in use');
+  const room = screen.getByTestId('overview-room').textContent;
+  expect(room).toContain('seat1 has quota left');
+  expect(room).not.toMatch(/seat2|All 4|more jobs can start/);
+  expect(page().textContent).toContain('Codex');
+  fireEvent.change(screen.getByLabelText('Seat released'), { target: { value: 'seat2' } });
+  const estimate = screen.getByTestId('another-job-answer').textContent;
+  expect(estimate).toMatch(/^Enough quota for this estimate. Free slots unknown now: the slot reading covers detached Claude jobs only/);
+  expect(screen.getByRole('option', { name: 'seat2 · Codex' })).toBeDefined();
+  expect(screen.getAllByTestId('seat-5h')[0].dataset.period).toBe('5h');
+  expect(screen.getAllByTestId('seat-7d')[0].dataset.period).toBe('7d');
+});
+
+it('names the pool once and presents one free slot as a limit, not permission to launch', async () => {
+  open({ stratum: ok({ ...slots(3), scope: 'detached-claude' }, Date.now()), bars: [
+    { ...seatBar('seat1', 60, 90), vendor: 'claude' },
+  ] });
+  const fit = (await screen.findByTestId('overview-fit')).textContent;
+  expect(fit).toMatch(/^Detached Claude jobs · Unconfirmed/);
+  const room = screen.getByTestId('overview-room').textContent;
+  expect(room).toMatch(/^At most 1 more job can start now, maybe fewer\. 1 of 4 slots free\. seat1 has quota left\./);
 });

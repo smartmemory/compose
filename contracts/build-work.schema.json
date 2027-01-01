@@ -798,9 +798,19 @@
         },
         "updatedAt": {
           "type": "string"
+        },
+        "copyRevision": {
+          "type": "string",
+          "pattern": "^([0-9a-f]{64}|absent)$",
+          "description": "The full copy revision returned by contents, including uncommitted work. Use absent to close a missing folder only."
+        },
+        "destination": {
+          "$ref": "#/$defs/commit",
+          "description": "The destination commit inspected before retrying integration."
         }
       },
-      "description": "The receipt as the person saw it. Another value on disk: 409."
+      "dependentRequired": { "destination": ["copyRevision"] },
+      "description": "The receipt and any inspection as the person saw them. Another value on disk: 409."
     },
     "integrateRequest": {
       "type": "object",
@@ -810,7 +820,9 @@
       ],
       "properties": {
         "expected": {
-          "$ref": "#/$defs/expected"
+          "$ref": "#/$defs/expected",
+          "dependentRequired": { "copyRevision": ["destination"] },
+          "properties": { "copyRevision": { "not": { "const": "absent" } } }
         },
         "approve": {
           "$ref": "#/$defs/commit",
@@ -832,7 +844,8 @@
           "description": "The id once more, typed or confirmed by the person."
         },
         "expected": {
-          "$ref": "#/$defs/expected"
+          "$ref": "#/$defs/expected",
+          "properties": { "destination": false }
         }
       },
       "description": "POST /api/build/work/:id/discard"

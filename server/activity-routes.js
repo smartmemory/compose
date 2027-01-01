@@ -37,7 +37,8 @@ export function attachActivityRoutes(app, { store, sessionManager, scheduleBroad
     if (input) {
       filePath = input.file_path || null;
       detail = filePath || input.command || input.pattern || input.query || input.url || input.prompt || null;
-      if (detail && detail.length > 120) detail = detail.slice(0, 117) + '...';
+      // A path is cut at its start, so the file is still named. Anything else is cut at its end.
+      if (detail && detail.length > 120) detail = detail === filePath ? '...' + detail.slice(-117) : detail.slice(0, 117) + '...';
     }
 
     const items = filePath ? resolveItems(filePath) : [];

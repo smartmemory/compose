@@ -120,7 +120,14 @@ Optional. Controls roadmap generation policy.
 
 | Field | Default | Notes |
 |-------|---------|-------|
-| `narrative` | `false` | When `true`, the workspace is **narrative-owned**: `ROADMAP.md` is hand-authored and must not be machine-regenerated from `feature.json`. `generateRoadmap`/`writeRoadmap` no-op with a warning and `add_roadmap_entry` refuses. The roundtrip *checks* skip too — `compose roadmap check` exits 0 ("skipped") and the validator emits an info `ROADMAP_NARRATIVE_OWNED` rather than false `ROUNDTRIP_NOT_FIXED_POINT`/`ROADMAP_LOSSY` drift. `feature.json` files may still exist as structured link carriers (xref-sync) — they just don't drive `ROADMAP.md`. See issue #39. |
+| `narrative` | `false` | When `true`, the project owns its roadmap text. Compose skips generation and refuses `add_roadmap_entry`. The validator skips the generated-file comparison. See issue #39. |
+| `status_source` | `"narrative"` | In a narrative-owned project, choose `"record"` to let a status change update the corresponding written status word. Otherwise edit the text directly. |
+
+An existing section with a marked status, a heading ending in a status, or a list entry with a status can stand on its own. When a record controls the status, changing that feature updates the matching word in place. A matching older summary row keeps its notes and receives the same change. A numbered table with a `Code` column and a final `Status` column can supply that older row. Generated summary pairs and groups with sub-items retain their existing format. A written item counts toward its phase even without a generated row.
+
+After a build or a historical completion, check the same status in the written entry. If another edit prevented the update, compare the text with the saved record and reconcile the difference by hand. `compose roadmap generate` refreshes generated rows and leaves handwritten statuses alone.
+
+Run `compose roadmap check` to find conflicting copies, including in narrative-owned projects with records. The command reports the feature and conflicting statuses and exits with code 1. Check the entries against the record before editing. Compose leaves conflicting written copies in place. It never resolves a disagreement by deleting one.
 
 ### `fleet` block
 
@@ -282,7 +289,7 @@ Active build state for resume/abort:
 
 What each feature has used, and the limit a person set for it: loop rounds (each session names its `loopType`), actions and time, the sums of its autonomous runs, and `ceiling` (`usd`, `setBy`, `setAt`) with `ceilingRevision` and every change in `ceilingChanges`. An entry without these fields has no limit set. The measured spend is not stored here: it is added up from the record of agent calls each time it is read.
 
-The limit is set on the feature or over `PUT` and `DELETE /api/lifecycle/budget/ceiling` (`contracts/feature-budget.schema.json`), not from a phone. `GET /api/lifecycle/budget/limits` names the features whose limit is reached. The page asks it for the warning that stays in the alerts as long as its cause does.
+The limit is set on the feature or over `PUT` and `DELETE /api/lifecycle/budget/ceiling` (`contracts/feature-budget.schema.json`), not from a phone. A change names the `revision` and, while a build of the feature is active, the `attempt` that was read, as `expectedAttempt`. If either is different by now, nothing is saved and the answer (409) carries the current budget. `GET /api/lifecycle/budget/limits` names the features whose limit is reached. The page asks it for the warning that stays in the alerts as long as its cause does.
 
 What happens at the limit is a rule of the project in `.compose/data/settings.json`:
 

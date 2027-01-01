@@ -16,13 +16,15 @@ import { Lightbulb, SkipForward } from 'lucide-react';
 import { Badge } from '@/components/ui/badge.jsx';
 import { Button } from '@/components/ui/button.jsx';
 import { useIdeaboxStore } from './useIdeaboxStore.js';
+import { ideasUnread } from './ideaMetrics.js';
 
 import { readTriage, saveTriage, startTriage, recordDecision } from './triageSession.js';
 import { ideaHref } from './ideaLinks.js';
 import TriageResults from './TriageResults.jsx';
 
 export default function IdeaboxTriagePanel({ workspace, ideas }) {
-  const { ideas: allIdeas, loading, error } = useIdeaboxStore();
+  const store = useIdeaboxStore();
+  const { ideas: allIdeas, loading, error } = store;
   const [saved, setSaved] = useState(() => readTriage(workspace));
   const [open, setOpen] = useState(false);
   const resume = saved.state;
@@ -38,7 +40,7 @@ export default function IdeaboxTriagePanel({ workspace, ideas }) {
       }}>
       {finished ? 'Triage results' : resume
         ? `Resume triage (${resume.results.length + 1} of ${resume.entries.length})`
-        : `Triage (${ideas.length})`}
+        : ideasUnread(store) ? 'Triage' : `Triage (${ideas.length})`}
     </Button>
     {!open && saved.warning && <span role="alert" className="text-xs">{saved.warning}</span>}
     {open && resume && <Review state={resume} warning={saved.warning} checkpoint={checkpoint}
@@ -112,7 +114,8 @@ function Review({ state, warning, checkpoint, onClose, finish }) {
           e.target.closest?.('input,textarea,select,[contenteditable]')) return;
       if (['0', '1', '2'].includes(e.key)) decide('P' + e.key);
       if (e.key === 's' || e.key === 'ArrowRight') decide('skip');
-      if (e.key === 'k') setShowKillInput(true);
+      // The reason box takes focus as it opens: without this the key that opened it is typed into it.
+      if (e.key === 'k') { e.preventDefault(); setShowKillInput(true); }
     }
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);

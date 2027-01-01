@@ -1,9 +1,12 @@
 import LaunchReview from './LaunchReview.jsx';
+import { OriginalExecutorCheck, VerifiedWorker } from './ReviewedStart.jsx';
 import { NotRunning } from './StartedJobs.jsx';
 import { outcomeWords, overWords } from '../../lib/roadmap-dispatch.js';
 import React, { useEffect, useRef, useState } from 'react';
-import { getWorkspaceId, wsFetch } from '../lib/wsFetch.js';
-import { REMINDER as prefix, forgetStart, look, settled as isSettled, startWords, whatStarted } from '../lib/startReceipts.js';
+import StartDetails from './StartDetails.jsx';
+import { lookupLaunch } from '../lib/reviewedStart.js';
+import { getWorkspaceId } from '../lib/wsFetch.js';
+import { REMINDER as prefix, canStopChecking, forgetStart, look, settled as isSettled, startWords, whatStarted } from '../lib/startReceipts.js';
 
 // Save only identifiers before submitting. There is deliberately no replay
 // envelope here. A reminder can be used only for a read of the original ID.
@@ -25,27 +28,6 @@ function saved(workspace, feature) {
   return rows;
 }
 
-/** After its preview ran out the server refuses a start before anything begins; the minute more is for one that was just being taken. */
-const EXPIRY_MARGIN_MS = 60_000;
-
-async function lookup({ request, workspace, feature, unit, expires }) {
-  const response = await wsFetch('/api/roadmap/execution/status?request=' + encodeURIComponent(request), {
-    headers: { 'X-Compose-Workspace-Id': workspace }, signal: AbortSignal.timeout(15000),
-  });
-  const { workspace: source, request: id, state, receipt } = await response.json();
-  if (!response.ok || source !== workspace || id !== request) throw Error();
-  if (state === 'unknown' && receipt === null) {
-    const now = Date.parse(response.headers.get('date')) || Date.now(); // the clock that judges the preview
-    const left = expires + EXPIRY_MARGIN_MS - now;
-    return left > 0 || !Number.isFinite(left) ? { state, left } : { state: 'lost' };
-  }
-  if (!['accepted','pending','refused'].includes(state) || receipt?.request !== request ||
-      receipt.state !== state || typeof receipt.unit !== 'string' || !receipt.unit ||
-      typeof receipt.feature !== 'string' || !receipt.feature ||
-      (unit && receipt.unit !== unit) || (feature && receipt.feature !== feature)) throw Error();
-  return receipt;
-}
-
 export function useLaunchRecovery(workspace, feature) {
   const [rows, setRows] = useState([]);
   const [temporary, warn] = useState(false);
@@ -57,7 +39,7 @@ export function useLaunchRecovery(workspace, feature) {
     active.current.set(key(item), token);
     replace({ ...item, state:'checking' });
     let outcome;
-    try { outcome = await lookup(item); }
+    try { outcome = await lookupLaunch(item); }
     catch { outcome = { state:'unavailable' }; }
     if (active.current.get(key(item)) !== token) return;
     const { left, ...found } = outcome;
@@ -75,8 +57,8 @@ export function useLaunchRecovery(workspace, feature) {
     if (workspace) saved(workspace, feature).forEach(check);
     return () => { active.current.clear(); timers.current.forEach(clearTimeout); timers.current.clear(); };
   }, [workspace, feature]);
-  const remember = ({ request, unit, feature, expires }, outcome) => {
-    const item = { workspace, request, unit, feature, ...(Number.isFinite(expires) && { expires }) };
+  const remember = ({ request, unit, feature, expires, reviewedStart }, outcome) => {
+    const item = { workspace, request, unit, feature, ...(reviewedStart && { reviewedStart:true }), ...(Number.isFinite(expires) && { expires }) };
     if (!workspace || !request) return;
     try { sessionStorage.setItem(key(item),JSON.stringify(item)); } catch { warn(true); }
     replace({ ...item, state:'sending', ...outcome });
@@ -88,11 +70,17 @@ export function useLaunchRecovery(workspace, feature) {
     const id = key(item);
     const token = {};
     active.current.set(id, token);
-    const receipt = await lookup(item);
+    const receipt = await lookupLaunch(item);
     if (active.current.get(id) !== token || getWorkspaceId() !== workspace) throw Error();
     if (receipt.state === 'unknown') return false;
     remember(receipt, receipt);
     return true;
+  };
+  // A verified answer of the original executor. A look that was still under way must not put "pending" back.
+  const answered = (item, found) => {
+    if (item.workspace !== getWorkspaceId()) return;
+    active.current.set(key(item), {});
+    replace({ ...item, ...found });
   };
   const clear = item => {
     active.current.delete(key(item));
@@ -100,10 +88,17 @@ export function useLaunchRecovery(workspace, feature) {
     setRows(current => current.filter(r => key(r) !== key(item)));
   };
   const visible = rows.filter(r => r.workspace === workspace && (!feature || feature === r.feature));
+  // Only an explicit retry can replace an earlier accepted start. An answered request need not be checked again.
+  const blocking = (unit, retry) => visible.filter(r => r.unit === unit && !['refused', 'lost'].includes(r.state) &&
+    !r.followed && !(retry && r.request === retry.of));
   return {
-    rows: visible, temporary, check, remember, clear, find,
-    // `retry` = the server proved that the last start of this unit does not run any more and offers a new try.
-    held: (unit, retry) => visible.some(r => r.unit === unit && !['refused', 'lost'].includes(r.state) && !r.followed && !(retry && r.request === retry.of)),
+    rows: visible, temporary, check, remember, clear, find, answered,
+    held: (unit, retry) => blocking(unit, retry).length > 0,
+    holdReason(unit, retry) {
+      const starts = blocking(unit, retry);
+      if (!starts.length) return null;
+      return starts.every(r => r.state === 'accepted') ? 'Earlier start accepted. See its receipt above.' : 'Check the original request first';
+    },
   };
 }
 
@@ -150,6 +145,7 @@ export function LaunchRecovery({ recovery, onDismiss, settled = [], outcomes = {
     {recovery.rows.map(row => {
       const { state, request, unit, job, reason } = row;
       const over = row.followed ? 'A new try followed this start.'
+        : row.jobResult || row.jobResultUnavailable ? null
         : settled.includes(request) && ['pending', 'accepted'].includes(state) ? overWords(outcomes[request], entries, request, 'You can try the unit again.') : null;
       const running = !over && outcomes[request]?.state === 'running' ? outcomeWords(outcomes[request]) : null;
       return <div key={request} className="rounded-lg border border-border bg-muted/40 p-3 space-y-2">
@@ -173,10 +169,16 @@ export function LaunchRecovery({ recovery, onDismiss, settled = [], outcomes = {
           {state === 'unknown' && 'No verified receipt yet. Check the original job before taking further action.'}
           {state === 'lost' && 'This request never arrived, and its preview has run out, so nothing was started. You can try the unit again.'}
           {state === 'unavailable' && 'Receipt unavailable. Keep this request ID and check again.'}
-          {!over && state === 'accepted' && <>Launcher accepted {job}. {running ?? 'Execution attempt still unverified.'}</>}
+          {!over && state === 'accepted' && <>Launcher accepted {job}. {row.reviewedStart && row.executionVerified
+            ? <VerifiedWorker workspace={row.workspace} receipt={row} />
+            : running ?? 'Execution attempt still unverified.'}</>}
           {state === 'refused' && <>Launcher refused. {reason}</>}
         </p>
-        {!over && ['pending','accepted'].includes(state) && outcomes[request]?.canGiveUp &&
+        <StartDetails workspace={row.workspace} receipt={row} />
+        {!over && <OriginalExecutorCheck workspace={row.workspace} receipt={row}
+          onAnswer={found => { recovery.answered(row, found); onDismiss?.(); }} />}
+        {/* A checked start is settled by its own executor only: no giving up on it here. */}
+        {!over && !row.reviewedStart && ['pending','accepted'].includes(state) && outcomes[request]?.canGiveUp &&
           <NotRunning request={request} unit={unit} onSaid={onDismiss} />}
         {over || ['accepted','refused','lost'].includes(state)
           ? <button type="button" className="underline min-h-8" onClick={() => { recovery.clear(row); onDismiss?.(); }}>Dismiss receipt</button>
@@ -221,14 +223,15 @@ export function StartReceipts({ rows, className = '' }) {
             : row.receipt?.outcome === 'complete' ? 'bg-emerald-500' : row.receipt?.outcome === 'failed' ? 'bg-destructive' : 'bg-muted-foreground')} />
           <strong className="min-w-0">{whatStarted(row)}</strong>
         </div>
-        {row.at && <p className="text-muted-foreground">Started {new Date(row.at).toLocaleString()}</p>}
+        {row.at && <p className="text-muted-foreground">Requested {new Date(row.at).toLocaleString()}</p>}
         <p role="status">{startWords(row, { withDetails: row.mode === 'all' })}</p>
         {row.mode === 'all' && <FileHolds notes={row.receipt?.fileHolds} />}
         {row.mode === 'all' && <BatchResults receipt={row.receipt} />}
-        {row.state === 'awaiting-batch' && <details>
+        {canStopChecking(row) && <details>
           <summary className="cursor-pointer">Check request details</summary>
           <p>Request <code>{row.request}</code></p>
-          <p>Check the original project before dismissing this reminder. Dismissing it allows another batch and leaves the original request alone.</p>
+          <p>Check the original project first. Stopping these checks allows another {row.mode === 'all' ? 'batch' : 'start'}.
+            It does not cancel the original request. Starting again could run the work twice.</p>
           <button type="button" className="min-h-9 underline" onClick={() => forgetStart(row.request)}>Stop checking this request</button>
         </details>}
         {done

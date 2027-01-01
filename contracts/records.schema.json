@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://compose.local/contracts/records.schema.json",
   "title": "Compose records (COMP-RECORDS-STORE-1)",
-  "description": "One record per ask, decision, job, unit, user observation (lib/product-observation.js), discussion (lib/discussion.js) or release (lib/release-record.js), each with a state. Store: <root>/.compose/data/records.json, written by lib/records.js only (mkdir lock, tmp + rename, a corrupt store refuses writes). A void record is final: no transition leads out of void. Transitions are appended, never edited or dropped. Reading a report, ledger line or job log never changes a state; only an explicit transition does.",
+  "description": "One record per ask, decision, job, unit, user observation (lib/product-observation.js), discussion (lib/discussion.js), release (lib/release-record.js) or saved lesson comparison (lib/learning-record.js), each with a state. Store: <root>/.compose/data/records.json, written by lib/records.js only (mkdir lock, tmp + rename, a corrupt store refuses writes). A void record is final: no transition leads out of void. Transitions are appended, never edited or dropped. Reading a report, ledger line or job log never changes a state; only an explicit transition does.",
   "$ref": "#/$defs/Store",
   "$defs": {
     "Store": {
@@ -69,7 +69,8 @@
             "unit",
             "observation",
             "discussion",
-            "release"
+            "release",
+            "learning"
           ]
         },
         "state": {

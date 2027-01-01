@@ -24,6 +24,10 @@ A person opening Decisions should be able to resolve the first item immediately.
 
 ## Monitor and Decisions checkpoint
 
+- [x] Local [approval journey](../../../e2e/monitor-approval.spec.js) (new). Select the exact project, run and approval round. Preserve the existing evidence and confirmation controls. Confirm a draft stays with its request and a stop requires a separate reason. The [Monitor report](../COMP-V21-PORTFOLIO/report.md#review-a-project-approval) records local acceptance and limits.
+
+- [x] Local [direct question journey](../../../e2e/monitor-attention.spec.js) (new). Keep inspection separate from opening a question. Require a unique active match before linking, show the effort and attempt and return to the same task after one answer. Cover unknown sources and team follow-ups in [Monitor checks](../../../test/ui/monitor-attention.test.jsx) (new). [Evidence](../COMP-V21-PORTFOLIO/report.md#identify-personal-requests).
+
 - [x] Distinguish questions, notices, project records and confirmed copies in [the request reader](../../../lib/decision-questions.js) (new). Disallow inline answers for conflicting and read-only sources. Show every allowed choice or a reply box directly on the row.
 - [x] Verify the selection again on submission. Read [the original posting](../../../server/decision-receipt.js) (new) after a lost reply or restart. [Browser checks](../../../e2e/decisions.spec.js) (new) use a disposable project, the real queue writer and the local records service. Cover cancel, changed attempts, new postings, one answer on a narrow screen, unreadable receipts, a failed step and a ready step.
 - [x] [Verify queue updates](../../../e2e/decision-queue.spec.js) (new). Treat the latest open posting as current. Count its explicitly marked copy only once. Explain paused replies and restore controls on a complete read. When a unit appears in several tasks, open the question without selecting an attempt.

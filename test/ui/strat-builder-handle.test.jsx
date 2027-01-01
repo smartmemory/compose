@@ -20,6 +20,11 @@ describe.skipIf(!linked)('Save reads the builder document at click time', () => 
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     fireEvent.change(screen.getByTestId('builder-save-name'), { target: { value: 'quick' } });
     fireEvent.click(screen.getByRole('button', { name: 'New' }));
+    // New detaches even a typed name. Explicitly choose the destination of this new draft.
+    expect(screen.getByTestId('builder-save-name').value).toBe('');
+    expect(screen.getByTestId('builder-save').disabled).toBe(true);
+    expect(screen.getByTestId('builder-aside').textContent).toContain('quick');
+    fireEvent.change(screen.getByTestId('builder-save-name'), { target: { value: 'quick' } });
     fireEvent.click(screen.getByRole('button', { name: 'add set step' }));
     const field = screen.getByLabelText('field id');
     field.focus();

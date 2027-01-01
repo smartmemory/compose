@@ -1,6 +1,7 @@
 import { PlanningFactors, FactorSummary, Effort } from './PlanningFactors.jsx';
 import { factorForm, readForm } from './planningFactors.js';
 import { openForPlanning } from '../../../../lib/roadmap-reader/commitment.js';
+import { circleRefusal, waitingPath } from '../../../../lib/roadmap-reader/waiting-circle.js';
 import React, { useState } from 'react';
 import { post, useCommand } from './useRoadmapCommand.js';
 import { catalog, dependencyPlan, label, match } from './model.js';
@@ -25,6 +26,7 @@ export function Scenario({ row, data, index, go, refresh }) {
   const draft = { ...row, depends_on: next, planningFactors: value };
   const old = dependencyPlan(index, row.id);
   const proposed = dependencyPlan(catalog([...index.byId.values()].map((f) => (f.id === row.id ? draft : f))), row.id);
+  const circle = target && !remove && waitingPath(target, row.id, (id) => index.byId.get(id)?.depends_on);
   const writable = !row.ownershipHold && data.writableProjects?.includes(row.project);
   const unlock = () => go({ tab: 'graph', target: row.id, item: row.id, scale: 'features' });
   const preview = (undo) =>
@@ -198,7 +200,8 @@ export function Scenario({ row, data, index, go, refresh }) {
             </section>
           </div>
           {proposed.steps == null && (
-            <p className="rr-warn">Check cycles, missing targets or disputed evidence before applying this scenario.</p>
+            <p className="rr-warn">{circle ? circleRefusal([row.id, ...circle])
+              : 'Check cycles, missing targets or disputed evidence before applying this scenario.'}</p>
           )}
           {writable ? (
             <div className="rr-line">

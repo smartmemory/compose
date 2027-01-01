@@ -40,7 +40,7 @@ import { hasSeparateWork, waitingApprovals } from '../cockpit/notify/notifyLogic
 import '../../overview/overview.css';
 import '../../overview/details.css';
 import '../../overview/initiatives.css';
-import { newsAfter, readLastVisit } from '../cockpit/what/whatRules.js';
+import { monitorVisit, newsAfter, readLastVisit } from '../cockpit/what/whatRules.js';
 import { EffortsContext } from './shared/EffortsContext.js';
 import { FIRST_CSS } from './shared/firstCss.js';
 import WaitingOnYou from './shared/WaitingOnYou.jsx';
@@ -111,8 +111,8 @@ function shownBy(search) {
   return { page, decision: readDecision(search), review: page === 'review' ? readReview(search) : null, pick: page === 'plan' ? initiativeFromSearch(search) : null };
 }
 
-/** -> {page, pick, go(page), choose(pick | null)}. `pick` null is the effort view. */
-function useOverviewPage(search) {
+/** -> {page, pick, go(page), choose(pick | null)}. `pick` null is the effort view. `onPick` hears that the reader chose a page here. */
+function useOverviewPage(search, onPick) {
   const [at, setAt] = useState(() => {
     const asked = takePendingPage();
     return asked ? { page: asked, pick: null } : shownBy(search);
@@ -182,6 +182,7 @@ function useOverviewPage(search) {
   }, []);
   const go = useCallback((page, decision = null, replace = false) => {
     if (!OVERVIEW_PAGES.includes(page)) return;
+    if (!replace) onPick?.();
     const next = { page, pick: null, decision };
     const fromTask = decision && page === 'review' && ['home', 'work', 'plan'].includes(shown.current.page);
     if (fromTask) writePage({ ...shown.current, decision }, 'replaceState');
@@ -189,11 +190,12 @@ function useOverviewPage(search) {
     writePage(next, replace ? 'replaceState' : 'pushState');
     const { decisionBack, decisionReading, ...other } = history.state ?? {};
     if (fromTask || decisionBack || decisionReading) history.replaceState(fromTask ? { ...other, decisionBack: location.search } : other, '');
-  }, []);
+  }, [onPick]);
   const choose = useCallback((pick) => {
+    onPick?.();
     setAt({ page: 'plan', pick });
     writePage({ page: 'plan', pick }, 'pushState');
-  }, []);
+  }, [onPick]);
   const browse = useCallback((review, replace = false) => {
     const current = shown.current;
     if (current.page !== 'review') return;
@@ -243,14 +245,14 @@ function basename(root) {
   return parts.at(-1) || null;
 }
 
-function OverviewHost({ workspaceKey, workspaceName, project, onOpenRoom, onNavigate, onOpenRooms, search, pollMs, since: sinceProp, shell, hidden }) {
-  const { page, pick, decision, asked, go, choose, review, browse, place } = useOverviewPage(search);
+function OverviewHost({ workspaceKey, workspaceName, project, onOpenRoom, onNavigate, onOpenRooms, onPick, search, pollMs, since: sinceProp, shell, hidden }) {
+  const { page, pick, decision, asked, go, choose, review, browse, place } = useOverviewPage(search, onPick);
   const root = useRef(null);
   useKeptPlace(root);
   const mode = useShellTheme();
   const since = useMemo(() => {
     if (sinceProp !== undefined) return sinceProp;
-    const t = readLastVisit(project);
+    const t = readLastVisit(monitorVisit(project));
     return t ? new Date(newsAfter(t)).toISOString() : null;
   }, [sinceProp, project]);
   const efforts = useEfforts({ since, pollMs });
@@ -293,6 +295,7 @@ function OverviewHost({ workspaceKey, workspaceName, project, onOpenRoom, onNavi
   useEffect(() => (work ? publishOverviewWork(workspaceKey, work) : undefined), [workspaceKey, work]);
   const renderPage = (p) => (p === 'review' ?
     <WaitingOnYou key={JSON.stringify([workspaceKey, decision])} waiting={data?.waiting ?? []} workspace={workspaceKey} decision={decision}
+      workElsewhere={view?.workElsewhere}
       blocked={!!error || !!view?.asksUnread || !!view?.workElsewhere || !!(decision && !taskAt(view, decision, workspaceKey))}
       bindTask={row => {
         if (!row.step) return null;
@@ -357,6 +360,7 @@ export default function FirstScreen({
   onOpenRoom = null,
   onNavigate = null,
   onOpenRooms = null,
+  onPick = null,
   search = typeof window !== 'undefined' ? window.location.search : '',
   pollMs,
   since,
@@ -373,6 +377,7 @@ export default function FirstScreen({
       onOpenRoom={onOpenRoom}
       onNavigate={onNavigate}
       onOpenRooms={onOpenRooms}
+      onPick={onPick}
       search={search}
       pollMs={pollMs}
       since={since}

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button.jsx';
 import { gateLabel } from './constants.js';
 import { itemTitle } from '../../../lib/item-record.js';
 import { gateClosure, isPastGate, isPendingGate } from '../../../lib/gate-state.js';
+import { gateItemFinder } from '../roadmap/reader/decisionPaths.js';
 
 /**
  * Review > Approvals (`?view=gates`): every decided approval of the project, the ones linked to no feature included. Reading
@@ -29,11 +30,11 @@ function relativeTime(isoString) {
   return `${Math.floor(hrs / 24)}d ago`;
 }
 
-function DecidedRow({ gate, item }) {
+function DecidedRow({ gate, item, gone }) {
   const inactive = gateClosure(gate);
   const outcome = inactive ? { ...DECIDED, word: inactive } : OUTCOMES[gate.outcome] ?? DECIDED;
   const when = gate.resolvedAt || gate.createdAt;
-  const about = !gate.itemId ? 'Not linked to a feature' : itemTitle(item) ?? 'A feature no longer on the board';
+  const about = gate.deletedItem ? (gate.deletedItem.title || 'Item') + ' (deleted)' : item ? itemTitle(item) : gone ? 'A feature no longer on the board' : 'Not linked to a feature';
   return (
     <>
       <div className="flex items-center gap-2">
@@ -50,6 +51,7 @@ function DecidedRow({ gate, item }) {
       <p className="text-[10px] text-muted-foreground mt-0.5">
         {gateLabel(gate)}{!inactive && DECIDED_BY[gate.resolvedBy] ? ` · ${DECIDED_BY[gate.resolvedBy]}` : ''}
       </p>
+      {gate.deletedItem && item && <p className="text-[10px] text-muted-foreground mt-0.5 break-words">Same design reused for {itemTitle(item)}</p>}
       {gate.comment && <p className="text-[10px] text-muted-foreground mt-0.5 italic break-words">{gate.comment}</p>}
     </>
   );
@@ -60,7 +62,8 @@ export default function GateView({ gates, items, backLabel, onBack, onOpenWaitin
     waiting: gates.filter(isPendingGate).length,
     decided: gates.filter(isPastGate).sort((a, b) => lastTime(b) - lastTime(a)),
   }), [gates]);
-  const itemMap = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  const itemOf = useMemo(() => gateItemFinder(items), [items]);
+  const held = useMemo(() => new Set(items.map((i) => i.id)), [items]);
 
   // A jump to one decided approval scrolls to its row and marks it briefly, then reports back so App clears the request.
   const rowRefs = useRef(new Map());
@@ -103,7 +106,7 @@ export default function GateView({ gates, items, backLabel, onBack, onOpenWaitin
             data-highlighted={marked === gate.id ? 'true' : undefined}
             className={cn('px-3 py-2 transition-colors', marked === gate.id && 'bg-accent/10 ring-1 ring-accent rounded')}
           >
-            <DecidedRow gate={gate} item={itemMap.get(gate.itemId)} />
+            <DecidedRow gate={gate} item={itemOf(gate)} gone={Boolean(gate.itemId) && !held.has(gate.itemId)} />
           </li>
         ))}
       </ul>

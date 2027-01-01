@@ -2,7 +2,11 @@
 import React from 'react';
 
 /** `projects`: the parent and its open members, only for a parent. `groups`: [{project, groups: [{value, title}]}]. */
-export function HistoryFilters({ route, projects = [], groups, ids, set, status, children }) {
+export function HistoryFilters({ route, projects = [], groups, ids, items, set, status, children }) {
+  const label = id => {
+    const title = items?.get(id)?.title;
+    return title && title !== id ? title + ' · ' + id : id;
+  };
   const options = (list) => list.map((g) => <option key={g.value} value={g.value}>{g.title}</option>);
   return (
     <div className="rr-line rr-filters" role="group" aria-label="History filters">
@@ -35,10 +39,10 @@ export function HistoryFilters({ route, projects = [], groups, ids, set, status,
       </label>
       <label>
         Feature
-        <select value={route.feature || ''} onChange={(e) => set({ feature: e.target.value })}>
+        <select title={route.feature ? label(route.feature) : undefined} value={route.feature || ''} onChange={(e) => set({ feature: e.target.value })}>
           <option value="">All features</option>
           {ids.map((id) => (
-            <option key={id}>{id}</option>
+            <option key={id} value={id}>{label(id)}</option>
           ))}
         </select>
       </label>

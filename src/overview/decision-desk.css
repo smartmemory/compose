@@ -88,6 +88,16 @@
   max-height: 8em;
   overflow: auto;
 }
+.ov .decision-applies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 4px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.ov .decision-applies span { display: flex; align-items: center; gap: 5px; min-width: 0; overflow-wrap: anywhere; }
+.ov .decision-applies svg { flex: none; color: var(--done); }
 .ov .decision-scope .decision-facts { gap: 6px; }
 .ov .decision-context > .decision-links strong { overflow-wrap: anywhere; min-width: 0; }
 .ov .decision-scope .decision-facts > :is(button, span) {

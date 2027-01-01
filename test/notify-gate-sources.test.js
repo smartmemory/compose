@@ -13,7 +13,7 @@ import {
   stratumGateRows, composeGateRows, mergeGateRows, publishComposeGates, pollStratumGates, startStratumGatePoller,
   STRATUM_LABEL, COMPOSE_LABEL, lastBuildStart,
 } from '../src/components/cockpit/notify/gatePublishers.js';
-import { collect, chipState, sinkAdapter, rowTarget, attentionList, waitingApprovals } from '../src/components/cockpit/notify/notifyLogic.js';
+import { collect, chipLabel, chipState, sinkAdapter, rowTarget, attentionList, waitingApprovals } from '../src/components/cockpit/notify/notifyLogic.js';
 import { releaseKeys } from '../src/components/cockpit/notify/notifyState.js';
 
 const schema = JSON.parse(readFileSync(new URL('../contracts/subapp-host.schema.json', import.meta.url), 'utf8'));
@@ -263,6 +263,29 @@ describe('into the inbox', () => {
     assert.ok(c.rows.some((r) => r.kind === 'disk'), 'the disk row stays in the tray, out of the list');
     assert.deepEqual(list.unknown, [STRATUM_LABEL]);
   });
+
+  test('a dismissed or snoozed approval that nobody decided keeps the header from saying "All clear"', () => {
+    const sink = mixed();
+    const clear = (...entries) => collect({ ...ALL, sink: sink.readState() }, NOW, { v: 1, entries: Object.fromEntries(entries) });
+    const [first, second] = clear().rows.map((r) => r.key);
+    const dismissed = [first, { action: 'dismiss', at: ago(1) }];
+    const snoozed = [second, { action: 'snooze', at: ago(1), until: ago(-3600) }];
+    const both = clear(dismissed, snoozed);
+    assert.deepEqual([both.rows.length, both.cleared.length], [0, 2]);
+    assert.equal(chipLabel(chipState(both)), '2 approvals waiting');
+    assert.equal(chipLabel(chipState(clear(dismissed))), '1 alert · gates', 'an open alert is counted as before');
+    // Decided: the sources answer without them.
+    sink.publish('stratum', []);
+    assert.equal(chipLabel(chipState(clear(dismissed, snoozed))), '1 approval waiting');
+    publishComposeGates(sink, { gates: [], connected: true, scope: WS, now: NOW });
+    assert.equal(chipLabel(chipState(clear(dismissed, snoozed))), 'All clear');
+  });
+
+  test('another alert that was dismissed still reads "All clear"', () => {
+    const c = collect({ ...ALL, attention: CADENCE }, NOW, { v: 1, entries: { 'attention:seat2 5h': { action: 'dismiss', at: ago(1) } } });
+    assert.equal(c.cleared.length, 1);
+    assert.equal(chipLabel(chipState(c)), 'All clear');
+  });
 });
 
 describe('COMP-SUBAPP-ATTENTION-FU-1: the sink says which sources answered', () => {
@@ -374,6 +397,20 @@ describe('COMP-UI-GATES-IN-DRAWER-1 (#13): Compose gate rows older than the last
       const out = composeGateRows([r.g], { scope: WS, now: NOW, lastBuild: r.lastBuild });
       assert.equal(out.length, r.kept ? 1 : 0, r.name);
     }
+  });
+
+  test('Decisions keeps the older unplaced approval without issuing a fresh alert', () => {
+    const sink = createAttentionSink();
+    const gates = [cg('unplaced', 's', { itemId: null, createdAt: ago(2000) })];
+    const read = () => ({ ...collect({ ...ALL, sink: sink.readState() }, NOW), workspace: { id: WS } });
+    publishComposeGates(sink, { gates, connected: true, scope: WS, now: NOW, lastBuild: { at: ago(1000), flowId: 'later' } });
+    const current = read();
+    assert.equal(current.rows.filter(r => r.kind === 'compose-gate').length, 0);
+    assert.equal(chipState(current).count, current.rows.length);
+    assert.deepEqual(waitingApprovals(current).rows.filter(r => r.kind === 'compose-gate').map(r => r.gateId), ['unplaced:s:1']);
+    assert.equal(waitingApprovals({ ...current, workspace: { id: 'next' } }).rows.some(r => r.gateId === 'unplaced:s:1'), false);
+    publishComposeGates(sink, { gates: [], connected: true, scope: 'next', now: NOW });
+    assert.equal(waitingApprovals(read()).rows.some(r => r.gateId === 'unplaced:s:1'), false);
   });
 
   test('the chip count follows: a stale gate is neither a row nor counted', () => {

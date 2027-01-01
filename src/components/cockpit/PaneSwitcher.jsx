@@ -9,6 +9,7 @@
  *   onChange  {fn}       called with a pane key
  *   label     {string}   aria-label of the group
  *   keys      {bool?}    false where the content has a switcher of its own, which then owns `[` and `]`
+ *   shortcuts {boolean} true when the current page is outside this set of shortcuts
  *   trailing  {node?}    controls that sit beside the pills (Wiki's feature-code input, Ops' builder link)
  */
 import React, { useEffect, useRef, useState } from 'react';
@@ -47,7 +48,7 @@ export function usePaneMemory(roomKey, initial, valid, force = false) {
   return [pane, setPane];
 }
 
-export default function PaneSwitcher({ panes, active, onChange, label, trailing = null, keys = true }) {
+export default function PaneSwitcher({ panes, active, onChange, label, trailing = null, keys = true, shortcuts = false }) {
   // The listener reads the latest props from a ref so one `keydown` handler stays attached for the mount.
   const bar = useRef(null);
   const live = useRef({ panes, active, onChange });
@@ -81,20 +82,20 @@ export default function PaneSwitcher({ panes, active, onChange, label, trailing 
     <div className="flex flex-wrap items-center gap-2 px-3 py-2 shrink-0" data-testid="pane-switcher-bar">
       <div
         ref={bar}
-        role="tablist"
+        role={shortcuts ? 'group' : 'tablist'}
         aria-label={label}
         data-testid="pane-switcher"
         title={keys ? '[ and ] switch panes' : undefined}
         className="inline-flex flex-wrap items-center gap-0.5 rounded-full border border-border bg-muted/40 p-0.5 max-w-full"
       >
         {panes.map((p) => {
-          const on = p.key === active;
+          const on = !shortcuts && p.key === active;
           return (
             <button
               key={p.key}
               type="button"
-              role="tab"
-              aria-selected={on}
+              role={shortcuts ? undefined : 'tab'}
+              aria-selected={shortcuts ? undefined : on}
               data-testid={p.testId || `pane-${p.key}`}
               onClick={() => onChange?.(p.key)}
               className={[

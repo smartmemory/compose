@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { runNew } from '../lib/new.js';
 import { abortBuild, writeActiveBuild } from '../lib/build.js';
 import { recordOfRun } from '../lib/build-record.js';
+import { readBuildHistory } from '../lib/build-history.js';
 import { buildStateView } from '../lib/build-stop.js';
 import { attemptOfBuild, sameBuild } from '../src/lib/stopBuild.js';
 import { KICKOFF, startIsClaimed } from '../lib/build-start-claim.js';
@@ -93,6 +94,7 @@ function engine() {
 
 const record = (dataDir) => { try { return JSON.parse(readFileSync(join(dataDir, 'active-build.json'), 'utf8')); } catch { return null; } };
 const state = (dataDir) => { try { return JSON.parse(readFileSync(join(dataDir, 'vision-state.json'), 'utf8')); } catch { return null; } };
+const past = (dataDir) => readBuildHistory(dataDir).map((b) => [b.featureCode, b.flowId, b.mode, b.status]);
 const waitingGate = (dataDir) => pollUntil(() => state(dataDir)?.gates?.find((g) => g.status === 'pending'), 'the approval', { timeoutMs: 15000 });
 const silent = () => new Writable({ write(_chunk, _enc, done) { done(); } });
 
@@ -115,6 +117,10 @@ test('the page answer moves a New started from the page, with no terminal to ask
   assert.deepEqual(stratum.answers, [['new-flow', 'review_gate', 'approve', 'good ideas', 'human', 'gate-token']]);
   assert.equal(record(dataDir).status, 'complete');
   assert.equal(record(dataDir).lastVerified.step, 'scaffold');
+  const [row, ...more] = readBuildHistory(dataDir);
+  assert.deepEqual(more, [], 'one line for one run');
+  assert.deepEqual([row.flowId, row.mode, row.workflow, row.status, row.task, row.startRequest, row.cost_usd], ['new-flow', 'new', 'new', 'complete', 'Build it', 'r-1', null]);
+  assert.deepEqual(row.steps.map((s) => [s.id, s.status]), [['brainstorm', 'done'], ['review_gate', 'done'], ['scaffold', 'done']]);
   assert.deepEqual(JSON.parse(readFileSync(join(dataDir, 'kickoff-audits', 'new-flow.json'), 'utf8')),
     JSON.parse(readFileSync(join(cwd, 'docs', 'discovery', 'kickoff-audit.json'), 'utf8')));
 });
@@ -147,6 +153,7 @@ test('C9-G07-4: a New turned down at an approval ends as turned down, not as fai
   const gate = await waitingGate(dataDir);
   await new VisionWriter(dataDir).resolveGate(gate.id, 'kill', 'not this one');
   assert.equal((await run).status, 'killed', 'the engine says "failed", the person said no');
+  assert.deepEqual(past(dataDir), [['SHOP', 'new-flow', 'new', 'killed']]);
 });
 
 test('C9-G07-3: a step that is sent back and runs again is not counted twice', LIMIT, async (t) => {
@@ -296,6 +303,7 @@ test('a refused kickoff restores the earlier build with all its evidence', LIMIT
   stratum.plan = async () => { throw new Error('plan rejected'); };
   await assert.rejects(runNew('Again', { cwd, projectName: 'SHOP', stratum }), /plan rejected/);
   assert.deepEqual(record(dataDir), before);
+  assert.deepEqual(readBuildHistory(dataDir).map((b) => [b.flowId, b.status, b.failureReason]), [[null, 'failed', 'plan rejected']]);
 });
 
 test('Stop ends a New that waits at an approval', LIMIT, async (t) => {
@@ -311,6 +319,7 @@ test('Stop ends a New that waits at an approval', LIMIT, async (t) => {
   assert.equal(stopped.ok, true, JSON.stringify(stopped));
   assert.equal((await run).status, 'aborted');
   assert.equal(record(dataDir).status, 'aborted');
+  assert.deepEqual(past(dataDir), [['SHOP', 'new-flow', 'new', 'aborted']]);
   assert.equal(state(dataDir).gates[0].closeReason, 'stopped');
   assert.equal(state(dataDir).gates[0].resolvedBy, 'system');
   assert.equal(state(dataDir).items[0].status, 'in_progress', 'the stopped attempt does not change its item');
@@ -360,6 +369,8 @@ test('a New that breaks off does not stay "running"', LIMIT, async (t) => {
     async flowCancel(id) { ended.push(id); return { status: 'cancelled', flowSettled: true }; } };
   await assert.rejects(runNew('Build it', { cwd, projectName: 'SHOP', stratum }), /engine went away/);
   assert.equal(record(dataDir).status, 'failed');
+  const [row, ...more] = readBuildHistory(dataDir);
+  assert.deepEqual([more.length, row.status, row.failureReason, row.steps.at(-1).id, row.steps.at(-1).status], [0, 'failed', 'engine went away', 'brainstorm', 'failed']);
   assert.deepEqual(ended, ['new-flow'], 'its run is closed too: nothing ever goes on with it');
 });
 
@@ -371,4 +382,14 @@ test('a New beside a live build of another feature shows itself and leaves the r
   assert.deepEqual([record(dataDir).featureCode, record(dataDir).status], ['SHOP', 'complete']);
   const { featureCode, status, currentStepId } = recordOfRun(dataDir, 'other-flow');
   assert.deepEqual({ featureCode, status, currentStepId }, { featureCode: 'OTHER-1', status: 'running', currentStepId: 'plan' });
+});
+
+test('a New whose program was closed is among the past builds once the next New takes its place', LIMIT, async (t) => {
+  const { cwd, dataDir } = project(t);
+  process.stdin.isTTY = false;
+  writeFileSync(join(dataDir, 'active-build.json'), JSON.stringify({ featureCode: 'SHOP', flowId: 'cut-off', mode: 'new', pipeline: 'new',
+    specPath: 'pipelines/new.stratum.yaml', status: 'running', pid: 999999, startedAt: '2026-12-31T10:00:00.000Z', steps: [{ id: 'brainstorm', status: 'done' }] }));
+  const stratum = { ...engine(), async flowCancel() { return { status: 'cancelled', flowSettled: true, acknowledged: true }; } };
+  await runNew('Build it', { cwd, projectName: 'SHOP', stratum, gateOpts: { nonInteractive: true } });
+  assert.deepEqual(past(dataDir), [['SHOP', 'new-flow', 'new', 'complete'], ['SHOP', 'cut-off', 'new', 'aborted']]);
 });

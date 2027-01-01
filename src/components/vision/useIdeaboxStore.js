@@ -109,6 +109,8 @@ export const useIdeaboxStore = create((set, get) => {
     killed: [],
     clusters: [],
     unreadable: 0,
+    /** True once the ideas of this project were read. Until then an empty list says nothing about them. */
+    known: false,
     loading: false,
     error: null,
     selectedIdeaId: null,
@@ -128,7 +130,7 @@ export const useIdeaboxStore = create((set, get) => {
         const data = await apiFetch('/api/ideabox');
         if (generation !== projectGeneration) return;
         const { ideas, killed, unreadable } = readableIdeas(data);
-        set({ sourceReview: data.sourceReview ?? null, roadmap: data.roadmap ?? null, ideas, killed, unreadable, clusters: data.clusters || [], loading: false });
+        set({ sourceReview: data.sourceReview ?? null, roadmap: data.roadmap ?? null, ideas, killed, unreadable, known: true, clusters: data.clusters || [], loading: false });
       } catch (err) {
         if (generation !== projectGeneration) return;
         set({ error: err.message, loading: false });
@@ -138,7 +140,7 @@ export const useIdeaboxStore = create((set, get) => {
     resetForProject: () => {
       projectGeneration++;
       set({
-        roadmap: null, sourceReview: null, ideas: [], killed: [], clusters: [], unreadable: 0, loading: false, error: null,
+        roadmap: null, sourceReview: null, ideas: [], killed: [], clusters: [], unreadable: 0, known: false, loading: false, error: null,
         selectedIdeaId: null,
         filters: { tag: '', status: '', priority: '', search: '' },
       });

@@ -57,6 +57,7 @@ export function createStratumDataClient() {
       const res = await wsFetch(`${BASE}/runs/${enc(runId)}/spec`, { headers: { accept: 'application/json' } });
       if (res.status === 404) return null;
       if (!res.ok) throw new Error(`run ${runId} spec: HTTP ${res.status}`);
+      if (!res.headers.get('x-compose-history')) throw new Error('The run workflow could not be checked for private values.');
       return res.json();
     },
     async resolveGate({ runId, stepId, action, note, gateToken }) {
@@ -81,11 +82,13 @@ export function createStratumDataClient() {
     planFlow: (spec, input) => engineCall('/plan', { spec, input }),
     listSpecs: () => getJson('/specs'),
     versionedSpecs: true,
-    async readSpec(name, versioned = false) {
-      const res = await wsFetch(`${BASE}/specs/${enc(name)}`, { headers: { accept: 'application/json' } });
+    async readSpec(name, versioned = false, history = false) {
+      const url = `${BASE}/specs/${enc(name)}` + (history ? '?history=1' : '');
+      const res = await wsFetch(url, { headers: { accept: 'application/json' } });
       if (res.status === 404) return null;
       const body = await res.json().catch(() => undefined);
       if (!res.ok) throw new Error(body?.message ?? `pipeline ${name}: HTTP ${res.status}`);
+      if (history && !res.headers.get('x-compose-history')) throw new Error('The saved workflow could not be checked for private values.');
       if (!versioned) return body;
       const version = res.headers.get('x-compose-spec-version');
       if (!version) throw Error('Version unavailable. Reopen with a current Compose server.');

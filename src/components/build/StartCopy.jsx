@@ -45,10 +45,10 @@ function LeftBehind({ drafts, settings }) {
 }
 
 /**
- * What the start does with the project, before anybody agrees to it. Spans only: it also stands inside the text of a question.
+ * What the start does with the project, before anybody agrees to it. The inline variant also stands inside the text of a question.
  * `start` from useWorkStart, `code` the item, `goesOn` when an earlier run is continued, `each` when several items are built.
  */
-export function StartCopy({ start, code = null, goesOn = false, each = false }) {
+export function StartCopy({ start, code = null, goesOn = false, each = false, compact = false }) {
   if (!start) return <span role="status" className="block text-muted-foreground">Reading what the build would use…</span>;
   if (start.state === 'held') return <span role="alert" className="block text-destructive" data-testid="start-copy">{start.why}</span>;
   if (start.state === 'unknown') {
@@ -56,8 +56,8 @@ export function StartCopy({ start, code = null, goesOn = false, each = false }) 
   }
   const kept = start.kept.filter((row) => row.code === code);
   const continues = goesOn && kept.length > 0;
-  return (
-    <span className="block space-y-2 text-muted-foreground" data-testid="start-copy">
+  const description = (
+    <>
       <span className="block">
         {continues ? 'The build goes on in the copy it already has.'
           : (each ? 'Each build works in its own copy of ' : 'The build works in its own copy of ') + start.name + ', made from the last commit of '}
@@ -68,11 +68,46 @@ export function StartCopy({ start, code = null, goesOn = false, each = false }) 
         When the run has ended and its checks passed, the result is merged into <strong className="font-medium text-foreground">{start.branch}</strong> and the copy is deleted.
         If something stands in the way, the copy stays and Past builds says why.
       </span>
-      {!continues && <LeftBehind drafts={start.drafts} settings={start.settings} />}
+    </>
+  );
+  const shared = (
+      <span className="block">Ports, databases and other services are shared. A server that already runs shows your own files, not the copy.</span>
+  );
+  const previous = (
+    <>
       {!continues && kept.length > 0 && (
         <span className="block">{countWords(kept.length, 'earlier build')} of {code} {kept.length === 1 ? 'is' : 'are'} kept and not merged. This start does not contain that work. You find it in Past builds.</span>
       )}
-      <span className="block">Ports, databases and other services are shared. A server that already runs shows your own files, not the copy.</span>
+    </>
+  );
+  if (compact && !continues) {
+    const clean = start.drafts?.count === 0 && !start.settings.length;
+    return (
+      <div className="space-y-2 text-sm text-muted-foreground" data-testid="start-copy">
+        <div>
+          <strong className="font-medium text-foreground">Private copy · {start.name}</strong>
+          <span className="block"><code>{shortCommit(start.base)}</code> · {start.subject}</span>
+          <span className="block">Merge into <strong className="text-foreground">{start.branch}</strong> after checks · Services shared</span>
+        </div>
+        {!clean && <LeftBehind drafts={start.drafts} settings={start.settings} />}
+        {previous}
+        <details>
+          <summary className="cursor-pointer font-medium text-foreground">How the copy works</summary>
+          <div className="mt-2 space-y-2">
+            {description}
+            {clean && <LeftBehind drafts={start.drafts} settings={start.settings} />}
+            {shared}
+          </div>
+        </details>
+      </div>
+    );
+  }
+  return (
+    <span className="block space-y-2 text-muted-foreground" data-testid="start-copy">
+      {description}
+      {!continues && <LeftBehind drafts={start.drafts} settings={start.settings} />}
+      {previous}
+      {shared}
     </span>
   );
 }

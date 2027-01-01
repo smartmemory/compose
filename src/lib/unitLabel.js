@@ -42,3 +42,23 @@ export function unitLabel(id, index, lane, { error = null, partial = null } = {}
   if (!u.title) return { title: null, code, source: 'none' };
   return { title: u.title, code: u.id, source: u.titleSource ?? 'none' };
 }
+
+// The Decisions feed can contain a foreign queue and local records with
+// identical IDs. Name only a unique local match. The record panel accepts
+// the ID alone, so a second lane anywhere rules out opening that shortcut.
+export function questionUnit(id, reading, project, elsewhere) {
+  const bare = { code: id, link: false };
+  if (elsewhere) return bare;
+  if (!project) return { ...unitLabel(id, reading.data), link: true };
+  const { data, stale, partial, error } = reading;
+  if (reading.project !== project || stale || error || !Array.isArray(data?.units) ||
+      !Array.isArray(data.projectLanes)) return bare;
+  let matches = data.units.filter(u => u.id === id);
+  const slash = id.indexOf('/');
+  if (!matches.length && slash > 0) {
+    matches = data.units.filter(u => u.lane === id.slice(0, slash) && u.id === id.slice(slash + 1));
+  }
+  const local = matches.filter(u => data.projectLanes.includes(u.lane));
+  if (local.length !== 1) return bare;
+  return { code: id, title: local[0].title, link: matches.length === 1 && !partial?.length };
+}

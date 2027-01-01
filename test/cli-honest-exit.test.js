@@ -58,8 +58,8 @@ describe('SD01 — compose roadmap', () => {
 
 ## Phase A
 
-| # | Code | Description | Status |
-|---|------|-------------|--------|
+| # | Ticket | Description | Status |
+|---|--------|-------------|--------|
 | 1 | NAMED-1 | Named work | PLANNED |
 `);
     try {
@@ -69,6 +69,14 @@ describe('SD01 — compose roadmap', () => {
     } finally {
       rmSync(cwd, { recursive: true, force: true });
     }
+  });
+
+  test('a numbered table may name its feature column Code', t => {
+    const cwd = makeProject('# Roadmap\n\n## Phase A\n\n| # | Code | Description | Status |\n|---|---|---|---|\n| 1 | NAMED-1 | Named work | PLANNED |\n');
+    t.after(() => rmSync(cwd, { recursive: true, force: true }));
+    const result = runCli(cwd, ['roadmap']);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /compose build NAMED-1/);
   });
 
   test('a broken child still reports failure without hiding healthy siblings or printing a stack trace', t => {

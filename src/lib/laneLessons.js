@@ -9,6 +9,8 @@
  * 2. The lane's share: laneEvidence
  */
 
+import { creditedReading } from '../../lib/learning-credit.js';
+
 // ---- 1. The address ----------------------------------------------------------------------------------------------------
 const LANE = 'lessonsLane';
 const TREND = 'lessonsTrend';
@@ -53,7 +55,8 @@ function laneGroup(group, offers, ownIds) {
  * `runs`: Stratum's list rows. `lessons`: a `stratum.lesson-evidence.v1` reading. `reading` is that reading cut down to the
  * lane: its lessons, and of each only the sources and offers this lane's runs saw.
  */
-export function laneEvidence({ unitIds, runs, lessons }) {
+export function laneEvidence({ unitIds, runs, lessons: recorded }) {
+  const lessons = creditedReading(recorded); // before the cut, while every text and decision of the lesson is there
   const units = new Set(unitIds);
   const own = runs.filter((run) => units.has(run.featureCode));
   const ownIds = new Set(own.map((run) => run.id));

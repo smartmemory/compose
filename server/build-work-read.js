@@ -2,7 +2,7 @@
  * build-work-read.js: what a person may know about the private copies of the builds, read only.
  *
  *   GET /api/build/work        every build folder of this project: its phase, the result of the attempt, place, age, reason
- *   GET /api/build/work/:id/contents  the files one folder holds that are nowhere else, for the question before it is discarded
+ *   GET /api/build/work/:id/contents  a private copy and the current destination, for review before merging or discarding
  *   GET /api/build/work-sizes  how much disk the folders that are still there take, counted on demand
  *   GET /api/build/work-start  what a start would use now (branch, commit, drafts that stay behind), or what stops it
  *
@@ -19,9 +19,9 @@ import { STANDARD } from '../lib/build-again.js';
 import { startIsClaimed } from '../lib/build-start-claim.js';
 import { workActions } from '../lib/build-work/actions.js';
 import { committable, uncommittedFiles } from '../lib/build-changes.js';
-import { git, head, line, repository } from '../lib/build-work/git.js';
-import { assertOwned, listWork, readWork } from '../lib/build-work/record.js';
-import { privateChanges } from '../lib/build-work/runtime.js';
+import { git, line, repository } from '../lib/build-work/git.js';
+import { listWork, readWork } from '../lib/build-work/record.js';
+import { inspectCopy, inspectDestination } from '../lib/build-work/inspection.js';
 import { pendingFiles } from '../lib/build-work/seal.js';
 import { waitsHere } from '../lib/build-work/test-slot.js';
 import { devinProblem } from '../lib/devin-switch.js';
@@ -65,6 +65,7 @@ function workView(work, live) {
     completion: work.completion ? { held: work.completion.held, reason: work.completion.reason ?? null } : null,
     hold: work.hold ?? null, ready: Boolean(work.ready), discarded: work.discarded ?? null, reclaimed: work.reclaimed ?? null,
     refused: workActions(work, { claimed: live.code }),
+    inspectBeforeAction: open,
     busy: Boolean(open && live.code && !live.here),
   };
 }
@@ -100,8 +101,9 @@ export function readBuildWork(project) {
  */
 export function readWorkContents(project, id) {
   const work = readWork(project, id);
-  assertOwned(work);
-  return { id, commit: head(work.root), ...some(privateChanges(work).sort()) };
+  const { files, commit, copyRevision } = inspectCopy(work);
+  const target = inspectDestination(work);
+  return { id, commit, copyRevision, ...some(files), destination: target.destination, projectChanges: some(target.files) };
 }
 
 // 2. Their size

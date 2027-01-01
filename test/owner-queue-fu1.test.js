@@ -22,12 +22,14 @@ const OUTBOX = join(SCRATCH, 'outbox');
 for (const d of [HOME, OUTBOX]) mkdirSync(d, { recursive: true });
 
 const SAVED = {};
-for (const k of ['HOME', 'NOTIFY_SPOOL', 'OWNER_QUEUE_OUTBOX', 'SM_OWNER_QUEUE', 'COMPOSE_OWNER_QUEUE_FILE', 'COMPOSE_RIBBON_OWNER_QUEUE']) SAVED[k] = process.env[k];
+for (const k of ['HOME', 'NOTIFY_SPOOL', 'OWNER_QUEUE_OUTBOX', 'SM_OWNER_QUEUE', 'COMPOSE_OWNER_QUEUE_FILE', 'COMPOSE_RIBBON_OWNER_QUEUE', 'OWNER_QUEUE_AFTER_CLOSE']) SAVED[k] = process.env[k];
 process.env.HOME = HOME;
 process.env.NOTIFY_SPOOL = join(SCRATCH, 'spool.jsonl');
 process.env.OWNER_QUEUE_OUTBOX = OUTBOX;
 for (const k of ['SM_OWNER_QUEUE', 'COMPOSE_RIBBON_OWNER_QUEUE']) delete process.env[k];
 process.env.COMPOSE_OWNER_QUEUE_FILE = QUEUE;
+// A close otherwise leaves a detached process writing into SCRATCH while after() removes it.
+process.env.OWNER_QUEUE_AFTER_CLOSE = 'inline';
 
 const og = await import(`${REPO_ROOT}/lib/owner-gates.js`);
 const tools = await import(`${REPO_ROOT}/server/compose-mcp-tools.js`);
@@ -64,7 +66,7 @@ async function withFleet(fn) {
 // Always scratch HOME, so even a refused-then-regressed close could not reach the real outbox.
 const closeEnv = (extra = {}) => ({
   PATH: process.env.PATH, HOME, COMPOSE_OWNER_QUEUE_FILE: QUEUE, COMPOSE_FLEET_OWNER_QUEUE: OWNER_QUEUE_PY,
-  OWNER_QUEUE_NOTIFIER: '/usr/bin/true', OPS_COMMIT_ON_WRITE: '0', NOTIFY_CLIENT_LOG: join(SCRATCH, 'notify-client.log'), ...extra,
+  OWNER_QUEUE_NOTIFIER: '/usr/bin/true', OPS_COMMIT_ON_WRITE: '0', OWNER_QUEUE_AFTER_CLOSE: 'inline', NOTIFY_CLIENT_LOG: join(SCRATCH, 'notify-client.log'), ...extra,
 });
 
 before(seed);

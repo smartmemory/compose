@@ -253,12 +253,12 @@ const BUSY_START = 'Another start is being made at this moment, so nothing was s
 /** Returns true when mounted, false when skipped (remote mode). `run` is injectable so tests use a stub launcher. */
 export function attachLaunchScopeRoutes(app, {
   remote = false, env = process.env, cfg = launchConfig(env), run = (f, a, o) => runFile(f, a, { ...o, env: childEnv(env) }),
-  guard = requireSensitiveToken, log = console.log, standalone = false, programs = readPrograms,
+  guard = requireSensitiveToken, log = console.log, standalone = false, programs = readPrograms, reviewedHosts,
 } = {}) {
   if (remote) return false;
   let inFlight = false;
   const ctx = {
-    cfg, guard, standalone, programs, env: childEnv(env),
+    cfg, guard, standalone, programs, reviewedHosts, env: childEnv(env),
     brief: id => readBrief(cfg.unitsDir, id),
     briefFiles: id => readBriefFiles(cfg.unitsDir, id),
     attempts: root => readAttempts(root, cfg.unitsDir, programs, cfg),

@@ -2,8 +2,10 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useAgentStream } from '../../hooks/useAgentStream.js';
 import { notLoadedWords } from '../../lib/sourceWords.js';
 import { isTerminalBuildStatus } from '../../lib/pipeline-steps.js';
+import { buildDisposition, buildLabel } from '../../lib/buildDisposition.js';
 import { BuildCopy } from '../../components/build/BuildFolders.jsx';
 import BuildStepsList from './BuildStepsList.jsx';
+import ConnectionNotice from './ConnectionNotice.jsx';
 import StopFailure from './StopFailure.jsx';
 import { stopFailure, stopFailureText, stopWords } from './stopWords.js';
 
@@ -16,7 +18,7 @@ function eventLine(evt, idx) {
   try { return JSON.stringify(evt); } catch { return `(unserializable #${idx})`; }
 }
 
-export default function BuildDetailView({ active, onClose, onAbort, offline = false }) {
+export default function BuildDetailView({ active, onClose, onAbort, offline = false, asOf = null }) {
   const featureCode = active?.featureCode;
   // Filter the SSE stream to events tied to this build's flow when possible.
   const { events, connected, error: streamError } = useAgentStream({ flowId: active?.flowId, enabled: Boolean(active?.flowId) });
@@ -46,6 +48,9 @@ export default function BuildDetailView({ active, onClose, onAbort, offline = fa
   if (!active) return null;
   const words = stopWords(active.status || 'unknown', aborting, active.agentsLeft);
   const status = words.status;
+  // Of a build that has ended the page says what History says: a finished run can still need a review.
+  const ended = isTerminalBuildStatus(status);
+  const label = ended ? buildLabel(active) : status;
   const mode = active.mode || 'feature';
 
   return (
@@ -53,11 +58,11 @@ export default function BuildDetailView({ active, onClose, onAbort, offline = fa
       <header className="m-overlay-header">
         <div className="m-overlay-header-inner">
           <div className="m-overlay-title" title={featureCode}>{featureCode}</div>
-          <span className="m-status-pill" data-status={status}>{status}</span>
+          <span className="m-status-pill" data-status={ended ? buildDisposition(active) : status}>{offline ? `Last reading: ${label}` : label}</span>
           <span className="m-build-card-mode" data-mode={mode}>{mode}</span>
         </div>
         <div className="m-overlay-actions">
-          {!isTerminalBuildStatus(status) && <button
+          {!ended && <button
             type="button"
             className="m-btn m-btn-danger m-btn-sm"
             disabled={aborting || offline}
@@ -77,9 +82,9 @@ export default function BuildDetailView({ active, onClose, onAbort, offline = fa
         </div>
       </header>
       {words.note && <div className="m-build-card-meta m-build-detail-note" role="status">{words.note}</div>}
-      {offline && <div className="m-build-card-meta m-build-detail-note" role="status">Connection lost. This is an earlier state of the build.</div>}
+      {offline && <div className="m-build-card-meta m-build-detail-note"><ConnectionNotice asOf={asOf} /></div>}
       {active.flowId && <div className="m-build-card-meta" style={{ overflowWrap: 'anywhere' }}>Run · {active.flowId}</div>}
-      <BuildCopy build={active} className="m-build-card-meta" />
+      <BuildCopy build={active} className="m-build-copy" />
 
       {/* Steps / Log toggle */}
       <div className="m-build-detail-tabs">

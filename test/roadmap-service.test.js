@@ -94,7 +94,7 @@ test('validated writes preserve metadata, detect competing edits, reject cycles 
   const stale = preview(edit);
   apply(second);
   assert.throws(() => apply(edit, stale.digest), /changed/);
-  assert.throws(() => preview({ ...edit, values: { dependencies: [{ to_code: second.code }] } }), /circle of items/);
+  assert.throws(() => preview({ ...edit, values: { dependencies: [{ to_code: second.code }] } }), /ABC-2 waits for ABC-1, ABC-1 waits for ABC-2\./);
   assert.throws(() => preview({ ...edit, values: { status: 'COMPLETE' } }), /approval/);
   const original = JSON.stringify({ ...JSON.parse(readFileSync(file)), metadata: { retain: true } }) + '\n';
   writeFileSync(file, original);

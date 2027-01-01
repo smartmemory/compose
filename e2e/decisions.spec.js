@@ -283,6 +283,9 @@ test('In effect compares approved versions and keeps the filtered History when r
     await find.fill('weekly');
     const row = desk.getByTestId('decision-event');
     await expect(row).toHaveCount(1);
+    await expect(row).toContainText('Decision · Approved');
+    await expect(row).toContainText('In effect for app');
+    await expect(row).not.toContainText('In effect for site');
     await row.getByRole('button', { name: unit, exact: true }).click();
     await expect(drawer).toContainText('Export account balances');
     await drawer.getByRole('button', { name: 'Close', exact: true }).click();
@@ -290,6 +293,8 @@ test('In effect compares approved versions and keeps the filtered History when r
     await row.getByRole('button', { name: 'Earlier decision' }).click();
     await expect(desk.getByTestId('decision-event')).toContainText('Export monthly');
     await expect(row).toContainText('Decision · Partly replaced');
+    await expect(row).toContainText('Replaced for app');
+    await expect(row).toContainText('In effect for site');
     await page.goBack();
     await expect(find).toHaveValue('weekly');
     await expect(row).toContainText('Export weekly');

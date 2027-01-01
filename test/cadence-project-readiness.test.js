@@ -2,18 +2,24 @@ import { test } from 'node:test';
 import { appendFileSync, rmSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { resolveCadenceUiDir } from '../lib/cadence-ui-link.js';
-import { attachCadenceUiRoutes } from '../server/cadence-ui-routes.js';
-import { projectReadiness } from '../server/cadence-readiness.js';
-import { loadLaunchables } from '../server/launch-scope-routes.js';
-import { attachFleetRoutes } from '../server/fleet-routes.js';
 import { model } from '../src/overview/model.js';
-import { launchWorld } from './helpers/launch-world.js';
+import { FLEET_RECORD_PATHS, checkPathsAreRequired, fleetRecordEnv, isolateProcess, requireSandboxPaths } from './helpers/record-sandbox.js';
 
+const box = isolateProcess('readiness-box-');
+const { resolveCadenceUiDir } = await import('../lib/cadence-ui-link.js');
+const { attachCadenceUiRoutes } = await import('../server/cadence-ui-routes.js');
+const { projectReadiness } = await import('../server/cadence-readiness.js');
+const { loadLaunchables } = await import('../server/launch-scope-routes.js');
+const { attachFleetRoutes } = await import('../server/fleet-routes.js');
+const { launchWorld } = await import('./helpers/launch-world.js');
+
+const DESK_PATHS = [...FLEET_RECORD_PATHS, 'CADENCE_CONFIG'];
 const uiDir = resolveCadenceUiDir();
 const byId = list => Object.fromEntries(list.map(unit => [unit.id, unit]));
-const fleetFixtures = fileURLToPath(new URL('./fixtures/fleet/', import.meta.url));
+
+test('stops with the name of a record path that is missing or outside the made folder', () => {
+  checkPathsAreRequired({ ...fleetRecordEnv(box.root), CADENCE_CONFIG: join(box.root, 'cadence.json') }, box.root, DESK_PATHS);
+});
 
 test('an absent project binding never reuses another project’s verdict or leaves a false zero', async t => {
   const w = await launchWorld(t);
@@ -49,13 +55,13 @@ async function desk(t) {
   w.write('ops/units/RD5-A/brief.md', '# Missing work kind\nmodel: sonnet\n');
   const units = Object.fromEntries(Object.keys(w.rows).map(id => ['print/' + id, { decision: 'launchable' }]));
   w.write('state/snapshot.json', { ts: Date.now() / 1000, readiness: { summary: { launchable: 5, ready: 5 }, units } });
-  const env = {
-    HOME: w.root, PATH: process.env.PATH,
+  const env = requireSandboxPaths({
+    ...fleetRecordEnv(w.root), HOME: w.root, PATH: process.env.PATH,
     CADENCE_CONFIG: w.write('test-cadence.json', { ui: { extra_lanes: { forge: null } } }),
     COMPOSE_FLEET_STRATUM_BIN: join(w.root, 'stratum.sh'),
-    COMPOSE_FLEET_PYTHON: process.execPath, COMPOSE_FLEET_SM_STATUS: join(fleetFixtures, 'sm-status.mjs'),
+    COMPOSE_FLEET_PYTHON: process.execPath,
     COMPOSE_FLEET_CADENCE_SNAPSHOT: join(w.root, 'state/snapshot.json'),
-  };
+  }, w.root, DESK_PATHS);
   if (uiDir) await attachCadenceUiRoutes(w.app, {
     uiDir, env, home: w.root, opsRoot: join(w.root, 'ops'), stateDir: join(w.root, 'state'),
     scriptsDir: join(w.root, 'scripts'), run: async () => JSON.stringify(w.asks ?? []),

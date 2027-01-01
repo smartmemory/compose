@@ -65,3 +65,22 @@ test('a request names what the person saw', () => {
   assert.ok(drop({ confirm: 'x', expected }));
   assert.equal(drop({ expected }), false);
 });
+
+test('inspection requires the copy, and integration also requires the exact destination', () => {
+  const ask = ajv.compile({ $ref: 'build-work.schema.json#/$defs/integrateRequest' });
+  const drop = ajv.compile({ $ref: 'build-work.schema.json#/$defs/discardRequest' });
+  const receipt = { phase: 'retained', updatedAt: '2026-12-27T07:00:00.000Z' };
+  const copyRevision = 'a'.repeat(64);
+  const destination = 'b'.repeat(40);
+  const copy = { ...receipt, copyRevision };
+  const merge = { ...copy, destination };
+  assert.ok(ask({ expected: merge }));
+  assert.ok(drop({ confirm: 'x', expected: copy }));
+  assert.ok(drop({ confirm: 'x', expected: { ...receipt, copyRevision: 'absent' } }));
+  for (const expected of [copy, { ...receipt, destination }, { ...merge, destination: 'main' },
+    { ...merge, copyRevision: 'absent' }, { ...merge, copyRevision: 'short' }]) {
+    assert.equal(ask({ expected }), false, JSON.stringify(expected));
+  }
+  assert.equal(drop({ confirm: 'x', expected: merge }), false);
+  assert.equal(drop({ confirm: 'x', expected: { ...receipt, copyRevision: '' } }), false);
+});

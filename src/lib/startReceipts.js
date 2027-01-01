@@ -16,7 +16,7 @@ import { getWorkspaceId, wsFetch } from './wsFetch.js';
 export const REMINDER = 'compose.launch.check.v1.';
 const LOOK_AGAIN_MS = 5000;
 /** The outcome is not known, or the run is not over: no second start. */
-const OPEN = new Set(['sending', 'checking', 'running', 'unavailable', 'unproven', 'awaiting-batch']);
+const OPEN = new Set(['sending', 'checking', 'running', 'unavailable', 'unproven', 'unknown']);
 const KNOWN = new Set(['running', 'unproven', 'unknown', 'ended', 'refused', 'interrupted']);
 
 const nameOf = ({ workspace, request }) => REMINDER + JSON.stringify([workspace, request]);
@@ -97,29 +97,43 @@ export function answerLost(request) {
 export function noteFirst(first) {
   if (!first?.request || rows.some((row) => row.request === first.request)) return;
   const { request, code, mode, at, state } = first;
-  const row = { workspace: getWorkspaceId(), request, code, mode, at, state: KNOWN.has(state) ? state : 'checking' };
+  const row = { workspace: getWorkspaceId(), request, code, mode, at, state: KNOWN.has(state) ? state : 'checking', receipt: first };
   remember(row);
   put([...rows, row]);
 }
 
 /** Ask for the receipt. Reads only. A late answer never overwrites a start that was cleared or belongs to another project. */
-export async function look({ request, workspace, mode }) {
+export async function look({ request, workspace }) {
   if (workspace !== getWorkspaceId()) return;
-  let known = { state: 'unavailable' };
+  let answer;
   try {
-    const res = await wsFetch('/api/build/start-status?request=' + encodeURIComponent(request), { signal: AbortSignal.timeout(15000) });
-    const answer = await res.json();
-    if (res.ok && answer.request === request && (!workspace || answer.workspace === workspace) && KNOWN.has(answer.state)) {
-      // A batch can be in transit when its first lookup arrives. A missing receipt is not a refusal.
-      known = mode === 'all' && answer.state === 'unknown'
-        ? { state: 'awaiting-batch', receipt: null }
-        : { state: answer.state, receipt: answer.receipt };
-    }
+    const res = await wsFetch('/api/build/start-status?request=' + encodeURIComponent(request), {
+      headers: workspace ? { 'X-Compose-Workspace-Id': workspace } : {}, signal: AbortSignal.timeout(15000),
+    });
+    if (res.ok) answer = await res.json();
   } catch { /* said on the page: it cannot be asked right now */ }
   // A slower miss must not overwrite a final answer from another lookup.
   const current = rows.find(row => row.request === request && row.workspace === workspace);
-  if (current && !['ended', 'refused'].includes(current.state)) change(request, known);
+  if (!current || ['ended', 'refused'].includes(current.state)) return;
+  change(request, matchesStart(current, answer)
+    ? { state: answer.state, receipt: answer.receipt }
+    : { state: 'unavailable' });
 }
+
+/** The lookup can arrive before the POST. A miss cannot clear a known receipt or prove a refusal. */
+function matchesStart(row, answer) {
+  if (!row.workspace || answer?.workspace !== row.workspace || answer.request !== row.request || !KNOWN.has(answer.state)) return false;
+  const { state, receipt } = answer;
+  if (state === 'unknown') return receipt === null && !row.receipt;
+  // The server stores the first 200 characters of the trimmed code (lib/build-start-receipts.js).
+  const code = typeof row.code === 'string' ? row.code.trim().slice(0, 200) || null : null;
+  return receipt?.kind === 'build' && receipt.request === row.request && receipt.state === state &&
+    receipt.mode === row.mode && receipt.code === code && typeof receipt.at === 'string' && Number.isFinite(Date.parse(receipt.at));
+}
+
+/** Only an unanswered request offers a way to abandon the lookup. A running build keeps its hold. */
+export const canStopChecking = row => !row.receipt &&
+  (row.state === 'unknown' || (row.mode !== 'all' && row.state === 'unavailable'));
 
 /** The start that keeps this one from being offered, or undefined. */
 export function blocking(list, { featureCode, mode }) {
@@ -162,20 +176,23 @@ function endWords({ outcome, reason, built, failed, skipped }) {
 }
 
 /** What the page says about one start. */
-export function startWords({ state, lost, receipt }, { withDetails = false } = {}) {
+export function startWords(row, { withDetails = false } = {}) {
+  const { state, lost, receipt, mode } = row;
   const missed = lost ? 'The answer to this start was lost. ' : '';
+  const stop = ' To end the lookup, open “Check request details” and choose “Stop checking this request”. This leaves the build alone.';
   switch (state) {
     case 'sending': return 'Sent. The answer comes when the run has ended.';
     case 'checking': return missed + 'Looking up what became of it…';
     case 'running': return missed + 'It is running. A second start is not possible until it has ended.';
     case 'unproven': return missed + 'It cannot be told yet whether it is still running. A second start is not possible until that is known.';
-    case 'awaiting-batch': return missed + 'No batch receipt yet. The original request may still arrive. Compose will check again without starting a second batch. To end the lookup, open “Check request details” and choose “Stop checking this request”. This leaves the build alone.';
-    case 'unknown': return missed + 'Compose has no record of it, so nothing was started. You can start again.';
+    case 'unknown': return missed + (mode === 'all' ? 'No batch receipt yet.' : 'No receipt yet.') +
+      ' The original request may still arrive. Compose will check again without starting a second ' + (mode === 'all' ? 'batch.' : 'build.') + stop;
     case 'interrupted': return missed + 'Compose was closed before this start came to its end. Nothing was started again by itself. You can start again.';
     case 'refused': return missed + 'It was not started. ' + (failureWords(receipt?.reason)?.text ?? 'No reason is recorded.');
     case 'ended': return missed + endWords(withDetails && receipt?.skippedReasons
       ? { ...receipt, reason: null } : receipt ?? {});
-    default: return missed + 'Compose does not answer right now. A second start is not possible until it is known what became of this one.';
+    default: return missed + 'Compose does not answer right now. A second start is not possible ' +
+      (canStopChecking(row) ? 'while Compose keeps checking.' + stop : 'until it is known what became of this one.');
   }
 }
 export const settled = (row) => !OPEN.has(row.state);

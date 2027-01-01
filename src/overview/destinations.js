@@ -94,7 +94,10 @@ export function useSuiteSearch() {
 
 export function atDestination(item, activeView, params) {
   if (!item.view || activeView !== item.view) return false;
-  if (item.view === 'roadmap-map') return params.get('rm_tab') === item.tab;
+  if (item.view === 'roadmap-map') {
+    if (params.has('node') || params.has('open') || params.get('rmTools') === 'map') return false;
+    return params.get('rm_tab') === item.tab;
+  }
   if (item.view === 'process') return (params.get('learnSection') || undefined) === item.tab;
   if (item.view === 'sessions') return (params.get('pane') ?? 'sessions') === item.tab;
   return true;

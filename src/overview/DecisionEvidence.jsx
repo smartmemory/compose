@@ -84,13 +84,36 @@ const outcome = { approve: 'Approved', revise: 'Revision requested', kill: 'Stop
   replaced: 'Replaced', partly_replaced: 'Partly replaced', scheduled: 'Scheduled',
   open: 'Open', done: 'Closed', rejected: 'Rejected' };
 
-export function HistoryEvent({ row, visit, ...props }) {
+// History rows can be open even after approval. Only the server's resolved
+// chain at the requested scope establishes where that version applies.
+function Applicability({ entry, effective }) {
+  const matches = item => item?.id === entry.id && item.gateId === entry.gateId && item.version === entry.version;
+  const current = [], earlier = [];
+  for (const chain of effective) {
+    if (chain.problem || !chain.current || chain.project !== entry.project || chain.topic !== entry.topic ||
+        !entry.repositories.includes(chain.repo) || entry.except.includes(chain.repo)) continue;
+    if (matches(chain.current)) current.push(chain.repo);
+    else if (chain.previous?.some(matches)) earlier.push(chain.repo);
+  }
+  if (!current.length && !earlier.length) return null;
+  return <div className="decision-applies">
+    {!!current.length && <span><ShieldCheck aria-hidden="true" />In effect for {current.join(', ')}</span>}
+    {!!earlier.length && <span>Replaced for {earlier.join(', ')}</span>}
+  </div>;
+}
+
+export function HistoryEvent({ row, visit, effective = [], ...props }) {
+  const scope = row.scope;
+  const verified = row.kind === 'decision' && row.verified && scope?.gateId && scope.version && scope.id === row.id;
+  const state = verified && row.state === 'open' ? 'Approved' :
+    Object.hasOwn(outcome, row.state) ? outcome[row.state] : row.state;
   const repeated = row.reason.replace(/\s+/g, ' ').trim() === row.title;
   const abbreviated = row.title.endsWith('...') && row.reason.replace(/\s+/g, ' ').trim().startsWith(row.title.slice(0, -3));
   return (
     <article className="decision-scope" data-testid="decision-event">
-      <div className="decision-scope-label"><span>{dateLabel(row.at)}</span><span>{row.kind === 'decision' ? 'Decision' : 'Approval'} · {Object.hasOwn(outcome, row.state) ? outcome[row.state] : row.state}</span></div>
+      <div className="decision-scope-label"><span>{dateLabel(row.at)}</span><span>{row.kind === 'decision' ? 'Decision' : 'Approval'} · {state}</span></div>
       <h3>{row.title}</h3>
+      {verified && <Applicability entry={scope} effective={effective} />}
       {abbreviated ? <details><summary>Full text</summary><p className="decision-reason">{row.reason}</p></details> :
         row.reason && !repeated && <p className="decision-reason">{row.reason}</p>}
       {row.scope ? <Evidence {...props} entry={row.scope} /> : (
@@ -107,6 +130,7 @@ export function HistoryEvent({ row, visit, ...props }) {
           <button type="button" data-focus={'history-next-' + row.id} onClick={() => visit(row.successor)}>Successor · {row.successor}</button>}
         <details>
           <summary>Record</summary>
+          <p>Record state · {row.state}</p>
           <span>{row.id}{row.by && ' · ' + row.by}</span>
           {row.source && <p>Source · {row.source}</p>}
           {row.reference && <p>Replaced by · {row.reference}</p>}

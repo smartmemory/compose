@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { pairLinkBackTo } from '../../lib/wsFetch.js';
+import PairLink from './PairLink.jsx';
 import { NOT_ALLOWED } from './ideaPromotionRequests.js';
 
 export const NOT_PAIRED = 'This browser is not paired with Compose, so it cannot change anything.';
@@ -17,7 +17,7 @@ export default function Refusal({ text }) {
   return (
     <>
       {raw ? NOT_PAIRED : text}{' '}
-      <a className="underline" href={pairLinkBackTo(window.location.pathname + window.location.search)} onClick={(e) => e.stopPropagation()}>Pair this browser</a>
+      <PairLink />
     </>
   );
 }

@@ -48,6 +48,7 @@
 .rr-filters { margin:0 0 15px; gap:10px; align-items:end; }
 .rr-filters > :is(select,label) { min-width:0; max-width:min(246px,100%); }
 .rr-filters label { display:grid; gap:4px; color:var(--sub); font-size:13px; }
+.rr-filters label > select { min-width:0; max-width:100%; text-overflow:ellipsis; }
 .rr-filters .rr-search { position:relative; max-width:none; flex:1 1 250px; font-size:14px; }
 .rr-search .lucide { position:absolute; left:11px; top:12px; }
 .rr .rr-search input { padding-left:35px; width:100%; }
@@ -65,6 +66,11 @@
 .rr .rr-group { grid-template-columns:minmax(0,1fr) 24% 54px; }
 .rr-group b { color:var(--link); text-align:right; }
 .rr .rr-record { grid-template-columns:minmax(0,1fr) 120px 83px; }
+.rr button.rr-record[aria-pressed=true] { box-shadow:inset 4px 0 var(--accent); }
+.rr nav button:hover:not([aria-current]):not(:disabled),.rr button.rr-record[aria-pressed=false]:hover { background:var(--inset); border-color:transparent; }
+.rr .rr-side > button[data-rm=review-build],.rr .rr-side > button[data-rm=work-controls] {
+  padding:7px 11px; border-color:var(--line); color:var(--link);
+}
 .rr :is(.rr-group,.rr-record) small { margin:4px 0; }
 .rr-meter { height:10px; display:flex; border-radius:4px; background:var(--inset); overflow:hidden; }
 .rr-meter i { background:var(--fill); }

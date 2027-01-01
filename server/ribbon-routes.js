@@ -215,7 +215,12 @@ export function attachRibbonRoutes(app, { remote = false, env = process.env, dep
       while (i < lanes.length) {
         const lane = lanes[i++];
         const r = await settle(() => eta(lane, remaining[lane]));
-        if (r.error || r.value?.error) { failed.push(`${lane}: ${safeReason(r.error ?? r.value.error)}`); out[lane] = null; continue; }
+        if (r.error || r.value?.error) {
+          const why = safeReason(r.error ?? r.value.error);
+          failed.push(`${lane}: ${why}`);
+          out[lane] = { error: why }; // the lane says its estimate could not be read, not that there is none
+          continue;
+        }
         const { eta: withPrev, append } = etaWithPrev(lane, r.value, rows);
         out[lane] = withPrev;
         if (append) { rows.push(append); await appendFile(histFile, `${JSON.stringify(append)}\n`).catch((e) => warn(`[ribbon] eta history not written: ${e.message}`)); }

@@ -114,17 +114,21 @@ const isRow = (r) => !!r && typeof r === 'object'
 export function createAttentionSink({ warn = console.warn, now = () => Date.now() } = {}) {
   const bySource = new Map();
   const downBySource = new Map();
+  const earlierBySource = new Map();
   const answered = new Map();
   const listeners = new Set();
   let snapshot = [];
   let state = { rows: snapshot, unavailable: [], answered: [] };
-  const publish = (source, rows, { unavailable = null, scope = null } = {}) => {
+  const publish = (source, rows, { unavailable = null, scope = null, earlier = null } = {}) => {
     if (typeof source !== 'string' || source === '') { warn('[subapp-host] attention publish without a source name; rows dropped'); return; }
     const down = typeof unavailable === 'string' && unavailable !== '' ? unavailable : null;
     if (down) downBySource.set(source, down); else downBySource.delete(source);
     if (!(down && rows == null)) {
       const list = Array.isArray(rows) ? rows : [];
       const good = list.filter(isRow);
+      // Older approvals belong to the same snapshot, without becoming new alerts.
+      if (Array.isArray(earlier) && earlier.length) earlierBySource.set(source, earlier.filter(isRow));
+      else earlierBySource.delete(source);
       if (good.length !== list.length || !Array.isArray(rows)) warn(`[subapp-host] ${source}: ${Array.isArray(rows) ? list.length - good.length : 'a non-list of'} attention rows dropped (not inbox rows)`);
       if (good.length) bySource.set(source, good); else bySource.delete(source);
     }
@@ -133,12 +137,15 @@ export function createAttentionSink({ warn = console.warn, now = () => Date.now(
   };
   const rebuild = () => {
     snapshot = [...bySource.values()].flat();
-    state = { rows: snapshot, unavailable: [...new Set(downBySource.values())], answered: [...answered.values()] };
+    const earlier = [...earlierBySource.values()].flat();
+    state = { rows: snapshot, unavailable: [...new Set(downBySource.values())], answered: [...answered.values()],
+      ...(earlier.length && { earlier }) };
     for (const fn of listeners) fn(snapshot);
   };
   /** A source that went away: no longer "answered" (its rows and unavailable mark go too). */
   const retire = (source) => {
     bySource.delete(source);
+    earlierBySource.delete(source);
     downBySource.delete(source);
     answered.delete(source);
     rebuild();

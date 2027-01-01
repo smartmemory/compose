@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { normalizeGateOutcome } from '../../../lib/gate-state.js';
 import { gateReadback } from '../../lib/gateReceipt.js';
 import YAML from 'yaml';
-import { handleVisionMessage } from './visionMessageHandler.js';
+import { handleVisionMessage, readableItem } from './visionMessageHandler.js';
 import { receiveBuild, refreshBuilds } from './buildReadings.js';
 import { composeGateRef, gateRefKey } from '../cockpit/notify/gatePublishers.js';
 import { wsFetch, getWorkspaceId } from '../../lib/wsFetch.js';
@@ -1464,7 +1464,7 @@ export const useVisionStore = create((set, get) => {
       const answer = await apiCall(`/api/vision/items/${id}`, {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...data, was: seen }),
       });
-      if (refusedForChange(answer)) set((s) => ({ items: s.items.map((item) => (item.id === id ? answer.item : item)) }));
+      if (refusedForChange(answer)) set((s) => ({ items: s.items.map((item) => (item.id === id ? readableItem(answer.item) : item)) }));
       return answer;
     },
 

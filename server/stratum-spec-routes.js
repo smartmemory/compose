@@ -21,6 +21,7 @@
  * Mounted AFTER the workspace middleware so `req.workspace.root` names the request's workspace.
  * Skipped in remote mode, like the rest of `/api/stratum-ui` (no Compose auth gate on it).
  */
+import { replacesPrivateValues, sendWorkflowHistory } from './stratum-history.js';
 import { existsSync, realpathSync } from 'node:fs';
 import { lstat, mkdir, open, readdir, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -138,6 +139,7 @@ export function attachStratumSpecRoutes(app, { remote = false, engineDist = reso
     res.set('x-compose-spec-version', versionOf(bytes)).set('Cache-Control', 'no-store');
     const spec = YAML.parse(bytes.toString('utf8'));
     await sayVersion(res, spec);
+    if (req.query.history === '1') return sendWorkflowHistory(res, spec);
     res.json(spec);
   }));
 
@@ -183,6 +185,10 @@ export function attachStratumSpecRoutes(app, { remote = false, engineDist = reso
       if (latest !== owner || (expected !== undefined &&
           (latest === 'absent' ? expected !== null : expected !== versionOf(await readFile(path))))) {
         return refuse(res, 409, 'VERSION_CHANGED', 'This pipeline changed. Reopen the latest version or save your edits under a new name.');
+      }
+      if (latest === 'ours' && JSON.stringify(spec).includes('[hidden]') &&
+          await replacesPrivateValues(spec, YAML.parse(await readFile(path, 'utf8')))) {
+        return refuse(res, 409, 'MASKED_HISTORY', 'A copy with hidden values cannot replace the saved workflow. Open the original to edit it.');
       }
       try { replaceFile(path, contents, { create: owner === 'absent', flush: true }); } catch (error) {
         if (error.code === 'EEXIST') return refuse(res, 409, 'NOT_BUILDER_FILE', `${name}${SUFFIX} appeared while saving; reopen and retry`);

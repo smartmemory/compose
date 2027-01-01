@@ -252,6 +252,7 @@ export default function IdeaboxMatrixView({ all, ideas, group, setGroup, selecte
                       return (
                         <button
                           key={idea.id}
+                          data-open-idea={idea.id}
                           onClick={() => onSelectIdea?.(idea.id)}
                           aria-label={`${idea.id} · ${idea.title} · ${impact} impact · ${effort} effort`}
                           aria-pressed={isSelected}

@@ -339,6 +339,10 @@ describe('COMP-COST-OWNER S1: history reads the owner, end to end', () => {
     assert.ok(rows.length > 0, 'no history row written');
     const row = rows.at(-1);
     assert.equal(row.cost_usd, 0.25, 'history lost the dispatch cost');
+    const step = row.steps.find(s => s.id === 'work1');
+    assert.equal(step.cost_usd, 0.25, 'the price was lost when the step ended');
+    assert.equal(step.usd_source, 'reported');
+    assert.equal(step.tokens, 60);
     assert.equal((row.input_tokens ?? 0) + (row.output_tokens ?? 0), 60, 'history lost the tokens');
     // Nothing went unpriced, and history says so rather than staying silent.
     assert.equal(row.usd_unknown_count, 0);
@@ -367,6 +371,10 @@ describe('COMP-COST-OWNER S1: history reads the owner, end to end', () => {
     const { rows } = await runOneStep(t, { tokens: 60, ms: 4 });
     const row = rows.at(-1);
     assert.equal(row.cost_usd, 0, 'an unpriced step must not invent spend');
+    const step = row.steps.find(s => s.id === 'work1');
+    assert.equal(step.tokens, 60);
+    assert.equal(step.cost_usd, undefined);
+    assert.equal(step.usd_source, undefined);
     // The distinction the old `?? 0` destroyed: this row is NOT a free build, it is a
     // build with unpriced spend, and a reader can now tell the two apart.
     assert.ok(row.usd_unknown_count > 0,
@@ -420,6 +428,7 @@ describe('COMP-COST-OWNER S1: history reads the owner, end to end', () => {
     const row = rows.at(-1);
     assert.equal(row.cost_usd, 0.2);
     assert.equal(row.usd_source, null);
+    assert.deepEqual(row.steps.filter(s => /^work/.test(s.id)).map(s => s.cost_usd), [0.1, undefined, 0.1]);
   });
 
   test('a labelled zero-dollar dispatch remains a reported cost observation', async (t) => {
@@ -427,6 +436,8 @@ describe('COMP-COST-OWNER S1: history reads the owner, end to end', () => {
     const row = rows.at(-1);
     assert.equal(row.cost_usd, 0);
     assert.equal(row.usd_source, 'reported');
+    assert.equal(row.steps[0].cost_usd, 0);
+    assert.equal(row.steps[0].usd_source, 'reported');
   });
 
   test('estimated zero dollars with zero tokens and duration makes provenance sticky', async (t) => {

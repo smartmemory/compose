@@ -15,16 +15,24 @@ import { ActivityProfile } from './monitor/ActivityProfile.jsx';
 import { isRemoteMode } from '../lib/wsUrl.js';
 import { FlowViews } from './FlowViews.jsx';
 import ProjectWork from './ProjectWork.jsx';
+import RoadmapDiffers from './RoadmapDiffers.jsx';
 import { requestKey, taskAt, taskDecision } from '../../lib/decision-place.js';
 import { BlockedTasks } from './TaskDecision.jsx';
 import { DecisionsUnread } from './DecisionsUnread.jsx';
+import { useSeenDecisions } from './useSeenDecisions.js';
 import { hasSeparateWork } from '../components/cockpit/notify/notifyLogic.js';
 import { Approvals } from './Approvals.jsx';
+import { BuildDocument, BUILD_DOCUMENT } from './BuildDocument.jsx';
+import { ReleaseLookup, ReleaseShortcut, RELEASES } from './ReleaseLookup.jsx';
+import { AGENT_JOBS, AgentJobs } from './AgentJobs.jsx';
+import { FindBuild, WorkspaceBuilds, WORKSPACE_BUILDS } from './WorkspaceBuilds.jsx';
+import { ProjectApprovals } from './ProjectApprovals.jsx';
+import { HELD_STEPS, HeldSteps, taskSelection, currentSelection, heldOrigin, restoreHeld } from './HeldSteps.jsx';
 import { DecisionDesk } from './DecisionDesk.jsx';
-import { openAlertsTray } from '../components/cockpit/notify/NotifyChip.jsx';
 import { Relationships } from './Relationships.jsx';
 import { useHandoffs } from './useHandoffs.js';
 import { Handoffs, HandoffDetail, HANDOFF } from './Handoffs.jsx';
+import { HandoffLookup, HandoffShortcut, HANDOFFS } from './HandoffLookup.jsx';
 import { LatestChange, useLatestChange } from './LatestChange.jsx';
 import { pageTitles } from './destinations.js';
 import { Attention, Efforts, EffortDetail, Detail } from './Work.jsx';
@@ -64,7 +72,8 @@ export function Overview(props) {
   return <OverviewView {...props} refresh={refresh} handoffs={handoffs} roadmap={roadmap} />;
 }
 
-export function OverviewView({ data, handoffs, roadmap = null, refresh, busy, error, page = 'home', go: goPage, decision = null, review, browse, place, projectRoot, mode = 'dark', renderPage, onNavigate, onOpenRooms, shell = null, alerts = null, approvals = undefined, initiatives = null, initiative = null, setInitiative: pickInitiative, hidden = false, asked = 0, workspace, workspaceId, pending = null }) {
+export function OverviewView({ data: reading, handoffs, roadmap = null, refresh, busy, error, page = 'home', go: goPage, decision = null, review, browse, place, projectRoot, mode = 'dark', renderPage, onNavigate, onOpenRooms, shell = null, alerts = null, approvals = undefined, initiatives = null, initiative = null, setInitiative: pickInitiative, hidden = false, asked = 0, workspace, workspaceId, pending = null }) {
+  const data = useSeenDecisions(reading, approvals, workspaceId);
   const [stack, setStack] = useState([]);
   const [initiativeView, setInitiativeView] = useState(null);
   const [state, setState] = useKeptFilter(['overview', 'status'], 'all');
@@ -75,6 +84,10 @@ export function OverviewView({ data, handoffs, roadmap = null, refresh, busy, er
   const root = useRef(null);
   // A shared unit can lead straight to the question, never to an arbitrary attempt.
   const pendingQuestion = useRef(null);
+  const [approvalTarget, selectApproval] = useState(null);
+  useEffect(() => {
+    if (page !== 'review') selectApproval(null);
+  }, [page]);
   useEffect(() => {
     const key = pendingQuestion.current;
     if (!key || page !== 'review') return;
@@ -93,7 +106,7 @@ export function OverviewView({ data, handoffs, roadmap = null, refresh, busy, er
       { ...layer, back: { opener: document.activeElement, scroll: root.current?.querySelector('dialog')?.scrollTop ?? 0 } },
     ]);
   const open = (item, parent) =>
-    show(parent ? { kind: 'Step', p: item, e: parent } : { kind: 'Effort', e: item });
+    show(parent ? taskSelection({ p: item, e: parent }, workspaceId) : { kind: 'Effort', e: item });
   const toTop = () => {
     root.current?.querySelector('.workspace')?.scrollTo?.(0, 0);
     root.current?.scrollTo?.(0, 0);
@@ -122,6 +135,7 @@ export function OverviewView({ data, handoffs, roadmap = null, refresh, busy, er
   }, [page]);
   // On a return, resolve the exact task from this reading, never the first matching short code.
   const restored = useRef(null);
+  const heldReturn = useRef(null);
   useEffect(() => {
     if (!decision || page === 'review') { restored.current = null; return; }
     if (!data || restored.current === decision) return;
@@ -129,7 +143,8 @@ export function OverviewView({ data, handoffs, roadmap = null, refresh, busy, er
     if (!task) return;
     restored.current = decision;
     const opener = [...(root.current?.querySelectorAll('[data-focus]') ?? [])].find(el => el.dataset.focus === 'blocked-' + task.p.id);
-    setStack([{ kind: 'Step', ...task, back: { opener, scroll: 0 } }]);
+    setStack(restoreHeld(heldReturn.current, decision, task, workspaceId, root.current) ??
+      [{ ...taskSelection(task, workspaceId), back: { opener, scroll: 0 } }]);
   }, [data, decision, page, workspaceId]);
   const answered = useRef(asked);
   useEffect(() => {
@@ -157,7 +172,7 @@ export function OverviewView({ data, handoffs, roadmap = null, refresh, busy, er
         return;
       }
       const opener = root.current?.querySelector('[data-testid="overview-find"]') ?? null;
-      setStack([{ ...(p ? { kind: 'Step', p, e } : { kind: 'Effort', e }), back: { opener, scroll: 0 } }]);
+      setStack([{ ...(p ? taskSelection({ p, e }, workspaceId) : { kind: 'Effort', e }), back: { opener, scroll: 0 } }]);
     };
     reveal(takeOverviewOpen());
     const on = (ev) => {
@@ -184,13 +199,20 @@ export function OverviewView({ data, handoffs, roadmap = null, refresh, busy, er
     workspaceId,
     checkingDecisions: !data && !error,
     decision, review, browse, place, projectRoot,
+    approvalTarget,
+    openApproval: id => {
+      selectApproval(id);
+      go('review');
+    },
     openQuestion: row => {
       pendingQuestion.current = requestKey(row);
       go('review');
     },
     decide: (row, p) => {
+      const next = taskDecision(workspaceId, row, p);
+      heldReturn.current = heldOrigin(stack, next);
       setStack([]);
-      goPage?.('review', taskDecision(workspaceId, row, p));
+      goPage?.('review', next);
       toTop();
     },
     back: () => {
@@ -238,7 +260,13 @@ export function OverviewView({ data, handoffs, roadmap = null, refresh, busy, er
         {!data && <main className="loading" role="status">{pending}</main>}
         {data && <main>
           <div className="title">
-            <h1>{pageTitles[page] ?? pageTitles.home}</h1>
+            {page === 'home' ?
+              <div className="monitor-heading">
+                <h1>{pageTitles.home}</h1>
+                <FindBuild show={show} workspaceId={workspaceId} shortcut />
+                <ReleaseShortcut show={show} workspaceId={workspaceId} />
+                <HandoffShortcut handoffs={handoffs} show={show} />
+              </div> : <h1>{pageTitles[page] ?? pageTitles.home}</h1>}
             {page === 'home' && !data.projectWork && <Attention {...props} />}
           </div>
           {error && (
@@ -268,6 +296,7 @@ export function OverviewView({ data, handoffs, roadmap = null, refresh, busy, er
             </p>
           )}
           {!(data.projectWork && ['home', 'work'].includes(page)) && !!data.missing.length && <p className="caution">Incomplete sources · {data.missing.join(', ')}</p>}
+          {page === 'home' && <RoadmapDiffers differs={data.roadmapDiffers} onNavigate={onNavigate} />}
           {decision && page !== 'review' && !taskAt(data, decision, workspaceId) && (
             <p className="caution" role="alert">The original task or attempt is unavailable. No other task was opened.
               <button onClick={() => goPage?.(page, null, true)}>Dismiss</button>
@@ -278,18 +307,25 @@ export function OverviewView({ data, handoffs, roadmap = null, refresh, busy, er
             {handoffs?.editor && <Relationships key={handoffs.workspace} handoffs={handoffs} />}
             <Content {...props} />
           </FlowViews> : <>
-            {page === 'home' && <BlockedTasks {...props} />}
-            {page === 'home' && workspaceId && !hidden && !isRemoteMode() && !data.workElsewhere &&
-              <ActivityProfile key={workspaceId} {...props} roadmap={roadmap} />}
+            {page === 'home' && <MonitorStart {...props} roadmap={roadmap}
+              local={workspaceId && !hidden && !isRemoteMode()} openProject={shell?.openMonitorProject} />}
             {page === 'home' && <Handoffs {...props} />}
             {page === 'home' && <LatestChange roadmap={roadmap} workspaceId={workspaceId} onNavigate={onNavigate} />}
             <Content {...props} />
           </>}
         </main>}
       </div>
-      {!!stack.length && <Drawer {...props} stack={stack} setStack={setStack} />}
+      {!!stack.length && <Drawer {...props} roadmap={roadmap} stack={stack} setStack={setStack} />}
     </div>
   );
+}
+
+function MonitorStart({ local, ...props }) {
+  const renderAttention = read => <>
+    <BlockedTasks {...props} read={read} />
+    <ProjectApprovals {...props} />
+  </>;
+  return local ? <ActivityProfile key={props.workspaceId} {...props} renderAttention={renderAttention} /> : renderAttention();
 }
 
 /** COMP-OVERVIEW-2: the one header, drawn by the Overview and by every room. A room has no reading, so no time and no refresh. */
@@ -321,10 +357,11 @@ export function Header({ page, alerts, data = null, workspace = data?.workspace,
       )}
       {/* fix r2 (Astra Q4): one labelled Status control; alerts once (home: Attention's count opens this tray) */}
       {shell?.views}
+      {/* One alert chip in one place whatever it says: a second element beside it would mount it anew and lose its open tray. */}
       <div className="suite-signals">
         {shell?.status}
         {data?.projectWork && (page === 'home' || page === 'work') && alerts?.state === 'unknown'
-          ? <>{shell?.alertsTray}<button onClick={openAlertsTray} title="View alert sources">Alerts</button></>
+          ? shell?.alertsQuiet
           : page === 'home' && !data?.projectWork ? shell?.alertsTray : shell?.alerts}
         {shell?.controls}
       </div>
@@ -355,24 +392,33 @@ function Content(props) {
     );
   if (page === 'queue') return <Queue data={data} />;
   if (page === 'plan') return <Dependencies {...props} />;
-  if (page === 'review') return (
-    <DecisionDesk {...props}>
-        {data.workElsewhere && <p className="caution" role="alert">These operations belong to another project. Open that project to answer its questions.</p>}
+  if (page === 'review') {
+    const approvals = <Approvals key={props.workspaceId} target={props.approvalTarget} approvals={props.approvals}
+      onNavigate={props.onNavigate} workspaceId={props.workspaceId} browse={props.browse} />;
+    return (
+      <DecisionDesk {...props}>
+        {data.workElsewhere && <p className="caution" role="alert">The workflow feed belongs to another project. Open that project to answer its questions.</p>}
         {data.asksUnread && <DecisionsUnread data={data} refresh={props.refresh} busy={props.busy} />}
+        {props.approvalTarget && approvals}
         {data.asks != null && (data.asksAbsent && !data.asks.length && !props.decision && !props.approvals?.rows.length && !hasSeparateWork(props.approvals) ? (
           <p className="muted">No decisions are recorded for this project yet.</p>
         ) : (
           <div className="ov-plain">{renderPage?.('review')}</div>
         ))}
-        <Approvals key={props.workspaceId} approvals={props.approvals} onNavigate={props.onNavigate} workspaceId={props.workspaceId} browse={props.browse} />
-    </DecisionDesk>
-  );
+        {!props.approvalTarget && approvals}
+      </DecisionDesk>
+    );
+  }
   return null;
 }
 
 function Drawer(props) {
   const { stack, setStack } = props;
   const layer = stack.at(-1);
+  const inspectingDoc = layer.kind === BUILD_DOCUMENT;
+  const insideBuilds = inspectingDoc || layer.kind === AGENT_JOBS;
+  const pop = () => setStack(stack.slice(0, -1));
+  const dismiss = insideBuilds ? pop : props.closeDrawer;
   const ref = useRef(null);
   const prev = useRef(stack);
   const first = useRef(stack[0]?.back?.opener);
@@ -392,7 +438,12 @@ function Drawer(props) {
     prev.current = stack;
     ref.current.scrollTop = popped?.back?.scroll ?? 0;
     if (popped?.back?.opener?.isConnected) return popped.back.opener.focus();
+    if (popped?.back?.heldKey) {
+      const row = [...ref.current.querySelectorAll('[data-held-key]')].find(el => el.dataset.heldKey === popped.back.heldKey);
+      if (row) return row.focus();
+    }
     (
+      ref.current.querySelector('.build-doc-back') ||
       ref.current.querySelector('.drawer>div:not([hidden]) .decision-result') ||
       ref.current.querySelector('.drawer>div:not([hidden]) input') || ref.current.querySelector('.close')
     )?.focus();
@@ -402,32 +453,46 @@ function Drawer(props) {
       ref={ref}
       aria-label={layer.kind}
       data-testid="overview-drawer"
+      onKeyDown={event => {
+        // A search input otherwise consumes the first Escape to erase its query.
+        if (insideBuilds && event.key === 'Escape' && !event.nativeEvent.isComposing) {
+          event.preventDefault();
+          pop();
+        }
+      }}
       onCancel={(e) => {
         e.preventDefault();
-        props.closeDrawer();
+        dismiss();
       }}
       onClick={(e) => {
-        if (e.target === ref.current) props.closeDrawer();
+        if (e.target === ref.current) dismiss();
       }}
     >
       <div className="drawer">
         <div className="pair">
           {stack.length > 1 ? (
-            <button className="ghost" onClick={() => setStack(stack.slice(0, -1))}>
+            <button className={inspectingDoc ? 'ghost build-doc-back' : 'ghost'} onClick={pop}>
               <ArrowLeft />
-              Back
+              {inspectingDoc ? 'Back to build' : layer.kind === AGENT_JOBS ? 'Back to builds' : 'Back'}
             </button>
           ) : (
-            <h3>{layer.kind === 'Effort' ? '' : layer.kind}</h3>
+            [WORKSPACE_BUILDS, 'Effort'].includes(layer.kind) ? <span /> : <h3>{layer.kind}</h3>
           )}
-          <button className="close" aria-label="Close" onClick={props.closeDrawer}>
+          <button className="close" aria-label="Close" onClick={dismiss}>
             <X />
           </button>
         </div>
-        {stack.map(live(props.data)).map((l, i) => (
+        {stack.map(live(props.data, props.workspaceId)).map((l, i) => (
           <div key={i} hidden={i !== stack.length - 1}>
+            {l.kind === BUILD_DOCUMENT && <BuildDocument selection={l} workspaceId={props.workspaceId} shell={props.shell} />}
+            {l.kind === AGENT_JOBS && <AgentJobs workspaceId={props.workspaceId} origin={l.workspaceId} initial={l.search} />}
+            {l.kind === WORKSPACE_BUILDS && <WorkspaceBuilds {...props} origin={l.workspaceId} />}
+            {l.kind === RELEASES && <ReleaseLookup {...props} origin={l.workspaceId} />}
+            {l.kind === HANDOFFS && <HandoffLookup {...props} />}
             {l.kind === HANDOFF && <HandoffDetail id={l.id} handoffs={props.handoffs} />}
             {l.kind === 'Navigation' && <Navigation {...props} drawer />}
+            {l.kind === HELD_STEPS && <HeldSteps {...props} initialQuery={l.query} />}
+            {l.kind === 'Missing held step' && <p className="caution" role="status">This step or attempt is no longer in the current reading. Close this view and select the current step to inspect it.</p>}
             {l.kind === 'Step' && <Detail {...props} {...l} />}
             {l.kind === 'Effort' && (
               <EffortDetail
@@ -450,8 +515,9 @@ function Drawer(props) {
 
 /** COMP-OVERVIEW-1 (plan section 2, effort refresh): a drawer layer shows the effort and step of the current reading,
  * looked up by id, so a poll rewrites an open drawer in place. One that left the reading keeps its last snapshot. */
-function live(data) {
+function live(data, workspaceId) {
   return (l) => {
+    if (l.heldKey || l.taskKey) return currentSelection(l, data, workspaceId);
     if (!l.e) return l;
     const e = data.efforts.find((x) => x.id === l.e.id) ?? l.e;
     const p = l.p ? (e.pieces.find((x) => x.id === l.p.id) ?? l.p) : l.p;

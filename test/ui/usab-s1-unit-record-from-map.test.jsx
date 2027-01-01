@@ -162,6 +162,8 @@ describe('one panel switching units', () => {
     await waitFor(() => expect(seen.at(-1)).toEqual(['T-A', 'ok', 'T-A']));
     v.rerender(<Probe id="T-B" />);
     await waitFor(() => expect(seen.at(-1)).toEqual(['T-B', 'ok', 'T-B']));
+    v.rerender(<Probe id={null} />);
+    expect(seen.at(-1)).toEqual([null, 'idle', null]);
     expect(seen.filter(([id, , rid]) => rid && rid !== id)).toEqual([]);
   });
 });

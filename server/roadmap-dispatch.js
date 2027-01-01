@@ -7,6 +7,8 @@ import { liveReceipts } from '../lib/roadmap-dispatch.js';
 import { launchReceipts, machineId, claimStart, finishStart, keepRefusal, noteUnclearAnswer } from '../lib/roadmap-launch-receipts.js';
 import { requestStatus } from '../lib/build-start-receipts.js';
 import { buildArgv, planWords, parseLauncherResult, matchesTarget } from '../lib/launch-scope.js';
+import { startReviewed } from '../lib/reviewed-start.js';
+import { prepareDispatch, recoverDispatch, dispatchCheck } from './reviewed-dispatch.js';
 import { admission } from './launch-admission.js';
 export { waveLimit } from './launch-wave-limit.js';
 
@@ -21,6 +23,9 @@ async function proposal(root, body, ctx, target) {
   const { cfg, load } = ctx;
   const attempts = ctx.attempts(root);
   const id = body.unit || (target?.kind === 'unit' && target.id);
+  // A launch always has the unit from the approved preview, including a filed wave step.
+  // Capture the inputs before the queue, Cadence and fleet reads can race a stop.
+  const verify = ctx.reviewedHosts?.size && id ? dispatchCheck(cfg, id) : null;
   const { entries, sources } = await load(attempts, id ? new Set([id]) : undefined);
   if (!sources.readable) throw Error(sources.stamps);
   const matches = entries.filter((e) => (target ? matchesTarget(e, target) : e.id === body.unit));
@@ -74,7 +79,7 @@ async function proposal(root, body, ctx, target) {
     entry.approvalWave,
     ...(binding.member ? [binding.member] : []),
   ]);
-  return { summary: { ...summary, digest }, argv, words, entry, settled, sharedFile: binding.sharedFile };
+  return prepareDispatch(root, ctx, { summary: { ...summary, digest }, argv, words, entry, settled, sharedFile: binding.sharedFile }, verify);
 }
 
 const PREVIEW_MS = 120000;
@@ -101,20 +106,21 @@ async function start(root, input, ctx) {
   const previous = launchReceipts(root).find((r) => r.request === input.request);
   if (previous) {
     if (
-      previous.digest !== input.digest ||
+      previous.digest !== input.digest || (previous.bound && previous.expires !== input.expires) ||
       previous.workspace !== input.workspace ||
       (previous.revision ?? null) !== (input.revision ?? null) ||
       previous.feature !== input.feature ||
       previous.unit !== input.unit
     )
       throw Error('Start request changed');
+    if (previous.bound) return recoverDispatch(root, ctx, input);
     return previous;
   }
-  let summary, argv, settled, sharedFile;
+  let summary, argv, settled, sharedFile, reviewed;
   if (!Number.isSafeInteger(input.expires) || input.expires < Date.now() || input.expires > Date.now() + PREVIEW_MS)
     throw Object.assign(Error('Preview expired. Check readiness again.'), { notSubmitted: true });
   try {
-    ({ summary, argv, settled, sharedFile } = await proposal(root, input, ctx));
+    ({ summary, argv, settled, sharedFile, reviewed } = await proposal(root, input, ctx));
     if (summary.digest !== input.digest || summary.expires < Date.now())
       throw Error('The launch plan changed. Choose again.');
   } catch (error) {
@@ -124,7 +130,10 @@ async function start(root, input, ctx) {
   }
   let launched;
   let same;
-  try { same = claimStart(root, summary, { settled, held: sharedFile, launch: () => { launched = ctx.execute(argv); } }); } catch (error) {
+  try {
+    if (reviewed) return await startReviewed(root, reviewed.prepared, reviewed.host);
+    same = claimStart(root, summary, { settled, held: sharedFile, launch: () => { launched = ctx.execute(argv); } });
+  } catch (error) {
     // Another Compose was faster. Without a claim of our own the launcher was not asked.
     if (launched || launchReceipts(root).some((r) => r.request === input.request)) throw error;
     throw Object.assign(heldApproval(root, input, error), { notSubmitted: true });
@@ -196,13 +205,19 @@ export function filedPlans(ctx) {
         throw Error('Start request changed');
       const receipt = await ctx.exclusive(() => start(root, saved.summary, ctx));
       const { unit } = receipt;
+      // The picker needs the verified identity as well as the display label. Never expose the private binding.
+      const checked = receipt.reviewedStart === true ? {
+        workspace: receipt.workspace, feature: receipt.feature, request: receipt.request,
+        digest: receipt.digest, reviewedStart: true, executionVerified: receipt.executionVerified,
+        ...(receipt.state === 'accepted' && {planLinkPending: receipt.planLinkPending === true}),
+      } : {};
       if (receipt.state === 'accepted')
-        return { ok: true, unit, request: receipt.request, job: {
+        return { ok: true, unit, request: receipt.request, ...checked, job: {
           label: receipt.job, session: receipt.session, account: receipt.account,
           briefSha256: receipt.verifiedBrief, mark: receipt.mark,
         } };
       if (receipt.state === 'refused')
-        return { ok: false, unit, refusal: { reason: receipt.reason, code: receipt.code } };
+        return { ok: false, unit, ...checked, refusal: { reason: receipt.reason, code: receipt.code } };
       throw Error('Start pending. Check the receipt before retrying.');
     },
   };
@@ -255,6 +270,18 @@ export function attachRoadmapDispatch(app, ctx) {
       });
     } catch {
       res.status(409).json({ error: 'No current launch reading for this workspace' });
+    }
+  });
+  if (ctx.reviewedHosts?.size) app.post(route + '/recover', ctx.guard, async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+      const root = workspace(req, ctx.cfg);
+      const { workspace: id, request } = req.body ?? {};
+      if (id !== req.workspace.id || typeof request !== 'string' || Object.keys(req.body).length !== 2)
+        throw Error('Invalid recovery request');
+      return res.json(await recoverDispatch(root, ctx, {workspace:id, request}));
+    } catch {
+      return res.status(409).json({error:'Cannot confirm the reviewed request on this executor.'});
     }
   });
   for (const op of ['preview', 'start'])

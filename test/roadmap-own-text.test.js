@@ -87,11 +87,12 @@ test('the tester’s file keeps its sections, and the check tells the broken fil
   const features = [feature('AA-1', 'COMPLETE')];
   assertKept(fixture('before.md'), features, 'the tester’s file');
   assert.ok(computeResidue(fixture('before.md'), fixture('after.md')).length > 0);
-  const check = (text) => {
-    const { root } = project(generateRoadmapFromBase(text, features), features);
-    return spawnSync(process.execPath, [CLI, 'roadmap', 'check', '--cwd', root], { cwd: root, encoding: 'utf8' });
-  };
-  const right = check(fixture('before.md')), broken = check(fixture('after.md'));
+  const check = (root) => spawnSync(process.execPath, [CLI, 'roadmap', 'check', '--cwd', root], { cwd: root, encoding: 'utf8' });
+  // The status of the record changes the written entry with its row, as a real change of status does. Nothing else moves.
+  const kept = project(fixture('before.md'), features);
+  writeRoadmap(kept.root, { transition: { code: 'AA-1', from: 'PLANNED', to: 'COMPLETE' } });
+  assert.equal(kept.read(), fixture('before.md').replaceAll('PLANNED', 'COMPLETE'));
+  const right = check(kept.root), broken = check(project(generateRoadmapFromBase(fixture('after.md'), features), features).root);
   assert.equal(right.status, 0, right.stdout + right.stderr);
   assert.equal(broken.status, 1, broken.stdout);
   assert.match(broken.stdout, /heading .*without its text/);

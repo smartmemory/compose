@@ -37,7 +37,7 @@ The Command Index below is generated from the command table and lists every ship
 |---|---|
 | `compose work-control` | Inspect scoped work, file requests and respond to review handoffs |
 | `compose build` | Run a feature through the headless lifecycle (--preset fix\|plan for bugs and planning) |
-| `compose builds` | List the build folders that were kept, merge one again or discard it |
+| `compose builds` | List the build folders that were kept, inspect one, merge it again or discard it |
 | `compose fix` | Alias for `build --preset fix`: run a bug through the bug-fix lifecycle |
 | `compose plan` | Alias for `build --preset plan`: plan work into a roadmap from a prompt |
 | `compose gsd` | Alias for `pipeline gsd`: per-task dispatch from a blueprint + Boundary Map |
@@ -96,7 +96,7 @@ The index above lists top-level commands. These take a subcommand as their first
 | `compose roadmap` | none (show status), `generate` (alias `gen`), `add`, `migrate`, `check`, `promote-issue`, `xref-sync`, `xref-push`, `graph` |
 | `compose guard` | `init`, `verify`, `install`, `uninstall`, `status`, `descriptors`, `sign`, `enrol` |
 | `compose hooks` | `install`, `uninstall`, `status` |
-| `compose builds` | none or `list`, `merge`, `discard` |
+| `compose builds` | none or `list`, `inspect`, `merge`, `discard` |
 | `compose gates` | `report`, `answer`, `list`, `resolve` |
 | `compose loops` | `add`, `list`, `resolve` |
 | `compose release` | `packed`, `add`, `check`, `list` |
@@ -220,10 +220,15 @@ A build works in its own private copy, see [Private builds](private-builds.md). 
 ```bash
 compose builds                        # kept folders with size, age, reason and what you can do
 compose builds --json
+compose builds inspect <id> [--json]  # its changes, the destination and a review value for each action
 compose builds merge <id>             # merge a finished build again, no agent runs
+compose builds merge <id> --review <mergeReview>
 compose builds merge <id> --approve <commit>
 compose builds discard <id> --yes     # delete the folder with its unmerged work
+compose builds discard <id> --review <discardReview> --yes
 ```
+
+With `--review`, Compose refuses the action when the copy, its receipt or, for a merge, the destination changed since the inspection.
 
 ### `compose fix`
 
@@ -286,7 +291,7 @@ Map a feature's `filesChanged` set to affected routes.
 compose qa-scope FEAT-1
 ```
 
-Reads `feature.json` and prints the framework, docs-only flag, affected routes, and unmapped files. When it finds affected routes, the command also reports that adjacent routes require a route inventory and exits with status 1. If `filesChanged` is empty, it suggests running a build first.
+Reads `feature.json` and prints the framework, docs-only flag, affected routes, and unmapped files. With affected routes, it checks for parent and sibling pages among the mappings in `.compose/routes.yaml` or `compose.routes.yaml`. The count covers only those configured routes. Without a route inventory it reports the missing check and exits with status 1. If `filesChanged` is empty, it suggests running a build first.
 
 ## Tracking
 
@@ -512,20 +517,26 @@ Checks: the built-in **`stratum-engine`** check (the Stratum engine file Compose
 
 ### `compose release`
 
-What happened to one exact version: reviewed, checks, merged, packed, installed, served, deployed, read back, rolled back. A version is a commit plus the fingerprint of the package made from it, because two builds can carry the same number. The record is shown under Validate in the Review room and by `compose release list`. The command records and shows. It never publishes, deploys or rolls back.
+What happened to one exact version: reviewed, checks, merged, packed, published, installed, served, deployed, read back, rolled back. A version is a commit plus the fingerprint of the package made from it, because two builds can carry the same number. The record is shown under Validate in the Review room and by `compose release list`. The command records and shows. It never publishes, deploys or rolls back.
 
 ```bash
 npm pack && compose release packed smartmemory-compose-0.8.0.tgz
 compose release add deployed --commit 1a2b3c4 --environment app.example.com --by deploy-job --receipt '<json>'
 compose release check https://app.example.com --package 5f0c9a1b2c3d
 compose release list
+compose release list --destinations
 ```
+
+- **Each destination is read on its own.** `--destinations` adds, under each version, what each environment has: failures, claims, a read back that is missing after a deployment, and evidence that names only the commit. Use it with `--json` for the same breakdown as data. Without the option the output is unchanged.
 
 - **Compose records itself:** a package file (`packed`), an installation (`compose init`, `install`, `update`, or the first start that finds it), the first start of a version (`served`), and going back to a version that was in place before (`rolled_back`, on the version that was left). Reviews, checks and merges are read from the work journal, the recorded runs and Git. A source folder is no package and leaves no record.
 - **Another tool hands in a step** with `add`. With `--receipt` (or `--ev` for a receipt that is already recorded) it is evidence: the answered line must be in the log and name the commit. A receipt for another commit is refused. Without a receipt the step is kept as a claim and shown as one.
 - **`check`** asks a running Compose for its version, commit and package (`GET /api/health`, not answered in remote mode) and records the answer. If it runs another version, that failure stays in the record and the command exits 3.
+- **`add read_back --check health|sign-in|workflow`** says what was looked at. A passing check clears only a failure of its own kind.
+- **`add rolled_back --to <fingerprint>`** names the restored package. The receipt must name it too. It reads as restored after a later `add read_back --check workflow` in the same place.
+- **`add published --package <fingerprint>`** takes the line `Verified publication {...}` of the release workflow as its receipt. Leave `sha` and `repo` out of that receipt.
 - A failed step (`--failed`) stays beside a later success. An address on this computer is never called a deployment.
-- `npm pack` writes the commit into the package. A package made before this existed says "commit unknown".
+- `npm pack` writes the commit into the package. A package made before this existed says "commit unknown", unless it repeats exactly one folder of a registered repository.
 
 ### `compose start`
 

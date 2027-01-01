@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { roadmapIndex } from '../lib/roadmap-model.js';
+import { checkChange, roadmapIndex } from '../lib/roadmap-model.js';
 import { previewImport, checkPreview } from '../lib/roadmap-import.js';
 import { capture } from '../lib/roadmap-reader/snapshot.js';
 
@@ -50,6 +50,14 @@ test('reject ambiguous identity, hierarchy errors, parallel representations and 
     [item('ONE-1', { links: [dep('TWO-1')] }), item('TWO-1', { links: [dep('ONE-1')] })],
   ])
     assert.throws(() => roadmapIndex(plan(...rows)), JSON.stringify(rows));
+  // A write that closes a circle names it item by item, not the work that only waits behind it.
+  const config = { version: 1, products: [{ id: 'demo', root: '.' }] };
+  const rows = (first) => [plan(item('BACK-1', { links: [dep('ONE-1')] }), item('ONE-1', { links: first }),
+    item('TWO-1', { links: [dep('THREE-1')] }), item('THREE-1', { links: [dep('ONE-1')] }))];
+  const circle = rows([dep('TWO-1')]);
+  assert.throws(() => checkChange('demo', config, rows([]), circle),
+    /ONE-1 waits for TWO-1, TWO-1 waits for THREE-1, THREE-1 waits for ONE-1\./);
+  checkChange('demo', config, circle, circle);
 });
 
 test('dry run keeps exact source IDs, holds unresolved rows and refuses changed inputs', (t) => {

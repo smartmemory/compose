@@ -47,7 +47,7 @@ export function choicesFor(reading, code) {
 
 // ---- 3. Lanes ---------------------------------------------------------------------------------------------------------
 export const LANES = [
-  ['running', 'Running'],
+  ['running', 'In progress'],
   ['clear', 'Clear of dependencies'],
   ['waiting', 'Waiting'],
   ['check', 'Record to check'],
@@ -91,8 +91,15 @@ export function timingWords(blocker) {
   return laterWords(blocker.slice);
 }
 
+/** What is known about the entry's named job, never from its record alone. */
+export const JOB_WORDS = { verified: 'Job running now', unavailable: 'Job could not be checked', old: 'Old job result' };
+
+/** Where a hold is written down. */
+export const HOLD_WORDS = { queue: 'Held in the work list', config: 'Held in the graph settings', record: 'Held by its record' };
+export const holdLines = (entry) => [...new Set((entry.holds ?? []).map((h) => HOLD_WORDS[h.from])), ...(entry.holdGap ? ['Hold status unavailable'] : [])];
+
 export const START_WORDS = {
-  running: 'Running',
+  running: 'In progress',
   waiting: 'Waiting',
   blocked: 'Blocked',
   not_confirmed: 'Not confirmed',

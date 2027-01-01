@@ -145,3 +145,16 @@ test('the proposal keeps its exact target without overriding other roadmap and r
   }
   assert.equal(changeSelection(saved, { tab: 'drafts', draft: 'idea', proposal: 'new' }, index).proposal, 'new');
 });
+
+test('a new Map or Graph opens List on records even before a pick, without inventing a workspace', () => {
+  for (const view of ['roadmap-map', 'graph']) {
+    const from = '?view=' + view;
+    const list = new URLSearchParams(buildUrl({ view: 'tree' }, from));
+    assert.equal(recordsList(list), true);
+    assert.equal(list.has('rm'), false);
+    assert.equal(list.get('rm_tab'), 'list');
+    for (const extra of ['&node=one', '&open=one', '&rmTools=map', '&rm_item=OTHER']) {
+      assert.equal(recordsList(new URLSearchParams(buildUrl({ view: 'tree' }, from + extra))), false);
+    }
+  }
+});

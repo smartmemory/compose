@@ -11,7 +11,7 @@ import React from 'react';
 import { fmtAge } from '../fleetLogic.js';
 import useDismissable from '../useDismissable.js';
 import { useNotifySources } from './useNotifySources.js';
-import { chipLabel, unknownLine, defaultsLine, jumpOf, tryJump, rowTarget } from './notifyLogic.js';
+import { chipLabel, unknownLine, defaultsLine, jumpOf, tryJump, rowTarget, waitingRows, stillWaits, cutOffWords } from './notifyLogic.js';
 import { useNavigation } from '../../../lib/navigation.jsx';
 import InboxDrawer from './InboxDrawer.jsx';
 import AskFacts from '../../shared/AskFacts.jsx';
@@ -28,6 +28,7 @@ const TONE = {
   'all-clear': 'hsl(var(--muted-foreground))',
   unknown: 'hsl(var(--muted-foreground))',
   alerts: 'hsl(var(--warning, 32 95% 52%))',
+  waiting: 'hsl(var(--warning, 32 95% 52%))',
   critical: 'hsl(var(--destructive))',
 };
 
@@ -57,9 +58,9 @@ export const FOCUS_GATE_EVENT = 'compose:focus-gate';
  * chip took the event; false, with one warning, when none is mounted (the count still shows, nothing opens).
  */
 export const OPEN_ALERTS_EVENT = 'compose:open-alerts';
-export function openAlertsTray() {
+export function openAlertsTray({ includeEarlier = false } = {}) {
   const w = globalThis.window;
-  const taken = Boolean(w) && !w.dispatchEvent(new CustomEvent(OPEN_ALERTS_EVENT, { cancelable: true }));
+  const taken = Boolean(w) && !w.dispatchEvent(new CustomEvent(OPEN_ALERTS_EVENT, { cancelable: true, detail: { includeEarlier } }));
   if (!taken) console.warn('[overview] WARNING no alert tray is mounted: the alerts could not be opened');
   return taken;
 }
@@ -69,29 +70,34 @@ export function focusGateRow(gateId) {
 
 /**
  * COMP-OVERVIEW-1 fix r2 (Astra Q4): `chipless` keeps the tray and its open event but draws no chip, so the Overview's
- * home shows one alerts count (Attention's, which opens this tray) and the header does not repeat it.
+ * home shows one alerts count (Attention's, which opens this tray) and the header does not repeat it. `name` is a fixed word
+ * on the chip where the unknown sources are not the project's own (Overview.jsx Header).
  */
-export default function NotifyChip({ onOpenFleet, onNavigate, dayActive = false, chipless = false }) {
+export default function NotifyChip({ onOpenFleet, onNavigate, dayActive = false, chipless = false, name = null }) {
   const nav = useNavigation();
-  const { loading, refreshing, collected, chip, notify } = useNotifySources();
+  const { loading, refreshing, collected, cutOff, chip, notify } = useNotifySources();
+  const approvalsWait = waitingRows(collected).length > 0;
   const [open, setOpen] = React.useState(false);
   const [showCleared, setShowCleared] = React.useState(false);
   const rootRef = React.useRef(null);
   const trayRef = React.useRef(null);
+  const openerRef = React.useRef(null); // what opened the tray from elsewhere on the page: Escape gives the focus back to it
   const close = React.useCallback(() => setOpen(false), []);
   useDismissable(open, rootRef, close);
   const cleared = collected.cleared ?? [];
-  const listed = showCleared ? [...collected.rows, ...cleared] : collected.rows;
+  const [includeEarlier, setIncludeEarlier] = React.useState(false);
+  const visible = includeEarlier ? waitingRows(collected) : collected.rows;
+  const listed = showCleared ? [...visible, ...cleared.filter((r) => !visible.some((v) => v.key === r.key))] : visible;
   const keys = useRowKeys({ active: open, root: trayRef, count: listed.length });
   // Fix r1 (M5): a jump to an itemless gate opens the tray and marks that gate's row (scrolled into view).
   const [focusGate, setFocusGate] = React.useState(null);
   React.useEffect(() => {
-    const on = (e) => { setFocusGate(e.detail?.gateId ?? null); setOpen(true); };
+    const on = (e) => { setFocusGate(e.detail?.gateId ?? null); setIncludeEarlier(true); setOpen(true); };
     window.addEventListener(FOCUS_GATE_EVENT, on);
     return () => window.removeEventListener(FOCUS_GATE_EVENT, on);
   }, []);
   React.useEffect(() => {
-    const on = (e) => { e.preventDefault(); setFocusGate(null); setOpen(true); };
+    const on = (e) => { e.preventDefault(); openerRef.current = document.activeElement; setFocusGate(null); setIncludeEarlier(!!e.detail?.includeEarlier); setOpen(true); };
     window.addEventListener(OPEN_ALERTS_EVENT, on);
     return () => window.removeEventListener(OPEN_ALERTS_EVENT, on);
   }, []);
@@ -103,10 +109,15 @@ export default function NotifyChip({ onOpenFleet, onNavigate, dayActive = false,
   }, [open, focusGate]);
   React.useEffect(() => {
     if (!open) return undefined;
-    const onEsc = (e) => { if (e.key === 'Escape') e.preventDefault(); };
+    const onEsc = (e) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      const at = document.activeElement;
+      if (chipless && (!at || at === document.body || trayRef.current?.contains(at)) && openerRef.current?.isConnected) openerRef.current.focus();
+    };
     window.addEventListener('keydown', onEsc);
     return () => window.removeEventListener('keydown', onEsc);
-  }, [open]);
+  }, [open, chipless]);
 
   const act = (row) => {
     setOpen(false);
@@ -134,10 +145,10 @@ export default function NotifyChip({ onOpenFleet, onNavigate, dayActive = false,
         aria-expanded={open}
         className="flex items-center gap-1 text-[11px] whitespace-nowrap rounded px-1.5 hover:bg-muted focus-visible:bg-muted outline-none"
         style={{ color }}
-        title={note || label}
-        onClick={() => setOpen((v) => !v)}
+        title={name ? 'View alert sources' : note || label}
+        onClick={() => { setIncludeEarlier(chip.state === 'waiting'); setFocusGate(null); setOpen((v) => !v); }}
       >
-        <span aria-hidden="true">●</span> {label}
+        {name ?? <><span aria-hidden="true">●</span> {label}</>}
       </button>}
       {open && (
         <div
@@ -147,7 +158,18 @@ export default function NotifyChip({ onOpenFleet, onNavigate, dayActive = false,
           ref={trayRef}
           className="absolute right-0 top-full z-50 mt-1 w-96 max-w-[calc(100vw-1rem)] max-sm:fixed max-sm:inset-x-2 max-sm:top-16 max-sm:w-auto max-sm:max-w-none max-h-[70vh] overflow-auto rounded-md border border-border bg-popover p-2 text-xs text-popover-foreground shadow-md"
         >
-          {collected.rows.length === 0 && !note && !defaults && <div className="p-1 text-muted-foreground">{cleared.length ? 'Nothing open.' : 'Nothing open. Every source answered.'}</div>}
+          {visible.length === 0 && chip.state === 'waiting' && (
+            <div className="p-1 text-muted-foreground">
+              No open alerts.{' '}
+              {approvalsWait && <button type="button" data-testid="notify-show-waiting" className="underline underline-offset-2 hover:no-underline" onClick={() => setIncludeEarlier(true)}>{chip.waiting}</button>}
+            </div>
+          )}
+          {cutOff > 0 && onNavigate && (
+            <button type="button" data-testid="notify-cut-off" className="block p-1 text-left underline underline-offset-2 hover:no-underline" onClick={() => { setOpen(false); onNavigate('dashboard'); }}>
+              {cutOffWords(cutOff)}. Open Projects to see how to go on.
+            </button>
+          )}
+          {visible.length === 0 && chip.state !== 'waiting' && !note && !defaults && <div className="p-1 text-muted-foreground">{cleared.length ? 'Nothing open.' : 'Nothing open. Every source answered.'}</div>}
           {listed.map((r, i) => (
             <div
               key={JSON.stringify([r.key, r.version])}
@@ -161,10 +183,10 @@ export default function NotifyChip({ onOpenFleet, onNavigate, dayActive = false,
               data-severity={r.severity}
               className={`flex items-start gap-2 rounded p-1 ${keys.selected === i ? 'bg-muted' : ''}`}
             >
-              <span aria-hidden="true" style={{ color: r.cleared ? 'hsl(var(--muted-foreground))' : r.severity === 'critical' ? TONE.critical : TONE.alerts }}>{r.cleared ? '✓' : '●'}</span>
+              <span aria-hidden="true" style={{ color: r.cleared && !stillWaits(r) ? 'hsl(var(--muted-foreground))' : r.severity === 'critical' ? TONE.critical : TONE.alerts }}>{r.cleared && !stillWaits(r) ? '✓' : '●'}</span>
               <div className="min-w-0 flex-1">
                 <div
-                  className={`font-semibold break-words ${r.cleared ? 'text-muted-foreground' : ''}`}
+                  className={`font-semibold break-words ${r.cleared && !stillWaits(r) ? 'text-muted-foreground' : ''}`}
                   title={r.title}
                   style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
                 >
@@ -174,7 +196,7 @@ export default function NotifyChip({ onOpenFleet, onNavigate, dayActive = false,
                   {r.sourceLabel}{r.since != null ? ` · ${fmtAge(r.since)}` : ''}{r.detail ? ` · ${r.detail}` : ''}
                 </div>
                 {r.question && !r.cleared && <AskFacts row={r} age={r.since} />}
-                <NotifyActions row={r} notify={notify}>
+                <NotifyActions row={r} notify={notify} waits={includeEarlier}>
                   {dayActive && jumpOf(r) && (
                     <button
                       type="button"

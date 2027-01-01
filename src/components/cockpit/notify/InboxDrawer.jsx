@@ -17,6 +17,7 @@ import { useNavigation } from '@/lib/navigation.jsx';
 import { canOpenEntity } from '../../shared/EntityLink.jsx';
 import AskFacts from '../../shared/AskFacts.jsx';
 import NotifyActions, { useRowKeys } from './NotifyActions.jsx';
+import { forgetDrafts } from './resolveDrafts.js';
 import { useNotifyState } from './useNotifyState.js';
 import { useNotifySources } from './useNotifySources.js';
 import { ownerAsks, waitingApprovals, followUpCount, otherCount, unreadWords } from './notifyLogic.js';
@@ -111,7 +112,7 @@ function Row({ row, groupId, open, onToggle, notify, index, selected, asks }) {
             ? acked ? 'Acknowledged · still listed in the queue' : 'Awaiting acknowledgment'
             : groupId === 'decided' ? 'Decision recorded · clearing only changes this inbox' : 'For information · clearing only changes this inbox'}
       </p>}
-      <NotifyActions row={actRow} notify={notify} />
+      <NotifyActions row={actRow} notify={notify} draftScope="inbox" />
       {groupId === 'decided' && (
         <div className="mt-1 flex items-center gap-2 text-muted-foreground">
           <span data-testid="inbox-reverse" className="min-w-0 flex-1 break-words">{reverseText(row)}</span>
@@ -201,6 +202,12 @@ export default function InboxDrawer() {
   // U3 (review U2 follow-up): a focus asked for while the queue was still loading never ran; closing drops it, so the next
   // plain open does not select that old row.
   React.useEffect(() => { if (!open) setFocusId(null); }, [open]);
+  // Closing the drawer forgets a typed "Resolved…" note or reply. A project switch removes the drawer without closing it.
+  const wasOpen = React.useRef(false);
+  React.useEffect(() => {
+    if (wasOpen.current && !open) forgetDrafts('inbox');
+    wasOpen.current = open;
+  }, [open]);
   React.useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); setOpen(false); } };
@@ -301,7 +308,7 @@ export default function InboxDrawer() {
             <SourceNote source="Owner queue" state={partial} />
           </div>
         )}
-        <AlsoWaiting empty={!unavailable && !faulted && groups.every((g) => g.rows.length === 0)} onAlerts={() => { setOpen(false); openAlertsTray(); }} />
+        <AlsoWaiting empty={!unavailable && !faulted && groups.every((g) => g.rows.length === 0)} onAlerts={() => { setOpen(false); openAlertsTray({ includeEarlier: true }); }} />
         {groups.filter((g) => g.rows.length > 0).map((g) => {
           const folded = g.folded && !unfolded[g.id];
           return (

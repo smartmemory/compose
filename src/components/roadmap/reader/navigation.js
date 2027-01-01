@@ -48,6 +48,9 @@ export function changeSelection(route, changes, index, project) {
   if (route.proposal && !('proposal' in changes) && (tab !== 'drafts' || 'draft' in changes))
     Object.assign(result, { proposal: '', proposalRevision: '', against: '' });
   if (route.forecast && 'proposal' in result && !('forecast' in result)) result.forecast = '';
+  // A plan review belongs to the target or proposal it was opened for.
+  if (['target', 'proposal'].some((key) => key in changes && changes[key] !== route[key]) && !('planOwner' in changes))
+    Object.assign(result, { planOwner: '', planVersion: '' });
   // Keep rm_group compatible with old History links without losing the Records scope.
   if (tab === 'history' && route.tab !== 'history') {
     result.recordGroup = route.group || '';

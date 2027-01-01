@@ -31,7 +31,7 @@ export async function editableFlow(sandbox) {
     });
     return { base: ui.base, stop, openGate, checkInvalidList };
   } catch (error) {
-    stop();
+    await stop();
     throw error;
   } finally {
     for (const key of ['COMPOSE_API_TOKEN', 'VITE_COMPOSE_API_TOKEN']) {

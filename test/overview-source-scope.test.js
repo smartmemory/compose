@@ -102,3 +102,33 @@ test('A13-F10: efforts read from another project\'s operations folder are marked
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('a project with live operations names an item whose roadmap row and record disagree, and a failed comparison is not agreement', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'efforts-differ-'));
+  const ops = join(root, 'ops'), record = join(root, 'docs/features/TEST-DIFF-1');
+  for (const dir of [join(ops, 'units'), join(ops, 'queues'), record]) mkdirSync(dir, { recursive: true });
+  const row = (status) => writeFileSync(join(root, 'ROADMAP.md'),
+    '# Roadmap\n\n## Phase 1\n\n| # | Feature | Item | Status |\n|---|---|---|---|\n| 1 | TEST-DIFF-1 | Export totals | ' + status + ' |\n');
+  writeFileSync(join(record, 'feature.json'), JSON.stringify({ code: 'TEST-DIFF-1', description: 'Export totals', status: 'IN_PROGRESS' }));
+  row('PLANNED');
+  const app = express(), warned = [];
+  app.use((req, res, next) => withProjectContext({ workspaceId: 'own', targetRoot: root }, next));
+  attachEffortsRoutes(app, { env: { HOME: root, COMPOSE_EFFORTS_OPS_ROOT: ops }, deps: { warn: (line) => warned.push(line), loadSeats: async () => ({ seats: [] }) } });
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  try {
+    const read = async () => (await fetch(`http://127.0.0.1:${server.address().port}/api/efforts`)).json();
+    const doc = await read();
+    assert.deepEqual(doc.roadmapDiffers, { count: 1, rows: [{ code: 'TEST-DIFF-1', row: 'PLANNED', record: 'IN_PROGRESS' }] });
+    assert.equal('projectWork' in doc, false, 'Monitor stays the page about live work');
+    row('IN_PROGRESS'); // repaired by hand: the next reading says nothing
+    assert.equal('roadmapDiffers' in await read(), false);
+    rmSync(join(root, 'ROADMAP.md'));
+    mkdirSync(join(root, 'ROADMAP.md')); // there, and cannot be read as a file
+    assert.deepEqual((await read()).roadmapDiffers, { unavailable: true });
+    assert.ok(warned.some((line) => line.includes('could not be compared')));
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    rmSync(root, { recursive: true, force: true });
+  }
+});

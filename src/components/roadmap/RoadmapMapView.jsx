@@ -426,7 +426,7 @@ export default function RoadmapMapView({ selection, onPick } = {}) {
   const nodeKey = place.node ? rowKey(place.node) : null;
   const nodeRow = nodeKey ? rowsByKey.get(nodeKey) ?? null : null;
   const arrived = useRef(null);
-  const [holder, setHolder] = useState(null); // the level key whose pages must hold the arriving node's row
+  const [holder, setHolder] = useState(null); // {node, level}: the level whose pages must hold that arriving node's row
   useEffect(() => {
     if (!nodeKey) { arrived.current = null; setGone(null); setHolder(null); return undefined; }
     if (!loaded || arrived.current === nodeKey) return undefined;
@@ -438,7 +438,7 @@ export default function RoadmapMapView({ selection, onPick } = {}) {
       const have = new Set(place.open.map(rowKey));
       const add = path.filter((k) => !have.has(k)).map(parseRowKey);
       if (add.length) go({ node, open: [...add, ...place.open] }, { replace: true });
-      setHolder(path.length ? path[path.length - 1] : ROOT);
+      setHolder({ node: nodeKey, level: path.length ? path[path.length - 1] : ROOT });
     };
     if (node.level === 'block') { fill([]); return undefined; }
     if (nodeRow) { // already on screen: its path is the loaded rows' parents
@@ -462,12 +462,13 @@ export default function RoadmapMapView({ selection, onPick } = {}) {
 
   // The node's row: page its level until it shows (a feature past the first 50 of a block), else say it is gone.
   useEffect(() => {
-    if (!holder || nodeRow || gone || !place.node) return;
-    const lv = levels[holder];
+    // A holder left by the node before this one says nothing about this one: on the pass where the node changes, it is still here.
+    if (!holder || holder.node !== nodeKey || nodeRow || gone) return;
+    const lv = levels[holder.level];
     if (!lv || lv.loading || lv.error) return;
-    if (lv.next_offset != null) { more(holder === ROOT ? null : parseRowKey(holder)); return; }
+    if (lv.next_offset != null) { more(holder.level === ROOT ? null : parseRowKey(holder.level)); return; }
     setGone({ id: place.node.id, why: 'is not on the roadmap now' });
-  }, [holder, nodeRow, gone, levels, more, place.node]);
+  }, [holder, nodeKey, nodeRow, gone, levels, more, place.node]);
 
   // A task node opens its record (once its row is loaded: the panel needs its folder); any other node, or none, closes it.
   useEffect(() => {

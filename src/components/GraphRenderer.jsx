@@ -193,7 +193,7 @@ function ToolbarButton({ onClick, active, children, title }) {
         borderRadius: '0.375rem',
         border: '1px solid',
         borderColor: active ? 'hsl(var(--primary) / 0.1)' : 'hsl(var(--border))',
-        background: active ? 'hsl(var(--primary) / 0.1)' : 'hsl(var(--accent))',
+        background: active ? 'hsl(var(--primary) / 0.1)' : 'hsl(var(--background))', // --accent is a solid fill, not a surface
         color: active ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground))',
       }}
     >
@@ -212,8 +212,8 @@ function ViewTab({ mode, active, onClick }) {
         borderRadius: '0.375rem',
         border: '1px solid',
         borderColor: active ? 'hsl(var(--primary) / 0.1)' : 'hsl(var(--border))',
-        background: active ? 'hsl(var(--primary) / 0.1)' : 'hsl(var(--accent))',
-        color: active ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground) / 0.6)',
+        background: active ? 'hsl(var(--primary) / 0.1)' : 'hsl(var(--background))',
+        color: active ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground))',
       }}
     >
       {mode}

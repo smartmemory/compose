@@ -70,8 +70,8 @@ function policies(name, repos) {
 }
 
 // ---------------------------------------------------------------- 3. workspace
-export function workspace(t) {
-  const parent = realpathSync(mkdtempSync(join(tmpdir(), 'compose-evidence-')))
+export function workspace(t, { launcher = false } = {}) {
+  const parent = realpathSync(mkdtempSync(join(tmpdir(), launcher ? 'test_launch_executor_' : 'compose-evidence-')))
   t.after(() => rmSync(parent, { recursive: true, force: true }))
   const root = join(parent, 'ws'), dir = join(root, '.compose/data/work-control'), name = 'ws'
   mkdirSync(dir, { recursive: true })

@@ -31,7 +31,8 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 /**
  * One home for every state: label, colour, zone. Colours and groups are the accepted sketch's (COMP-PLAN-LOOK-DAY-1, sketch
  * `real-compare.html` `COL`): STUCK = held on the owner, held / land refused; MOVING = running, ready in lane, waits on
- * another step, worked not landed, unknown; LANDED. The Cadence step (author, review, fix, gate, filed...) is kept on the item
+ * another step, worked not landed, unknown; LANDED. NOT STARTED = any of the MOVING states on a unit nobody has started
+ * (`startedBy`): a ready or queued row is not work in motion. The Cadence step (author, review, fix, gate, filed...) is kept on the item
  * as `kind` and named in the tip and the panel; it is never a group of its own.
  */
 export const LOOK_STATES = {
@@ -45,10 +46,12 @@ export const LOOK_STATES = {
   waiting: { label: 'waits on another step', color: '#8b949e', zone: 'moving' },
   worked:  { label: 'worked, not landed', color: '#a371f7', zone: 'moving' },
   unknown: { label: 'unknown', color: '#6e7681', zone: 'moving' },
+  unstarted: { label: 'not started', color: '#8b949e', zone: 'unstarted' },
   landed:  { label: 'landed', color: '#3fb950', zone: 'landed' },
 };
 export const STUCK_STEPS = ['owner', 'held', 'stopped', 'failed', 'lost'];
 export const MOVE_STEPS = ['running', 'queued', 'waiting', 'worked', 'unknown'];
+export const UNSTARTED_STEPS = ['queued', 'waiting', 'unknown', 'unstarted'];
 /** Steps only known live (today); on a past day they read "not recorded", never zero. */
 export const LIVE_ONLY_STEPS = ['running', 'queued', 'waiting'];
 /** Cadence step kind -> drawn state (default by COMP-PLAN-LOOK-DAY-1, not owner-set). */
@@ -116,6 +119,23 @@ function stampsOf(unit) {
   return [...STAMPS.map(([k, what]) => ({ what, at: ms(unit[k]) })), { what: JOB_END_WORDS[unit.jobEnd?.end], at: ms(unit.jobEnd?.at) }].filter((s) => s.at !== null).sort((a, b) => a.at - b.at);
 }
 
+/** Stamps that only exist once somebody has taken the unit up. A ready stamp and an owner wait are not among them. */
+const START_STAMPS = ['dispatchedAt', 'authorDoneAt', 'reviewDoneAt', 'gateDoneAt', 'landedAt', 'deployedAt'];
+/** Lane steps that name work nobody has taken up. Any other word is not read as "never started". */
+const IDLE_STEPS = new Set(['queued', 'filed', 'blocked']);
+
+/** Epoch ms of the first evidence that the unit was taken up, or null when none is recorded. */
+function startedBy(unit) {
+  const at = [...START_STAMPS.map((k) => ms(unit[k])), ms(unit.jobEnd?.at)].filter((t) => t !== null);
+  return at.length ? Math.min(...at) : null;
+}
+
+/** No start stamp, no job end, no review asked for, and a lane that is empty or says it still waits to be taken up. */
+export function neverStarted(unit) {
+  const lane = String(unit.state ?? '').toLowerCase();
+  return startedBy(unit) === null && !unit.jobEnd?.end && unit.waiting !== 'review' && (!lane || IDLE_STEPS.has(LANE_STEP[lane]));
+}
+
 /** The row key of blocks no project claims (COMP-DAY-PROJECTS-LIST-1). */
 export const UNASSIGNED = 'Unassigned';
 
@@ -170,17 +190,17 @@ export function resolveLink(id, roadmap, codes, declared = {}) {
   return { link: null, linkState: read ? 'unlinked' : 'unknown', ...said };
 }
 
-function itemOf(unit, day, state, since, dayStamps, resolved, allStamps, kind = null, quiet = false, proj = projectOf(unit, null)) {
+function itemOf(unit, day, state, since, dayStamps, resolved, allStamps, kind = null, quiet, proj, open, unstarted) {
   const { link, linkState, declared = null } = resolved;
   const linked = linkState === 'linked';
   const carried = dayStamps.length === 0 && since == null;
   return {
     key: `${unit.lane}:${unit.id}:${day.date}`, id: String(unit.id), lane: String(unit.lane ?? '?'),
     name: unit.title || String(unit.id), titleSource: unit.titleSource ?? 'none', state,
-    zone: LOOK_STATES[state].zone, kind, quiet, laneState: unit.state ?? null, since, stamps: dayStamps,
+    zone: unstarted && LOOK_STATES[state].zone === 'moving' ? 'unstarted' : LOOK_STATES[state].zone, kind, quiet, laneState: unit.state ?? null, since, stamps: dayStamps,
     carried, lastStamp: carried ? (allStamps.at(-1) ?? null) : null, allStamps, folder: unit.folder ?? null,
     ownerWaitSince: ms(unit.ownerWaitSince), stepState: STEP_STATE_UNKNOWN,
-    roadmap: link?.feature ?? null, link, linkState, linked, declared, ...proj, date: day.date, isToday: day.isToday,
+    roadmap: link?.feature ?? null, link, linkState, linked, declared, ...proj, date: day.date, isToday: day.isToday, openToday: day.isToday && open,
   };
 }
 
@@ -201,9 +221,14 @@ function unitItems(unit, days, offsetMin, resolved, proj) {
     if (!own.length && !(day.isToday && open)) continue;
     let state = landedHere ? 'landed' : (day.isToday ? (landed === null ? stateOfKind(kind) : 'worked') : 'worked');
     if (!landedHere && landed !== null && landed < dayStart(day.date, offsetMin)) state = 'worked';
+    // A past day before the first start is "not started" then, whatever happened later.
+    const first = startedBy(unit);
+    const unstarted = !landedHere && (day.isToday ? neverStarted(unit)
+      : first !== null ? first >= dayStart(day.date, offsetMin) + DAY : neverStarted(unit));
+    if (unstarted && !day.isToday) state = 'unstarted';
     const since = landedHere ? landed : (own.length ? own[own.length - 1].at : null);
     const quiet = day.isToday && !own.length && !recent;
-    out.push(itemOf(unit, day, state, since, own, resolved, stamps, day.isToday ? kind : null, quiet, proj));
+    out.push(itemOf(unit, day, state, since, own, resolved, stamps, day.isToday ? kind : null, quiet, proj, open, unstarted));
   }
   return out;
 }
@@ -366,7 +391,7 @@ export function blockLook(data, blockId) {
   for (const i of mine) {
     if (i.state === 'owner') waiting.push(row(i, i.ownerWaitSince ?? null, LOOK_STATES.owner.label));
     else if (i.zone === 'stuck') stuck.push(row(i, null, `${LOOK_STATES[i.state].label}${i.laneState ? ` (lane state ${i.laneState})` : ''}`));
-    else if (!i.quiet && (i.state === 'landed' || i.state === 'running' || !i.carried)) {
+    else if (!i.quiet && i.zone !== 'unstarted' && (i.state === 'landed' || i.state === 'running' || !i.carried)) {
       moving.push(row(i, i.since ?? null, i.state === 'landed' ? 'landed today' : LOOK_STATES[i.state].label));
     }
   }
@@ -389,9 +414,28 @@ export function stateBreakdown(items) {
   return Object.keys(LOOK_STATES).filter((s) => n[s]).map((s) => [s, n[s]]);
 }
 
+// Historical marks describe work on a date. Only an open row today can describe the active queue.
+export function historyZone(item) {
+  if (item.zone === 'landed' || item.zone === 'unstarted') return item.zone;
+  return item.openToday && !item.quiet ? item.zone : 'worked';
+}
+
+// Keep daily rows for every chart. Count a lane and ID only once in each summary.
+export function historyCounts(rows) {
+  const units = new Set(), landed = new Set(), moving = new Set(), stuck = new Set();
+  const unstarted = new Set();
+  const groups = { landed, moving, stuck, unstarted };
+  for (const item of rows) {
+    const key = JSON.stringify([item.lane, item.id]);
+    units.add(key);
+    groups[historyZone(item)]?.add(key);
+  }
+  return { units: units.size, landed: landed.size, moving: moving.size, stuck: stuck.size, ...(unstarted.size && { unstarted: unstarted.size }) };
+}
+
 export function zoneCounts(items) {
   const z = { stuck: 0, moving: 0, landed: 0 };
-  for (const i of items) z[i.zone] += 1;
+  for (const i of items) z[i.zone] = (z[i.zone] ?? 0) + 1;
   return z;
 }
 

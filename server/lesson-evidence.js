@@ -24,8 +24,8 @@ export function attachLessonEvidence(app) {
     if (!root || !id || req.get('X-Compose-Workspace-Id') !== id)
       return res.status(409).json({ error:'This page shows another project. Open the project again, then decide.' });
     try {
-      await changeLesson(root, req.body);
-      res.json({ saved:true });
+      const receipt = await changeLesson(root, req.body);
+      res.json({ saved:true, ...receipt });
     } catch (error) {
       res.status(error.status ?? 503).json({ error:error.status ? error.message : 'Nothing is known to be saved.' });
     }

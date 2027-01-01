@@ -1,0 +1,14 @@
+.ov .workspace-builds .agent-lookup:not(.ov-plain *) { display: flex; gap: 6px; align-items: center; font-weight: 550; min-height: 40px; padding: 4px 0; color: var(--accent); }
+.ov .workspace-builds .agent-lookup svg { width: 15px; height: 15px; }
+.ov .agent-entry { border-top: 1px solid var(--rule); }
+.ov .agent-entry > button:not(.ov-plain *) { display: grid; gap: 4px; width: 100%; padding: 10px 6px; text-align: start; grid-template-columns: minmax(0,1fr); }
+.ov .agent-entry > button[aria-expanded=true]:not(.ov-plain *) { background: var(--accentBg); }
+.ov .agent-entry .agent-id { display: flex; flex-wrap: wrap; gap: 4px 9px; align-items: baseline; }
+.ov .agent-id b { margin-left: auto; color: var(--accent); font-size: 12px; font-weight: 550; }
+.ov .agent-id svg { width: 14px; height: 14px; align-self: center; }
+.ov .agent-entry [aria-expanded=true] .agent-id svg { transform: rotate(180deg); }
+.ov .agent-entry [data-state=failed] .agent-id b, .ov .agent-entry [data-state=refused] .agent-id b { color: var(--held); }
+.ov .agent-duration { display: flex; align-items: center; gap: 9px; font-size: 12px; color: var(--muted); }
+.ov .agent-duration > i { flex: 1; height: 4px; background-color: var(--rule); border-radius: 3px; }
+.ov .agent-duration i i { display: block; height: 100%; background-color: var(--accent); border-radius: 3px; }
+.ov .agent-entry .execution { padding-top: 10px; }

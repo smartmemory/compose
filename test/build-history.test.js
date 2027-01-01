@@ -141,6 +141,55 @@ test('projectHistorySteps projects compact steps; summary only on failed', async
   ]);
 });
 
+test('active step measurements survive resume without adopting later checks on the same ID', async () => {
+  const { activeStepMeasures, captureStepChecks } = await import('../lib/build-step-measures.js');
+  const { projectHistorySteps } = await import('../lib/build-history.js');
+  const first = { stepId: 'match', input_tokens: 40, output_tokens: 20, cost_usd: 0.07, usd_source: 'estimated', policyFindings: 1 };
+  const state = { currentStepId: 'match', retries: 0, violations: ['first'] };
+  captureStepChecks(first, state);
+  const saved = activeStepMeasures(first);
+  state.retries = 1;
+  state.violations.push('second');
+  captureStepChecks(first, state);
+  const next = { stepId: 'match' };
+  captureStepChecks(next, state);
+  const resumed = { stepId: 'match', ...activeStepMeasures(saved) };
+  assert.deepEqual(resumed, first);
+  assert.deepEqual(projectHistorySteps([resumed, next]), [
+    { id: 'match', status: 'retried', agent: null, durationMs: null,
+      cost_usd: 0.07, usd_source: 'estimated', tokens: 60, violationCount: 2 },
+    { id: 'match', status: 'done', agent: null, durationMs: null, retries: 1, violationCount: 2 },
+  ]);
+});
+
+test('a repeated step keeps its own measurements and counts without storing private findings', async () => {
+  const { projectHistorySteps } = await import('../lib/build-history.js');
+  const steps = projectHistorySteps([
+    { stepId: 'review', outcome: 'complete', cost_usd: 0.015, usd_source: 'estimated',
+      input_tokens: 230, output_tokens: 70, violations: ['private finding'], policyFindings: 2 },
+    { stepId: 'review', outcome: 'complete', cost_usd: 0, usd_source: 'reported', retries: 1 },
+  ]);
+  assert.deepEqual(steps, [
+    { id: 'review', status: 'retried', agent: null, durationMs: null,
+      cost_usd: 0.015, usd_source: 'estimated', tokens: 300, violationCount: 3 },
+    { id: 'review', status: 'done', agent: null, durationMs: null,
+      cost_usd: 0, usd_source: 'reported', retries: 1 },
+  ]);
+});
+
+test('unknown or malformed step usage never creates a measured amount or a token split', async () => {
+  const { projectHistorySteps } = await import('../lib/build-history.js');
+  for (const input of [
+    { cost_usd: 99, usd_source: 'legacy', input_tokens: 5, output_tokens: '3' },
+    { cost_usd: 0, input_tokens: 0, output_tokens: 0, retries: -1 },
+    { cost_usd: -1, usd_source: 'reported', input_tokens: -1, output_tokens: 10, violations: 'bad' },
+    { cost_usd: Infinity, usd_source: 'estimated', input_tokens: 1.5, output_tokens: 3, policyFindings: -2 },
+  ]) {
+    assert.deepEqual(projectHistorySteps([{ stepId: 'a', ...input }]),
+      [{ id: 'a', status: 'done', agent: null, durationMs: null }]);
+  }
+});
+
 test('projectHistorySteps tolerates non-array input', async () => {
   const { projectHistorySteps } = await import('../lib/build-history.js');
   assert.deepEqual(projectHistorySteps(null), []);

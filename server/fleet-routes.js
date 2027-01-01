@@ -194,6 +194,8 @@ export async function readStratum(readers, env, timeoutMs = TIMEOUT_MS.stratum) 
   const d = envelope.data ?? {};
   if (!Array.isArray(d.jobs)) throw new Error('stratum session fleet data has no jobs array');
   return {
+    // The scripts backend reads launch_gate --fleet, which counts detached Claude jobs only.
+    ...(envelope.backend === 'scripts' && envelope.op === 'fleet' && { scope: 'detached-claude' }),
     count: Number.isFinite(d.count) ? d.count : null,
     max: Number.isFinite(d.max) ? d.max : null,
     jobs: d.jobs.map((j) => ({ session: j.session ?? null, label: j.label ?? null, pid: Number.isFinite(j.pid) ? j.pid : null })),

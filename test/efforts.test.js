@@ -800,6 +800,16 @@ test('local Overview follows project records and never masks a configured operat
   // C9-G12-8: a save stopped between the record and the roadmap is told, with both statuses.
   assert.deepEqual(twice.stale, [{ code: 'AUTH-1', row: 'PLANNED', record: 'IN_PROGRESS' }]);
   assert.equal(twice.rowIssues, undefined, 'the duplicate was already identified by doubled');
+  const repeated = readFileSync(join(home, 'ROADMAP.md'), 'utf8');
+  const conflictText = '### AUTH-1 — Authenticator\n**Status:** IN_PROGRESS\n\n' + repeated.slice(0, -row.length);
+  writeFileSync(join(home, 'ROADMAP.md'), conflictText);
+  const written = (await read()).projectWork;
+  assert.deepEqual(written.rowIssues, [{ code: 'AUTH-1', reason: 'conflict', statuses: ['IN_PROGRESS', 'PLANNED'], record: 'IN_PROGRESS' }]);
+  assert.equal(written.items.find(item => item.id === 'AUTH-1').status, 'IN_PROGRESS');
+  assert.equal(written.doubled, undefined);
+  assert.equal(written.tableConflicts, undefined);
+  assert.equal(readFileSync(join(home, 'ROADMAP.md'), 'utf8'), conflictText);
+  writeFileSync(join(home, 'ROADMAP.md'), repeated);
   const original = readFileSync(file, 'utf8');
   writeFileSync(file, JSON.stringify({ ...JSON.parse(original), items: [
     { description: 'Passkeys', status: 'PLANNED' }, { description: 'Passkeys', status: 'PLANNED' },
@@ -857,6 +867,15 @@ test('local Overview follows project records and never masks a configured operat
   assert.match(partial.projectWork.unavailable, /outside this workspace/);
   unlinkSync(config);
   assert.equal((await read()).projectWork.items[0].id, 'AUTH-1');
+  // One listed product without its folder hides nothing of the others, and is no damaged record.
+  const portfolio = join(home, '.compose/roadmap-portfolio.json');
+  writeFileSync(portfolio, JSON.stringify({ version: 1, products: [{ id: 'one', name: 'One', root: '.' }, { id: 'gone', name: 'Gone', root: 'gone' }] }));
+  writeFileSync(file, JSON.stringify({ code: 'AUTH-1', description: 'Passkeys', level: 'feature', status: 'PLANNED', links: [] }));
+  const half = (await read()).projectWork;
+  assert.deepEqual([half.items.map(one => one.title), half.absent, half.skipped, half.unread, half.unavailable], [['Passkeys'], ['Gone'], 0, undefined, undefined]);
+  writeFileSync(portfolio, '{ broken');
+  assert.match((await read()).projectWork.unavailable, /Check the roadmap files/, 'any other fault still stops the reading');
+  unlinkSync(portfolio);
   env.COMPOSE_EFFORTS_OPS_ROOT = paths.opsRoot;
   const configured = await read();
   assert.equal(configured.projectWork, undefined);
@@ -884,5 +903,15 @@ test('A06 F7: with the records of the work unread the opening says unknown, neve
     assert.equal(doc.sources.waves.ok, false);
     assert.match(doc.opening.text, /What is moving is unknown \(could not read: ledger, waves, verdicts\)\./);
     assert.doesNotMatch(doc.opening.text, /Nothing is moving/);
+  } finally { s.done(); }
+});
+
+test('quota retains the reported provider and never infers one from a seat name', async () => {
+  const s = sandbox();
+  try {
+    const seats = [{ label: 'one', vendor: 'claude' }, { label: 'two', vendor: 'codex' }, { label: 'Claude' }];
+    const { doc } = await model(s.paths, { loadSeats: async () => ({ seats }) });
+    assert.ok(validate(doc), JSON.stringify(validate.errors));
+    assert.deepEqual(doc.seats.bars.map(row => row.vendor), ['claude', 'codex', undefined]);
   } finally { s.done(); }
 });

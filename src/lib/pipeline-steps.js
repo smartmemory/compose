@@ -152,9 +152,7 @@ export const stepsNotKnown = (build) => (isTerminalBuildStatus(build?.status)
  * Returns true when the active build is in a "gate pending" state:
  * - status is 'running'
  * - currentStepId ends with '_gate'
- * - there is at least one unresolved gate whose itemId matches the feature's item
- *
- * Ported from graphOpsOverlays.js:70-79 (computeBuildStateMap gate-pending derivation).
+ * - there is at least one unresolved gate on an item that records the feature's code
  *
  * @param {object|null} activeBuild  active build object {featureCode, status, currentStepId}
  * @param {Array} gates              pending gates array
@@ -167,15 +165,12 @@ export function isGatePending(activeBuild, gates, items) {
   if (status !== 'running') return false;
   if (!currentStepId || !currentStepId.endsWith('_gate')) return false;
 
-  // Find the item for this feature code (mirrors findItemByFeatureCode in graphOpsOverlays.js)
-  const safeItems = Array.isArray(items) ? items : [];
-  const featureItem = safeItems.find(i => i.featureCode === featureCode)
-    || safeItems.find(i => i.title === featureCode)
-    || safeItems.find(i => i.title && i.title.startsWith(featureCode + ':'));
-  if (!featureItem) return false;
+  // Only an item that records exactly this code counts, in its lifecycle or on itself. A title is never taken for it.
+  const ids = new Set((Array.isArray(items) ? items : []).filter(i => {
+    const codes = [i.lifecycle?.featureCode, i.featureCode].filter(Boolean);
+    return codes.length > 0 && codes.every(code => code === featureCode);
+  }).map(i => i.id));
 
-  // Check for an unresolved gate matching this item
-  return (Array.isArray(gates) ? gates : []).some(
-    g => g.itemId === featureItem.id && isPendingGate(g)
-  );
+  // Check for an unresolved gate matching one of them
+  return (Array.isArray(gates) ? gates : []).some(g => ids.has(g.itemId) && isPendingGate(g));
 }

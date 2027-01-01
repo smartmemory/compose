@@ -69,10 +69,12 @@ function lostAnswer(request) {
 }
 
 /** What a retry of a past build would do (`contracts/build-retry-preview.schema.json`). Starts nothing. */
-export async function checkRetry({ featureCode, mode = 'feature', retryOf }) {
+export async function checkRetry({ featureCode, mode = 'feature', retryOf }, { workspaceId, signal } = {}) {
   const query = new URLSearchParams({ featureCode, mode, completedAt: retryOf.completedAt });
   if (retryOf.flowId) query.set('flowId', retryOf.flowId);
-  const res = await wsFetch('/api/build/retry-preview?' + query);
+  const res = await wsFetch('/api/build/retry-preview?' + query, {
+    signal, cache: 'no-store', ...(workspaceId && { headers: { 'X-Compose-Workspace-Id': workspaceId } }),
+  });
   if (!res.ok) throw await refusal(res, 'What the retry runs again could not be worked out, nothing was started');
   return res.json();
 }

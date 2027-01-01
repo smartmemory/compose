@@ -193,8 +193,11 @@ function readBefore(store, root, gate, forPhone) {
   const before = gate.artifactVersions?.before;
   if (!before || before.source === 'none') return null;
   let text = null;
+  let outcome = null;
   if (before.source === 'gate') {
-    const entry = keptText(store.gates.get(before.gate), before.version);
+    const earlier = store.gates.get(before.gate);
+    outcome = earlier?.outcome ?? null; // what became of that gate: a version sent back was never approved
+    const entry = keptText(earlier, before.version);
     if (entry && !(forPhone && entry.keys)) text = entry.text;
   } else {
     let name = gate.artifact;
@@ -202,7 +205,7 @@ function readBefore(store, root, gate, forPhone) {
     text = textAt(placeOf(root, name), before.commit);
     if (text !== null && sha256(text) !== before.version) text = null;
   }
-  return { ...before, text, address: text === null ? null : versionAddress(gate, before.version) };
+  return { ...before, ...(outcome && { outcome }), text, address: text === null ? null : versionAddress(gate, before.version) };
 }
 
 /** What a version was to this gate. `shown`: the file had this text while the gate waited. */

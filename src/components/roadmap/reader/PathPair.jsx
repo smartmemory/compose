@@ -100,6 +100,7 @@ function Items({ title, side, ids, paths, measure, index, open }) {
             <span><b>{nameOf(row)}</b> {row.title}</span>
             <small>
               {graphStatus(row)}
+              {row.planningFactors?.release === 'hold' && ' · Release hold'}
               {measure === 'effort' && ' · ' + (Number.isSafeInteger(minutes) ? minutes + ' min' : 'No estimate')}
               {longest.length > 0 && ' · On the longest path to ' + longest.join(' and ')}
             </small>

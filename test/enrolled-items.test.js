@@ -4,7 +4,7 @@
  */
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import express from 'express';
@@ -77,6 +77,14 @@ test('F-12a: a roadmap that cannot be read is said, it is not an empty one', asy
   const answer = await get('enrolled-items');
   assert.deepEqual(answer.items, []);
   assert.ok(answer.why);
+  // Another listed project without its folder is not that: this project is all there.
+  enrol(root);
+  record(root, 'HD-1', { description: 'Print the report' });
+  const file = join(root, '.compose/roadmap-portfolio.json'), list = JSON.parse(readFileSync(file, 'utf8'));
+  write(file, { ...list, products: [...list.products, { id: 'gone', name: 'Gone', root: 'gone' }] });
+  assert.deepEqual([(await get('enrolled-items')).items.map((i) => i.title), (await get('enrolled-items')).why], [['Print the report'], undefined]);
+  rmSync(join(root, RECORDS), { recursive: true });
+  assert.deepEqual((await get('enrolled-items')).absent, ['hist-desk']);
 });
 
 test('F-12a: a project with its own feature folders has no such list', async () => {

@@ -12,6 +12,7 @@ import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { VisionStore } from '../server/vision-store.js';
+import { beforeWords } from '../src/lib/gateChange.js';
 import { gateChange, gateVersion } from '../server/gate-change.js';
 import { VisionServer } from '../server/vision-server.js';
 import { attachVisionRoutes } from '../server/vision-routes.js';
@@ -128,9 +129,23 @@ test('a document outside Git is compared with the text the earlier gate kept, th
   const second = await open({ itemId: 'i', round: 2 });
   const seen = await change(second.id);
   assert.deepEqual([seen.state, seen.before.source, seen.before.text, seen.after.text], ['changed', 'gate', TWO, THREE]);
+  assert.equal(seen.before.outcome, 'revise', 'the page must be able to say that the earlier version was sent back, not approved');
   assert.equal(seen.before.at, (await get(`/api/vision/gates/${encodeURIComponent(first.id)}`)).resolvedAt, 'the time it was answered, not asked for');
   const stranger = await open({ itemId: 'other', flowId: 'g' });
   assert.equal((await change(stranger.id)).state, 'first', 'the gate of another item is no earlier version');
+});
+
+test('a killed version and a version with no known outcome are never described as approved', async () => {
+  write(ONE);
+  const first = await open({ itemId: 'stopped' });
+  assert.equal((await answer(first.id, 'kill')).status, 200);
+  write(TWO);
+  const second = await open({ itemId: 'stopped', round: 2 });
+  const { before } = await change(second.id);
+  assert.equal(before.outcome,'kill');
+  assert.match(beforeWords(before),/stopped/);
+  assert.doesNotMatch(beforeWords({source:'gate'}),/approv/);
+  assert.match(beforeWords({source:'gate',outcome:'approve'}),/approval/);
 });
 
 test('a gate from before this was recorded says unknown', async () => {

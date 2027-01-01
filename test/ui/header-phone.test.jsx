@@ -116,4 +116,21 @@ describe('phone overflow menu items', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByTestId('header-overflow-panel')).toBeNull();
   });
+
+  // From inside the list, and after the focused control was disabled and the focus fell to the page.
+  for (const from of ['display-theme', null]) {
+    it(`Escape with Display open closes Display only and focuses its button (${from ?? 'focus on the page'})`, () => {
+      open();
+      const trigger = screen.getByTestId('display-menu-trigger');
+      fireEvent.click(trigger);
+      const target = from ? screen.getByTestId(from) : document.body;
+      if (from) target.focus();
+      fireEvent.keyDown(target, { key: 'Escape' });
+      expect(screen.queryByTestId('display-menu-popover')).toBeNull();
+      expect(screen.getByTestId('header-overflow-panel')).toBeTruthy();
+      expect(document.activeElement).toBe(trigger);
+      fireEvent.keyDown(trigger, { key: 'Escape' });
+      expect(screen.queryByTestId('header-overflow-panel')).toBeNull();
+    });
+  }
 });

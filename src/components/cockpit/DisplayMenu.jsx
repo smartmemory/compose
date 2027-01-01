@@ -1,6 +1,27 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { TEXT_SIZE } from '../../../lib/settings-fields.js';
 import useDismissable from './useDismissable.js';
+
+/**
+ * Inside the ⋯ menu, Escape belongs to the open Display list: it closes, its button gets the focus, and the menu around
+ * it stays. Capture, so this runs before the window listeners of the menu and of this list (useDismissable). A focus that
+ * fell to the page (the focused control became disabled) counts as inside.
+ */
+function useEscapeClosesOnlyThis(active, rootRef, onClose) {
+  useEffect(() => {
+    if (!active) return undefined;
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      const focused = document.activeElement;
+      if (focused && focused !== document.body && !rootRef.current?.contains(focused)) return;
+      e.stopPropagation();
+      onClose();
+      rootRef.current?.querySelector('[aria-haspopup]')?.focus();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [active, rootRef, onClose]);
+}
 
 /**
  * Display ▾ (COMP-AUDIT-17): theme, font size and device pairing in one
@@ -16,7 +37,8 @@ export default function DisplayMenu({
   const rootRef = useRef(null);
   const fontSize = display?.textSize ?? TEXT_SIZE.default;
   const close = useCallback(() => setOpen(false), []);
-  useDismissable(open, rootRef, close);
+  useDismissable(open, rootRef, close, { returnFocus: true });
+  useEscapeClosesOnlyThis(inline && open, rootRef, close);
 
   return (
     <div ref={rootRef} className={inline ? 'relative w-full' : 'relative shrink-0'} data-testid="display-menu">

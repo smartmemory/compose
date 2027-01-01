@@ -1,4 +1,5 @@
 import { ideaHref } from '../../vision/ideaLinks.js';
+import { FeatureBuild } from './FeatureBuild.jsx';
 import { FeatureFeedback } from '../../cockpit/process/ProductFeedback.jsx';
 import { FactorSummary } from './PlanningFactors.jsx';
 import { FeatureOrigin } from './ResearchDrafts.jsx';
@@ -58,6 +59,7 @@ function StatusNote({ workspace, row, refresh }) {
 }
 
 export function Feature({ workspace, data, go, refresh, tab, index, selected: row, children: review }) {
+  const running = useContext(AtWork).has(row.id);
   const [file, setFile] = useState(null);
   const panel = useRef(null);
   useEffect(() => {
@@ -111,6 +113,7 @@ export function Feature({ workspace, data, go, refresh, tab, index, selected: ro
       {['PLANNED', 'IN_PROGRESS', 'BLOCKED', 'PARTIAL'].includes(statusOf(row)) && (
         <small>Delivery · {row.commitment === 'active' ? 'Active plan' : 'Backlog'}</small>
       )}
+      <FeatureBuild {...{ workspace, data, row, go, running }} />
       {row.itemLevel && (
         <div className="rr-line">
           <small>{label(row.itemLevel)}</small>

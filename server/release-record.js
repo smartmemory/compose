@@ -2,6 +2,7 @@
  * release-record.js: the release record of the open project, and which version this server is (COMP-ROOM-REVIEW, B-RV; A11 G2).
  *
  *   GET /api/release-record   what happened to each recorded version, and the version that answers
+ *                             ?destinations=1 adds each destination of a version on its own
  *
  * Contract: docs/features/COMP-ROOM-REVIEW/release-record-contract.json. Read only: a step is recorded by the command
  * `compose release` and by Compose itself. Absent in remote mode. A record that cannot be read answers 503, never an empty list.
@@ -33,7 +34,8 @@ export function attachReleaseRecord(app, { remote = false, identity = runningIde
     res.set('Cache-Control', 'private, no-store');
     const { root, id } = req.workspace ?? {};
     if (!root || !id || req.get('X-Compose-Workspace-Id') !== id) return res.status(409).json({ error: OTHER_PROJECT });
-    try { return res.json({ workspaceId: id, ...readReleaseRecord(root, { running: identity(), workspace: id }) }); } catch (error) {
+    const destinations = req.query.destinations === '1';
+    try { return res.json({ workspaceId: id, ...readReleaseRecord(root, { running: identity(), workspace: id, destinations }) }); } catch (error) {
       if (error.code === 'WORKSPACE_CHANGED') return res.status(409).json({ error: OTHER_PROJECT });
       console.warn(`[releases] ${UNREADABLE} ${error.message}`);
       return res.status(503).json({ unavailable: true, error: UNREADABLE });

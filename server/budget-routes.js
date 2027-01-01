@@ -7,6 +7,9 @@
  *   DELETE /api/lifecycle/budget/ceiling       take it away, `revision` as above
  */
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
+import { notEnded, recordOfFeature, withFeatureRecord } from '../lib/build-record.js';
+import { buildStateView } from '../lib/build-stop.js';
 import { isFeatureCode } from '../lib/feature-code.js';
 import { isKnownFeature } from '../lib/known-feature.js';
 import { reachedLimits, readFeatureBudget, removeCeiling, setCeiling } from '../lib/feature-budget.js';
@@ -19,6 +22,18 @@ const UNREADABLE = 'The budget of this feature cannot be read. The terminal wher
 const LIMITS_UNREADABLE = 'The limits of the features cannot be read. The terminal where Compose runs shows the reason.';
 const NOT_WRITTEN = 'This was not saved. What was set before still applies. The terminal where Compose runs shows the reason.';
 const NOT_BY_PHONE = 'The limit of a feature can be changed only on the computer Compose runs on.';
+
+/**
+ * The build of this feature as Builds shows it, or null. A paused run with an open stop is not one that can go on, and a run
+ * whose program is gone is not at work. Paths and process details stay here.
+ */
+function attemptOf(record, dataDir) {
+  const view = buildStateView(record, dataDir);
+  if (!view || !notEnded(view)) return null;
+  const text = v => typeof v === 'string' && v.trim() ? v : null;
+  return { flowId: text(view.flowId), mode: text(view.mode) ?? 'feature',
+    status: text(view.status), startedAt: text(view.startedAt) };
+}
 
 function refusal(status, error) {
   return Object.assign(new Error(error), { status });
@@ -43,7 +58,11 @@ function requireChange(req, store, root) {
  */
 export function attachBudgetRoutes(app, { store, projectRoot, settingsStore, broadcastMessage }) {
   const composeDir = path.join(projectRoot, '.compose');
-  const read = (featureCode) => readFeatureBudget(projectRoot, featureCode, settingsStore?.get());
+  const dataDir = path.join(composeDir, 'data');
+  const read = featureCode => ({
+    ...readFeatureBudget(projectRoot, featureCode, settingsStore?.get()),
+    attempt: attemptOf(recordOfFeature(dataDir, featureCode), dataDir),
+  });
 
   /** The budget as it is now, to every open page too: after a refusal the page shows what somebody else set. */
   const tell = (featureCode) => {
@@ -55,7 +74,9 @@ export function attachBudgetRoutes(app, { store, projectRoot, settingsStore, bro
   const refuse = (res, err, featureCode) => {
     if (err.status) return res.status(err.status).json({ error: err.message });
     if (err.code === 'CeilingAmountInvalid') return res.status(400).json({ error: err.message, code: err.code });
-    if (err.code === 'CeilingChanged') return res.status(409).json({ error: err.message, code: err.code, budget: tell(featureCode) });
+    if (err.code === 'CeilingChanged' || err.code === 'BudgetAttemptChanged') {
+      return res.status(409).json({ error: err.message, code: err.code, budget: tell(featureCode) });
+    }
     console.error(`[budget] WARNING the limit of ${featureCode} was not saved: ${err.message}`);
     return res.status(500).json({ error: NOT_WRITTEN });
   };
@@ -64,7 +85,15 @@ export function attachBudgetRoutes(app, { store, projectRoot, settingsStore, bro
     let seen;
     try {
       seen = requireChange(req, store, projectRoot);
-      change(seen, req.body);
+      // Omitted and explicit null both mean no active build was observed.
+      // Compare under lock so an old client cannot silently follow a new run.
+      withFeatureRecord(dataDir, seen.featureCode, record => {
+        if (!isDeepStrictEqual(req.body.expectedAttempt ?? null, attemptOf(record, dataDir))) {
+          throw Object.assign(new Error('The build changed. Nothing was saved. Review the current build before changing its limit.'),
+            { code: 'BudgetAttemptChanged' });
+        }
+        change(seen, req.body);
+      });
     } catch (err) { return refuse(res, err, seen?.featureCode); }
     return res.json(tell(seen.featureCode));
   };

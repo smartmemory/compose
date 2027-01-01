@@ -8,11 +8,16 @@ const branchName = value => typeof value === 'string' && /^[a-z0-9][a-z0-9._+/-]
 function history(events, row, asOf) {
   const places = [];
   const latest = new Map();
-  for (const e of events) {
-    if (e.label !== row.placement.label || e.mark !== row.job || !outcomes.has(e.event)) continue;
-    if (typeof e.path !== 'string' || !e.path.startsWith('/') || !Number.isFinite(e.at) || e.at <= 0 || e.at * 1000 > asOf) continue;
+  const finish = Date.parse(row.placement.finishedAt);
+  const matching = events.filter(e => e.label === row.placement.label && e.mark === row.job && outcomes.has(e.event) &&
+    typeof e.path === 'string' && e.path.startsWith('/') && Number.isFinite(e.at) && e.at > 0 && e.at * 1000 <= asOf);
+  for (const e of matching.sort((a, b) => a.at - b.at)) {
     const at = new Date(e.at * 1000).toISOString();
     if (e.event === 'created') {
+      // Cleanup may follow the result. A new checkout cannot belong to a
+      // finished job, and its later cleanup must not update a reused path.
+      latest.delete(e.path);
+      if (Number.isFinite(finish) && e.at * 1000 > finish) continue;
       const folder = shortFolder(e.path);
       if (!folder || folder.length > 240) continue;
       const place = { folder, createdAt: at, last: e.event, at };

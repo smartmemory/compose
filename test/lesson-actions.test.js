@@ -1,41 +1,15 @@
 // COMP-ROOM-LEARNING, rows B-LD, B-LE, B-LO, B-LG, 066: a person's proposal, decision, review and withdrawal through Compose.
 import test from 'node:test';
+import { serve } from './helpers/lesson-server.js';
 import assert from 'node:assert/strict';
-import express from 'express';
 import { execFileSync } from 'node:child_process';
-import { once } from 'node:events';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { projectLessonEvidence } from '../lib/lesson-evidence.js';
-import { attachLessonEvidence } from '../server/lesson-evidence.js';
 import { reviewStore, tooOld } from './helpers/lesson-review.js';
 
 const day = (offset) => { const d = new Date(Date.now() + offset * 86_400_000); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-'); };
-
-/** The real route over `root`, as the desktop's token calls it. */
-async function serve(t, root, env = {}) {
-  const before = { ...process.env };
-  Object.assign(process.env, { COMPOSE_API_TOKEN: 'test-token', ...env });
-  const app = express();
-  app.use(express.json());
-  app.use((req, res, next) => { req.workspace = { id: 'test-history', root }; next(); });
-  attachLessonEvidence(app);
-  const server = app.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  t.after(() => {
-    server.closeAllConnections(); server.close();
-    for (const key of ['COMPOSE_API_TOKEN', ...Object.keys(env)]) if (before[key] === undefined) delete process.env[key]; else process.env[key] = before[key];
-  });
-  const url = `http://127.0.0.1:${server.address().port}/api/process/lessons`;
-  const post = async (body, headers = {}) => {
-    const response = await fetch(url, { method: 'POST', body: JSON.stringify(body),
-      headers: { 'Content-Type': 'application/json', 'X-Compose-Workspace-Id': 'test-history', 'x-compose-token': 'test-token', ...headers } });
-    return { status: response.status, body: await response.json() };
-  };
-  const read = async () => (await fetch(url, { headers: { 'X-Compose-Workspace-Id': 'test-history' } })).json();
-  return { post, read };
-}
 
 test('proposal, decision, review and withdrawal are separate records a person makes in order', { timeout: 60000, skip: tooOld }, async (t) => {
   const s = reviewStore();

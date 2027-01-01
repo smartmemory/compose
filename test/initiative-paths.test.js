@@ -85,6 +85,18 @@ test('an unrecorded prerequisite holds the start; one before a later slice does 
   assert.match(JSON.stringify(entry('ROPE-1').later), /the rope is tested/);
 });
 
+test('a hold in the work list is named and leaves every start answer as it was; a config hold still blocks', async () => {
+  const held = (await readingOf(changed((w) => { w.home['ops/queues/product-units.json'] = { units: { 'ROPE-1': { title: 'Rope', state: 'held' } } }; }))).doc;
+  assert.deepEqual(entry('ROPE-1', held).holds.map((h) => h.from), ['queue']);
+  const starts = (d) => Object.fromEntries(Object.entries(d.entries).map(([code, e]) => [code, [e.start.answer, ...e.start.reasons.map((r) => r.text)]]));
+  assert.equal(entry('ROPE-1').start.answer, 'candidate');
+  assert.deepEqual(starts(held), starts(doc));
+  assert.deepEqual(held.together.sets, doc.together.sets);
+  const stopped = (await readingOf(changed((w, cfg) => { (cfg.holds ??= []).push({ entry: 'ROPE-1', what: 'Region list', quote: 'wait', evidence: 'r.md:1' }); }))).doc;
+  assert.deepEqual(entry('ROPE-1', stopped).holds.map((h) => h.from), ['config']);
+  assert.equal(entry('ROPE-1', stopped).start.answer, 'blocked');
+});
+
 test('a blocker says when it bites: the start, the first step inside a slice, or a later slice only', async () => {
   const { doc: d } = await readingOf(changed((w, cfg) => {
     cfg.unrecorded_prerequisites = [
@@ -141,13 +153,13 @@ test('running work with an unknown scope means nothing is confirmed together', a
   assert.deepEqual(d.together.sets, []);
   assert.deepEqual(d.together.runningUnknown, ['TIDE-1']);
   assert.equal(entry('DOCK-1', d).start.answer, 'not_confirmed');
-  assert.match(reasons('DOCK-1', d), /Running TIDE-1 has an unknown file scope/);
+  assert.match(reasons('DOCK-1', d), /TIDE-1 is in progress and its file scope is unknown/);
 });
 
 test('an unknown or overlapping file scope, a hold and an open owner decision each block a start with their reason', () => {
   assert.match(reasons('PIER-1'), /no ## Files list/);
   assert.match(reasons('MOLE-1'), /1 of 2 listed paths not repo-qualified/);
-  assert.match(reasons('SILT-1'), /Shares .* with running TIDE-1/);
+  assert.match(reasons('SILT-1'), /Shares .* with TIDE-1, which is in progress/);
   assert.match(reasons('CRANE-1'), /build hold/);
   assert.match(reasons('WICK-1'), /owner decision needed/);
   for (const code of ['PIER-1', 'MOLE-1', 'SILT-1', 'CRANE-1', 'WICK-1']) assert.notEqual(entry(code).start.answer, 'candidate', code);

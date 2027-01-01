@@ -109,6 +109,20 @@ test('E-1: a build without a test run and without a commit says both, claims nei
   assertSays(p, run, ['No test ran in this build.', 'This build made no commit.', 'The feature remains open because this build delivered no changes.']);
 });
 
+test('an ordinary build moves the written plan and its matching row to complete', OPTS, async (t) => {
+  const original = ['# Roadmap', '', '## Phase 1', '### RD-15', '**Status:** PLANNED · keep this note',
+    '', '| # | Code | Description | Status |', '|---|---|---|---|', '| 1 | RD-15 | A check | PLANNED |', ''].join('\n');
+  const p = setup(t, 'RD-15', ['check'], { ...sumTest, 'ROADMAP.md': original });
+  const run = await p.completed('RD-15', { check(dir) {
+    assert.equal(p.status('RD-15'), 'IN_PROGRESS');
+    repair(dir);
+  } });
+  assertMerged(p, run);
+  assertTested(run);
+  assert.equal(p.status('RD-15'), 'COMPLETE');
+  assert.equal(read(p.dir, 'ROADMAP.md'), original.replaceAll('PLANNED', 'COMPLETE'));
+});
+
 test('E-1: a commit the agent made itself is on the branch, and the record names the merged commit', OPTS, async (t) => {
   const p = setup(t, 'RD-5', ['check'], sumTest);
   const run = await p.completed('RD-5', { check(dir) { repair(dir); git(dir, 'add', '-A'); git(dir, 'commit', '-qm', 'RD-5: the sum adds'); } });

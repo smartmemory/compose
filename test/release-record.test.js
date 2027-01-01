@@ -22,7 +22,7 @@ import { listed } from './helpers/work-review-fixture.js';
 const contract = JSON.parse(readFileSync('docs/features/COMP-ROOM-REVIEW/release-record-contract.json', 'utf8'));
 const ajv = new Ajv({ allErrors: true, allowUnionTypes: true }); addFormats(ajv); ajv.addSchema(contract);
 const meets = (part, body) => { const check = ajv.getSchema(`${contract.$id}#/definitions/${part}`); assert.ok(check(body), JSON.stringify(check.errors)); return body; };
-const NAMES = ['reviewed', 'checks', 'merged', 'packed', 'installed', 'served', 'deployed', 'read_back', 'rolled_back'];
+const NAMES = ['reviewed', 'checks', 'merged', 'packed', 'published', 'installed', 'served', 'deployed', 'read_back', 'rolled_back'];
 const read = (root, running = null) => { const answer = readReleaseRecord(root, { running }); meets('record', { workspaceId: 'ws', ...answer }); return answer; };
 const states = (version) => Object.fromEntries(version.steps.map((s) => [s.step, s.state]));
 const step = (version, name) => version.steps.find((s) => s.step === name);
@@ -184,6 +184,24 @@ test('A07-X5: the package of a project without the stamp names its commit when i
   assert.deepEqual([built.commit, built.uncommitted], [commit, null], 'nobody knows what a built file was made from');
   writeFileSync(join(p.root, 'index.js'), 'changed');
   assert.equal(packed().commit, null, 'files of no commit name none');
+});
+
+test('an unstamped package cannot claim the checkout when a declared tracked file is missing', t => {
+  const p = releaseProject(t);
+  p.commit('one');
+  writeFileSync(join(p.root, 'package.json'), JSON.stringify({ name: 'plain', version: '1.0.0', files: ['index.js', 'lib/'] }));
+  p.run('git', ['add', '-A']);
+  p.run('git', ['commit', '-q', '-m', 'plain']);
+  const stage = join(p.dir, 'package');
+  mkdirSync(stage);
+  for (const filename of ['index.js', 'package.json']) {
+    writeFileSync(join(stage, filename), readFileSync(join(p.root, filename)));
+  }
+  const archive = join(p.dir, 'partial.tgz');
+  p.run('tar', ['-czf', archive, '-C', p.dir, 'package']);
+  const item = packageFileIdentity(archive, { project: p.root });
+  assert.equal(item.commit, null);
+  assert.equal(item.uncommitted, null);
 });
 
 test('C5-A11-1: a package of a later commit is not recorded as the commit the checkout stands on, and its commit is named once known', (t) => {

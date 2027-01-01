@@ -1,7 +1,10 @@
 // Review one exact, host-bound launcher proposal. A lost reply is checked against
 // the server's start ledger instead of resubmitting a new request.
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import StartDetails, { EARLIER } from '../../StartDetails.jsx';
 import LaunchReview from '../../LaunchReview.jsx';
+import { OriginalExecutorCheck, VerifiedWorker } from '../../ReviewedStart.jsx';
+import { approvedResult, noteLink } from '../../../lib/reviewedStart.js';
 import { NotRunning, StopStart } from '../../StartedJobs.jsx';
 import { whyWords } from '../../../lib/sourceWords.js';
 import { useEscapeBack } from '../../../lib/useEscapeBack.js';
@@ -26,7 +29,8 @@ import { post, useCommand } from './useRoadmapCommand.js';
 import { done, stamp, label } from './model.js';
 
 /** `over` = this start is proven not to run any more, or a new try followed it. `running` = its job was seen at work. `unsure` = no trace of it, and a person may say so. */
-export function Receipt({ receipt, over, running, unsure, onStopped }) {
+export function Receipt({ workspace, receipt, over, running, unsure, onStopped, onChecked, stale, onInspect }) {
+  // A stale receipt only holds the open details in place. It claims and offers nothing else.
   return (
     <div role="status">
       <b>
@@ -34,16 +38,21 @@ export function Receipt({ receipt, over, running, unsure, onStopped }) {
       </b>{' '}
       {receipt.job} · {stamp(receipt.at)}
       <small> · Request {receipt.request}</small>
+      <StartDetails workspace={workspace} receipt={receipt} stale={stale} onOpenChange={onInspect} />
+      {stale && <p className="rr-warn">{EARLIER}</p>}
       {receipt.reason && <p>{receipt.reason}</p>}
       {over && <p>{over}</p>}
       {running && <p>{running}</p>}
       {running && <StopStart request={receipt.request} unit={receipt.unit} onStopped={onStopped} />}
-      {!over && !running && receipt.state === 'pending' && (
+      {!stale && !over && !running && receipt.state === 'pending' && (
         <p className="rr-warn">Outcome unconfirmed. Check the existing job before any new launch.</p>
       )}
-      {!over && !running && unsure && <NotRunning request={receipt.request} unit={receipt.unit} onSaid={onStopped} />}
-      {!over && !running && receipt.state === 'accepted' && (
-        <p>Launcher accepted the request. The exact execution attempt is still unverified.</p>
+      {!stale && !over && <OriginalExecutorCheck workspace={workspace} receipt={receipt} onAnswer={onChecked} />}
+      {!stale && !over && !running && unsure && !receipt.reviewedStart && <NotRunning request={receipt.request} unit={receipt.unit} onSaid={onStopped} />}
+      {!stale && !over && !running && receipt.state === 'accepted' && (
+        <p>Launcher accepted the request. {receipt.reviewedStart && receipt.executionVerified
+          ? <VerifiedWorker workspace={workspace} receipt={receipt} />
+          : 'The exact execution attempt is still unverified.'}</p>
       )}
     </div>
   );
@@ -54,6 +63,21 @@ export function LaunchControl({ row, data, index, observations, handoffs, go }) 
   const live = useExecution(data.workspace);
   const room = startBound(live.slots);
   const [state, run, clear] = useCommand();
+  // The receipt whose details are open. A failed reading must not remove the dialog that is being read.
+  const [inspected, setInspected] = useState(null);
+  const checkButton = React.useRef(null);
+  const wasInspecting = React.useRef(false);
+  useEffect(() => {
+    // If the receipt vanished, there is no longer an opener to focus.
+    if (wasInspecting.current && !inspected && document.activeElement === document.body) {
+      checkButton.current?.focus();
+    }
+    wasInspecting.current = Boolean(inspected);
+  }, [inspected]);
+  // Do not let an earlier connection error contradict a confirmed receipt or dismiss a newer request's warning.
+  const resolved = state.awaiting && recovery.rows.some(r => r.request === state.awaiting &&
+    ['accepted', 'refused', 'lost'].includes(r.state));
+  useEffect(() => { if (resolved && !state.busy) clear(); }, [resolved, state.busy, clear]);
   useEscapeBack(Boolean(state.words), () => { if (!state.busy) clear(); }); // as Cancel
   const { reading } = live;
   const links = executionLinks(data, handoffs, reading?.entries, reading?.disputes);
@@ -65,8 +89,12 @@ export function LaunchControl({ row, data, index, observations, handoffs, go }) 
   const receipts = (reading?.receipts ?? []).filter((r) => r.feature === row.id);
   if (state.receipt && !receipts.some((r) => r.request === state.receipt.request)) receipts.unshift(state.receipt);
   const counting = liveReceipts(receipts);
+  // Shown only, never counted: holds and offers come from the current reading.
+  const kept = !reading && !live.refused && inspected?.workspace === data.workspace && inspected.feature === row.id &&
+    !receipts.some((r) => r.request === inspected.receipt.request) ? inspected.receipt : null;
   const over = (r) => r.state === 'refused' ? null
     : !counting.includes(r) ? 'A new try followed this start.'
+    : r.jobResult || r.jobResultUnavailable ? null
     : settled.has(r.request) ? overWords(reading?.outcomes?.[r.request], entries, r.request) : null;
   const running = (r) => reading?.outcomes?.[r.request]?.state === 'running' && counting.includes(r) ? outcomeWords(reading.outcomes[r.request]) : null;
   const open = row.depends_on.filter((id) => !index.byId.has(id) || !done(index.byId.get(id)));
@@ -101,17 +129,19 @@ export function LaunchControl({ row, data, index, observations, handoffs, go }) 
     });
   const start = () =>
     run(async () => {
-      const item = recovery.remember(state.approved);
+      const item = recovery.remember({ ...state.approved, reviewedStart: Boolean(state.words?.capacity) });
       try {
         const receipt = await post(data.workspace, 'roadmap/execution/start', state.approved);
         if (receipt?.request !== item.request || receipt.unit !== item.unit || receipt.feature !== item.feature ||
             !['accepted','refused'].includes(receipt.state)) throw Error('Check launch receipt');
+        if (state.words?.capacity && !approvedResult(receipt, state.approved)) throw Error('Check launch receipt');
+        if (receipt.planLinkPending) noteLink(item.workspace, item.request, true);
         recovery.clear(item);
         return { receipt };
       } catch (error) {
         if (error.notSubmitted) recovery.clear(item);
         else recovery.check(item);
-        return { error:error.message, nothing:error.notSubmitted };
+        return { error:error.message, nothing:error.notSubmitted, awaiting: !error.notSubmitted && item?.request };
       } finally {
         live.refresh();
         observations.refresh();
@@ -122,6 +152,7 @@ export function LaunchControl({ row, data, index, observations, handoffs, go }) 
       <div className="rr-line rr-between">
         <h3>Start a filed unit</h3>
         <button
+          ref={checkButton}
           onClick={() => {
             live.refresh();
             observations.refresh();
@@ -135,10 +166,13 @@ export function LaunchControl({ row, data, index, observations, handoffs, go }) 
       </div>
       <small data-testid="launch-room">{startWords(room, MORE_JOBS)} {besideWords(room)}</small>
       <LaunchRecovery recovery={recovery} onDismiss={live.refresh} settled={reading?.settled} outcomes={reading?.outcomes} entries={reading?.entries} />
-      {receipts.filter(r => !recovery.rows.some(item => item.request === r.request)).map((receipt) => (
-        <Receipt key={receipt.request} receipt={receipt} over={over(receipt)} running={running(receipt)}
+      {[...receipts, ...(kept ? [kept] : [])].filter(r => !recovery.rows.some(item => item.request === r.request)).map((receipt) => (
+        <Receipt key={receipt.request} workspace={data.workspace} receipt={receipt} over={receipt === kept ? null : over(receipt)} running={receipt === kept ? null : running(receipt)}
           unsure={counting.includes(receipt) && reading?.outcomes?.[receipt.request]?.canGiveUp}
-          onStopped={() => { live.refresh(); observations.refresh(); }} />
+          onStopped={() => { live.refresh(); observations.refresh(); }}
+          onChecked={() => { live.refresh(); observations.refresh(); }}
+          stale={receipt === kept}
+          onInspect={(open) => setInspected(open ? { workspace: data.workspace, feature: row.id, receipt } : null)} />
       ))}
       {disputed.map((d) => (
         <div key={d.id} className="rr-warn">
@@ -164,7 +198,8 @@ export function LaunchControl({ row, data, index, observations, handoffs, go }) 
           <small>
             Target {state.words.cwd} · Report {state.words.report}
           </small>
-          {state.words.retry && <p>This is try {state.words.retry.attempt}. The last start does not run any more. Its job and report stay.
+          {state.words.retry?.end === 'refused' && <p className="break-all">The executor refused request {state.words.retry.of} before work started. This retry needs its own approval.</p>}
+          {state.words.retry && state.words.retry.end !== 'refused' && <p>This is try {state.words.retry.attempt}. The last start does not run any more. Its job and report stay.
             {state.words.retry.handedIn && ' It handed in a result: look at that first.'}</p>}
           <LaunchReview words={state.words} />
           <small>
@@ -195,7 +230,7 @@ export function LaunchControl({ row, data, index, observations, handoffs, go }) 
           {entries.map((e) => {
             const atWork = live.busy.find((j) => j.session === e.lane);
             const why =
-              (recovery.held(e.id, e.retry) && 'Check the original request first') ||
+              recovery.holdReason(e.id, e.retry) ||
               entryHold(e, row.id, links) ||
               (counting.some((r) => !settled.has(r.request) && (r.state === 'pending' || (r.unit === e.id && r.state === 'accepted'))) &&
                 'Check existing launch') ||

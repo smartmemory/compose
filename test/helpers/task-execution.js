@@ -9,10 +9,10 @@ const put = (file, value) => {
 };
 const lines = rows => rows.map(r => JSON.stringify(r) + '\n').join('');
 
-export function attemptFiles(root, trees, unit = 'TEST-EXPORT-1', { unfinished } = {}) {
+export function attemptFiles(root, trees, unit = 'TEST-EXPORT-1', { unfinished, asOf = Date.now() } = {}) {
   const workspace = basename(root), step = 'export', run = 'test-run';
   const scope = { workspace, project: workspace, code: 'SHIP-1', version: 1, wave: 'TEST-WAVE', step, run, responsible: 'owner' };
-  const started = Math.floor(Date.now() / 1000) - 500;
+  const started = Math.floor(asOf / 1000) - 500;
   const events = [], attempts = [];
   const jobs = [];
   put(join(root, 'docs/ROADMAP.md'), '### SHIP-1 — Send reports\n**Status:** PLANNED\n');

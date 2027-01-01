@@ -80,12 +80,16 @@ describe('COMP-UI-GATES-IN-DRAWER-1: gate resolving in the alert drawer', () => 
     }
   });
 
-  it('kill needs a reason: the drawer submit is disabled until one is typed, and nothing is sent', () => {
-    render(<Drawer row={drawerRow()} />);
-    fireEvent.click(screen.getByTestId('gate-kill'));
-    expect(screen.getByTestId('gate-submit').disabled).toBe(true);
-    fireEvent.click(screen.getByTestId('gate-submit'));
-    expect(sent).toEqual([]);
+  it('kill and revise need a reason: the drawer submit is disabled until one is typed, and nothing is sent', () => {
+    for (const opener of ['gate-kill', 'gate-revise']) {
+      render(<Drawer row={drawerRow()} />);
+      fireEvent.click(screen.getByTestId(opener));
+      expect(screen.getByTestId('gate-submit').disabled, opener).toBe(true);
+      fireEvent.click(screen.getByTestId('gate-submit'));
+      fireEvent.keyDown(screen.getByTestId('gate-comment'), { key: 'Enter' });
+      expect(sent, opener).toEqual([]);
+      cleanup();
+    }
   });
 
   it('a failed resolve says so in the row and keeps the controls', async () => {

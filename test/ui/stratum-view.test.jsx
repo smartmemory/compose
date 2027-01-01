@@ -137,8 +137,9 @@ describe('Stratum New pipeline pane', () => {
     const client = clientWith(vi.fn(async (name) => ({ ok: true, name, created: true })));
     render(<StratumView client={client} />);
     await openPane();
-    fireEvent.change(screen.getByTestId('builder-save-name'), { target: { value: 'quick' } });
     fireEvent.click(screen.getByRole('button', { name: 'New' }));
+    expect(screen.getByTestId('builder-save').disabled).toBe(true);
+    fireEvent.change(screen.getByTestId('builder-save-name'), { target: { value: 'quick' } });
     fireEvent.click(screen.getByRole('button', { name: 'add set step' })); // an edit: FlowBuilder exports it 400 ms later
     fireEvent.click(screen.getByTestId('builder-save')); // well inside the 400 ms debounce
     await waitFor(() => expect(client.saveSpec).toHaveBeenCalledTimes(1), { timeout: 3000 });
@@ -150,8 +151,9 @@ describe('Stratum New pipeline pane', () => {
     const client = clientWith(vi.fn(async (name) => ({ ok: true, name, created: true })));
     render(<StratumView client={client} />);
     await openPane();
-    fireEvent.change(screen.getByTestId('builder-save-name'), { target: { value: 'renamed' } });
     fireEvent.click(screen.getByRole('button', { name: 'New' }));
+    expect(screen.getByTestId('builder-save').disabled).toBe(true);
+    fireEvent.change(screen.getByTestId('builder-save-name'), { target: { value: 'renamed' } });
     fireEvent.click(screen.getByRole('button', { name: 'add set step' }));
     const field = await screen.findByLabelText('field id', {}, { timeout: 3000 });
     field.focus();
@@ -167,8 +169,9 @@ describe('Stratum New pipeline pane', () => {
     const client = clientWith(vi.fn(async (name) => ({ ok: true, name, created: true })));
     render(<StratumView client={client} />);
     await openPane();
-    fireEvent.change(screen.getByTestId('builder-save-name'), { target: { value: 'kbd' } });
     fireEvent.click(screen.getByRole('button', { name: 'New' }));
+    expect(screen.getByTestId('builder-save').disabled).toBe(true);
+    fireEvent.change(screen.getByTestId('builder-save-name'), { target: { value: 'kbd' } });
     fireEvent.click(screen.getByRole('button', { name: 'add set step' }));
     const field = await screen.findByLabelText('field id', {}, { timeout: 3000 });
     field.focus();

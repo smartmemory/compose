@@ -8,6 +8,7 @@ import '@cadence/ui/styles.css';
 import { createCadenceDataClient, ownerAsksClient, readyUnitsClient } from '../../lib/clients/cadence.js';
 import { useNavigation } from '@/lib/navigation.jsx';
 import FleetJobs from './FleetJobs.jsx';
+import { fleetSeatClient } from './fleetSeatJobs.jsx';
 import StartedJobs from '../StartedJobs.jsx';
 import FleetPanels, { FleetSkeleton } from './FleetPanels.jsx';
 import { oldFleetAt, readerUp } from './fleetLogic.js';
@@ -78,7 +79,7 @@ function LegacyFleet({ fleet }) {
 
 /** The Cadence-fed Fleet. `client` is injectable for tests. */
 export function CadenceFleet({ client, focus, fleet }) {
-  const dataClient = useMemo(() => client ?? createCadenceDataClient(), [client]);
+  const dataClient = useMemo(() => fleetSeatClient(client ?? createCadenceDataClient()), [client]);
   const asksClient = useMemo(() => ownerAsksClient(dataClient), [dataClient]);
   const readyClient = useMemo(() => readyUnitsClient(dataClient), [dataClient]);
   const navigation = useNavigation();
@@ -132,7 +133,7 @@ export function CadenceFleet({ client, focus, fleet }) {
           <div className="px-3 pb-3 [&>*]:mb-2 [&>*]:break-inside-avoid" style={{ columnWidth: '360px', columnGap: '0.5rem' }} data-testid="fleet-cards">
             <DataClientProvider client={asksClient}><OwnerAsks selected={sel.ask ?? null} onOpenUnit={onOpenUnit} /></DataClientProvider>
             <SessionsPanel selected={sel.session ?? null} seat={sel.seat ?? null} />
-            <FleetJobs selected={sel.job ?? null} session={sel.session ?? null} fleet={fleet} onClear={() => setSel({})} />
+            <FleetJobs selected={sel.job ?? null} session={sel.session ?? null} seat={sel.seat ?? null} fleet={fleet} onClear={() => setSel({})} />
             <GatePanel />
             <DataClientProvider client={readyClient}><ReadyUnits onOpenUnit={onOpenUnit} /></DataClientProvider>
             <VitalsPanel onOpenUnit={onOpenUnit} />

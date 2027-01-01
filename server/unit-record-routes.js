@@ -53,20 +53,29 @@ export async function readStampRows({ queuesDir, queuesExpected = () => true, ex
   const files = queueSources(queuesDir, names, extra);
   const identities = queueIdentities();
   const faults = [];
+  const broken = new Set(); // lanes whose file could not be read, in whole or in part
+  let read = 0; // lane files that gave their rows
+  const fault = (lane, words) => { broken.add(lane); faults.push(words); };
+  const entries = []; // every row read, kept so a repeated id can be read in the lane that was chosen
   for (const [lane, path, source, setting] of files) {
     let doc;
-    try { doc = JSON.parse(await readFile(path, 'utf8')); } catch (e) { faults.push(e?.code === 'ENOENT' && setting ? listNotFound(lane, setting) : `${lane}: ${e instanceof SyntaxError ? 'not JSON' : why(e)}`); continue; }
+    try { doc = JSON.parse(await readFile(path, 'utf8')); } catch (e) { fault(lane, e?.code === 'ENOENT' && setting ? listNotFound(lane, setting) : `${lane}: ${e instanceof SyntaxError ? 'not JSON' : why(e)}`); continue; }
     const { rows, skipped, error } = laneRows(doc);
-    if (error) { faults.push(`${lane}: ${error}`); continue; }
+    if (error) { fault(lane, `${lane}: ${error}`); continue; }
+    read++;
     if (doc.units && !Array.isArray(doc.units) &&
         Object.entries(doc.units).some(([id, row]) => row?.id != null && row.id !== id))
-      faults.push(lane + ': inconsistent unit identity');
-    if (skipped || rows.some(r => r.id == null || !String(r.id).trim())) faults.push(lane + ': missing unit identity');
-    for (const row of rows) if (row.id != null) identities.add(String(row.id), { row, lane, source });
+      fault(lane, lane + ': inconsistent unit identity');
+    if (skipped || rows.some(r => r.id == null || !String(r.id).trim())) fault(lane, lane + ': missing unit identity');
+    for (const row of rows) if (row.id != null) {
+      identities.add(String(row.id), { row, lane, source });
+      entries.push({ id: String(row.id), row, lane });
+    }
   }
   const disputes = identities.report();
   faults.push(...disputes.map(repeatedWords));
-  return { byId: identities.byId, faults, disputes };
+  const inLane = (id, lane) => entries.filter((e) => e.id === id && e.lane === lane).map((e) => e.row);
+  return { byId: identities.byId, faults, disputes, inLane, broken: [...broken], read };
 }
 
 /** The ledger parsed once per (mtime, size); `{entries}` or throws. */
@@ -157,18 +166,30 @@ async function leg(sources, name, fn, fallback) {
   try { const v = await fn(); sources[name] = sources[name] ?? 'ok'; return v; } catch (e) { sources[name] = why(e); return fallback; }
 }
 
-export async function loadUnitRecord(id, { unitsDir, claimsDir, stamps, landFile, ledger, now, programs }) {
+export async function loadUnitRecord(id, { unitsDir, claimsDir, stamps, landFile, ledger, now, programs, lane: chosen = null }) {
   const sources = {};
   let filed = null; // the lanes of an id that is filed more than once
+  let stampLanes = null; // the lanes whose stamp file did not read
   let stateOfUnit = null; // the state of another unit, for the ones this unit waits on
+  let chosenRow = null; // the one entry of a repeated id in the chosen lane
+  let otherLane = null; // where a once-filed id stands when that is not the chosen lane
   const stamp = await leg(sources, 'stamps', async () => {
     const e = await stamps(); if (!e.value) throw new Error(e.error ?? 'stamps unavailable');
-    if (e.value.faults.length) sources.stamps = `partial (${e.value.faults.join('; ').slice(0, 200)})`;
+    // A repeated id is not a failed read: the files were read, and the record says how often the work is filed.
+    const repeated = new Set(e.value.disputes?.map(repeatedWords));
+    const faults = e.value.faults.filter((f) => !repeated.has(f));
+    if (faults.length) {
+      sources.stamps = `${e.value.read === 0 ? 'unreadable' : 'partial'} (${faults.join('; ').slice(0, 200)})`;
+      stampLanes = e.value.broken;
+    }
     const conflict = e.value.disputes?.find(entry => entry.id === id);
     stateOfUnit = (other) => (e.value.disputes?.some((d) => d.id === other) ? 'filed more than once' : e.value.byId.get(other)?.row?.state ?? null);
     if (conflict) filed = conflict.occurrences.map((r) => r.lane);
-    if (conflict) sources.stamps = 'Disputed unit identity in ' + conflict.occurrences.map(r=>r.lane).join(', ');
-    return e.value.byId.get(id) ?? null;
+    const own = conflict && chosen ? e.value.inLane(id, chosen) : [];
+    if (own.length === 1) chosenRow = own[0];
+    const found = e.value.byId.get(id) ?? null;
+    if (found && chosen && found.lane !== chosen) { otherLane = found.lane; return null; }
+    return found;
   }, null);
   const landRows = await leg(sources, 'land outcomes', async () => parseLandTsv(await readFile(landFile, 'utf8')).filter((r) => r.unit === id), []);
   const folder = await leg(sources, 'unit folder', () => unitFolder(unitsDir, id), null);
@@ -190,9 +211,9 @@ export async function loadUnitRecord(id, { unitsDir, claimsDir, stamps, landFile
     for (const file of files) file.attempts = fileAttempts(file, attempts);
   }
   const ledgerRows = await leg(sources, 'ledger', async () => ledgerEntriesFor(await ledger(), id), []);
-  const known = stamp || filed || folder || landRows.length;
+  const known = stamp || filed || folder || landRows.length || otherLane;
   if (!known) return null;
-  return buildUnitRecord({ id, row: stamp?.row ?? null, lane: stamp?.lane ?? null, filed, landRows, files, jobMetas: metas, wave, ledger: ledgerRows, sources, stateOfUnit, now: now() });
+  return buildUnitRecord({ id, row: stamp?.row ?? null, lane: stamp?.lane ?? null, filed, chosen, chosenRow, otherLane, landRows, files, jobMetas: metas, wave, ledger: ledgerRows, sources, stampLanes, stateOfUnit, now: now() });
 }
 
 /** One record file's text: `{name, kind, size, text, truncated}`, at most `cap` bytes; throws `{status, message}` on a refusal. */
@@ -261,7 +282,8 @@ export function attachUnitRecordRoutes(app, {
   app.get(UNIT_RECORD_ROUTE, async (req, res) => {
     if (!checked(req, res)) return;
     try {
-      const record = await loadUnitRecord(req.params.id, deps);
+      const lane = typeof req.query.lane === 'string' && req.query.lane ? req.query.lane : null;
+      const record = await loadUnitRecord(req.params.id, { ...deps, lane });
       res.set('cache-control', 'no-store');
       if (!record) return res.status(404).json({ error: `unknown unit: no stamp row, unit folder or land row for ${req.params.id}` });
       res.json(record);

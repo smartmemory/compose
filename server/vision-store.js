@@ -7,7 +7,9 @@
  */
 
 import { REPLACED_REVIEW, supersession } from '../lib/gate-supersession.js';
-import { itemTitle } from '../lib/item-record.js';
+import { designCode } from '../lib/design-gate.js';
+import { soleFeatureItem } from '../lib/vision-writer.js';
+import { itemCode, itemTitle, refuseDescription } from '../lib/item-record.js';
 import { randomUUID } from 'node:crypto';
 import { v4 as uuidv4 } from 'uuid';
 import fs from 'node:fs';
@@ -38,7 +40,7 @@ const LOCK_WAIT_MS = 5000;
 export function sendWriteError(res, err, status) {
   if (err.changedElsewhere) return res.status(409).json({ error: err.message, code: 'VisionStateChanged' });
   const unsaved = err.code === 'VisionStateNotSaved' || err.code === 'VisionStateUnreadable';
-  return res.status(unsaved ? 500 : status).json({ error: err.plain ?? err.message, ...(unsaved ? { code: err.code, detail: err.message } : {}), ...(err.keyUsed && { code: 'RequestKeyUsed' }) });
+  return res.status(unsaved ? 500 : status).json({ error: err.plain ?? err.message, ...(unsaved ? { code: err.code, detail: err.message } : {}), ...(err.keyUsed && { code: 'RequestKeyUsed' }), ...(err.code === 'DescriptionNotText' && { code: err.code }) });
 }
 
 /** Why a new title cannot be taken, or null. An item without a title cannot be found or named again. */
@@ -375,7 +377,7 @@ export class VisionStore {
   /** Create a new vision item. `request`: the key it was asked for with (server/request-key.js), kept so a repeat finds it. */
   createItem({ type, title, description = '', ownDescription, confidence = 0, status = 'planned', phase, position, parentId, files, priority, assignedTo, governance, featureCode, group }, request = null) {
     if (!VALID_TYPES.includes(type)) throw new Error(`Invalid type: ${type}`);
-    if (!title) throw new Error('title required');
+    refuseDescription(description); if (!title) throw new Error('title required');
     if (typeof title !== 'string') throw new Error('title must be a string');
     if (featureCode && typeof featureCode !== 'string') throw new Error('featureCode must be a string');
     if (!VALID_STATUSES.includes(status)) throw new Error(`Invalid status: ${status}`);
@@ -417,7 +419,7 @@ export class VisionStore {
     const item = this.items.get(id);
     if (!item) throw new Error(`Item not found: ${id}`);
 
-    const fault = titleFault(updates.title);
+    refuseDescription(updates.description); const fault = titleFault(updates.title);
     if (fault) throw new Error(fault);
     if (updates.type !== undefined && !VALID_TYPES.includes(updates.type)) {
       throw new Error(`Invalid type: ${updates.type}`);
@@ -542,12 +544,17 @@ export class VisionStore {
     return item;
   }
 
-  /** Delete an item and all its connections and gates.
+  /** Delete an item and all its connections. Its gates stay, marked with the item that was deleted.
    *  Throws when the deletion does not reach disk — reporting success on a
    *  failed save would let a caller believe a record is gone while it is still
    *  on disk to reappear at the next load. */
   deleteItem(id) {
-    if (!this.items.has(id)) throw new Error(`Item not found: ${id}`);
+    const item = this.items.get(id);
+    if (!item) throw new Error(`Item not found: ${id}`);
+    // A design review opened before its item existed is this item's while it alone records the code.
+    const all = [...this.items.values()];
+    const early = gate => !gate.itemId && !gate.deletedItem && designCode(gate) && soleFeatureItem(all, designCode(gate)) === item;
+    const own = [...this.gates.values()].filter(gate => gate.itemId === id || early(gate));
     this.items.delete(id);
 
     // Remove connections referencing this item
@@ -555,10 +562,9 @@ export class VisionStore {
       if (conn.fromId === id || conn.toId === id) this.connections.delete(connId);
     }
 
-    // Remove gates associated with this item
-    for (const [gateId, gate] of this.gates) {
-      if (gate.itemId === id) this.gates.delete(gateId);
-    }
+    // Approvals, waiting or decided, are history: they keep their itemId and say what the deleted item was.
+    const deletedItem = { title: itemTitle(item), type: item.type, featureCode: itemCode(item), deletedAt: new Date().toISOString() };
+    for (const gate of own) gate.deletedItem = deletedItem;
 
     this._commit(`deletion of item ${id}`);
     return { ok: true };
@@ -644,6 +650,16 @@ export class VisionStore {
     gate.artifactSnapshot = gate.artifactSnapshot ?? null;
     this.gates.set(gate.id, gate);
     this._commit(`the new gate ${gate.id}`);
+    return gate;
+  }
+
+  /** Note that the review of a deleted item was verified for an item filed later. What was asked and answered stays. */
+  reuseGate(gateId, itemId) {
+    const gate = this.gates.get(gateId);
+    if (!gate) throw new Error(`Gate not found: ${gateId}`);
+    if (gate.reusedFor?.includes(itemId)) return gate;
+    gate.reusedFor = [...(gate.reusedFor ?? []), itemId];
+    this._commit(`the reuse of gate ${gateId}`);
     return gate;
   }
 

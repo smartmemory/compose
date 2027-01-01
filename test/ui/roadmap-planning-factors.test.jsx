@@ -50,6 +50,14 @@ it('compares effort while keeping recorded factors intact, validates dates and r
   expect(field('Target date').value).toBe('2027-02-04');
   expect(submit.disabled).toBe(true);
   expect(describe(props.row, ['planningFactors'])).toContain('30');
+  // A prerequisite that closes a circle cannot be previewed, and the page names the circle.
+  cleanup();
+  render(<Scenario {...props} row={props.index.byId.get('app:C')} />);
+  change('Find a prerequisite', 'END');
+  fireEvent.click(screen.getByRole('button', { name: /END/ }));
+  change('Reason for change', 'Circle');
+  expect(screen.getByRole('button', { name: 'Preview change' }).disabled).toBe(true);
+  expect(screen.getByText(/C waits for END, END waits for B, B waits for C\./)).toBeTruthy();
 });
 it('uses the same rows for time and step highlights and does not infer times', () => {
   const { row, index } = example();

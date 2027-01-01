@@ -32,6 +32,7 @@ import { homedir } from 'node:os';
 import express from 'express';
 import { createSourceCache, visitMark } from './fleet-routes.js';
 import { NAME_RE, opsStatusDirOf } from './ops-status-routes.js';
+import { leadsOutside } from './page-files.js';
 import { queueSources, laneEvidence } from '../lib/queue-sources.js';
 import { nameOpsFolder, neverHad } from '../lib/ops-setup.js';
 import { opsRootOf } from '../lib/ops-settings.js';
@@ -126,6 +127,8 @@ const readIfExists = async (file) => {
 /** One builder JSON file: `{value, error, asOf, ageS, stale, failed}`; `value` is the parsed file, unchanged. */
 async function readBuilderFile(dir, name, file, label, now) {
   const path = join(dir, name, file);
+  if ([file, 'BUILD-FAILED.txt'].some((f) => leadsOutside(dir, join(name, f), false)))
+    return { value: null, error: `${name}: ${label} is a link to a place outside its folder`, asOf: null, ageS: null, stale: false, failed: null };
   let st;
   try { st = await stat(path); } catch (e) {
     if (e?.code === 'ENOENT') return { value: null, error: `${name}: ${label} not found`, asOf: null, ageS: null, stale: false, failed: null };

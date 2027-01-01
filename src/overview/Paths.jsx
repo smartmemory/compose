@@ -2,6 +2,7 @@ import ExpandVisual from '../components/ExpandVisual.jsx';
 // Focus one recorded dependency graph. The list keeps every prerequisite readable on small screens.
 import React, { useState } from 'react';
 import {
+  ArrowRight,
   CheckCircle2,
   CircleDashed,
   CircleDot,
@@ -16,6 +17,7 @@ import {
 import { layout, statuses } from './model.js';
 import { EffortLinks } from './Links.jsx';
 import { effortGraph } from './links.js';
+import { openDestination } from './destinations.js';
 import { PlanNext } from './PlanNext.jsx';
 import { Initiatives, ScopeChoice } from './Initiatives.jsx';
 
@@ -32,11 +34,20 @@ export function State({ state, iconOnly = false }) {
 
 /** COMP-INITIATIVE-PATHS: the Dependencies page. With no initiative reader (`initiatives` absent) it is the effort view alone. */
 export function Dependencies(props) {
-  if (!props.initiatives) return <PathView {...props} />;
+  const { initiatives, initiative, setInitiative, workspaceId, onNavigate } = props;
+  if (!initiatives && !workspaceId) return <PathView {...props} />;
   return (
     <>
-      <ScopeChoice initiative={props.initiative} setInitiative={props.setInitiative} />
-      {props.initiative ? <Initiatives {...props} /> : <PathView {...props} />}
+      <div className="dependency-sources">
+        {initiatives && <ScopeChoice {...{ initiative, setInitiative }} />}
+        {workspaceId && (
+          <button className="ghost" data-focus="roadmap-paths"
+            onClick={() => openDestination({ view: 'roadmap-map', tab: 'lanes' }, workspaceId, onNavigate)}>
+            Roadmap paths <ArrowRight size={15} />
+          </button>
+        )}
+      </div>
+      {initiatives && initiative ? <Initiatives {...props} /> : <PathView {...props} />}
     </>
   );
 }
@@ -59,7 +70,7 @@ export function PathView({ data, compact = false, focus, choose, open, go, plan,
     return (
       <>
         <p>
-          No dependencies reported. <button onClick={() => go('work')}>Browse work</button>
+          No dependencies reported for efforts. <button onClick={() => go('work')}>Browse work</button>
         </p>
         {draft}
       </>

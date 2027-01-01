@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { availability, capacityFor, capacityLine, CURRENT_MS, readyGroup } from '../src/overview/initiativeAvailability.js';
+import { availability, capacityFor, capacityLine, CURRENT_MS, readyGroup, roomFacts, afterRelease, slotFacts, startBound, startWords, MORE_JOBS } from '../src/overview/initiativeAvailability.js';
 import { choicesFor, lanesOf, resolvePick } from '../src/overview/initiativePick.js';
 
 const NOW = Date.parse('2030-01-01T12:00:00Z');
@@ -264,4 +264,24 @@ test('shared steps count once and stay traceable to both initiatives', async () 
   assert.equal(row.unique, 3);
   assert.deepEqual(row.shared, ['B-1']);
   assert.equal(lanesOf(doc, trees).lanes.flatMap(l => l.steps).length, 3);
+});
+
+test('a full detached Claude pool says nothing about a Codex or unidentified seat', () => {
+  const data = room({ slotScope: 'detached-claude', active: 4, agents: [1, 2, 3, 4], seats: [
+    { ...seat('s1'), vendor: 'codex' }, { ...seat('s2'), vendor: 'claude' }, seat('other'),
+  ] });
+  assert.deepEqual(roomFacts(data, NOW).open, ['s2']);
+  assert.match(capacityLine(capacityFor(1, data, NOW)), /^Detached Claude jobs · All 4 slots are in use/);
+  const bound = startBound(slotFacts(data, NOW));
+  assert.match(startWords(bound, MORE_JOBS), /^Detached Claude jobs · 0 more jobs can start now/);
+  for (const id of ['s1', 'other']) {
+    const answer = afterRelease(id, { fiveH: 10, sevenD: 10 }, data, NOW);
+    assert.equal(answer.answer, 'yes');
+    assert.equal(answer.slots.free, null);
+    assert.match(answer.slots.why, /detached Claude jobs only/);
+  }
+  assert.equal(afterRelease('s2', { fiveH: 10, sevenD: 10 }, data, NOW).slots.free, 0);
+  const available = room({ ...data, active: 1, agents: [1], slots: [{ id: 'one', seat: 's1', free: true }] });
+  assert.equal(capacityFor(1, available, NOW).state, 'unconfirmed');
+  assert.equal(roomFacts({ ...data, seats: [seat('other')] }, NOW), null);
 });

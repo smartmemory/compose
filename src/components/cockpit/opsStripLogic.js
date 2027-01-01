@@ -5,6 +5,7 @@ import { GATE_STEP_LABELS } from '../vision/constants.js';
 import { costSummary } from '../../lib/format-cost.js';
 import { endedUnfinished, isTerminalBuildStatus, LIMIT_REACHED } from '../../lib/pipeline-steps.js';
 import { itemTitle } from '../../../lib/item-record.js';
+import { gateItemFinder } from '../roadmap/reader/decisionPaths.js';
 
 /**
  * Format a USD cost for display in the ops strip.
@@ -73,12 +74,13 @@ export function deriveEntries({ activeBuild, gates, items, recentErrors, iterati
 
   // Pending gate entries
   if (Array.isArray(gates)) {
+    // Against every item, as the alerts do: of two items with one code neither is named.
+    const itemOf = gateItemFinder(Array.isArray(items) ? items : []);
     for (const gate of gates) {
       if (gate.status === 'pending') {
         const stepLabel = GATE_STEP_LABELS[gate.stepId]
           ?? (gate.fromPhase || gate.toPhase || 'Gate');
-        const item = Array.isArray(items) ? items.find(i => i.id === gate.itemId) : null;
-        const name = itemTitle(item) || gate.featureCode || '';
+        const name = itemTitle(itemOf(gate)) || gate.featureCode || '';
         entries.push({
           key: `gate-${gate.id}`,
           type: 'gate',
