@@ -28,6 +28,7 @@ export default function ItemGroupEditor({ item, onUpdate }) {
       type="text"
       aria-label="Group"
       className="w-full text-xs bg-muted text-foreground px-2 py-1 rounded-md border border-border outline-none focus:border-ring"
+      data-saved={item.group ?? ''}
       value={draft ?? item.group ?? ''}
       placeholder="(none)"
       readOnly={saving}

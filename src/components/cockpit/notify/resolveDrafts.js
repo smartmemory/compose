@@ -20,6 +20,15 @@ function put(key, draft) {
   for (const fn of subscribers) fn();
 }
 
+/** Is anything typed in this project's forms of one surface, on screen or folded away? */
+export function hasDrafts(scope) {
+  const project = getPageProject();
+  return [...drafts].some(([key, { text }]) => {
+    const [p, s] = JSON.parse(key);
+    return p === project && s === scope && Boolean(text.trim());
+  });
+}
+
 /** The person closed a form's surface: forget what this project had typed there. */
 export function forgetDrafts(scope) {
   const project = getPageProject();

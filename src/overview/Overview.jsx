@@ -2,6 +2,7 @@
 // the shell owns the theme, Cmd-K, the All rooms sheet and the URL; the host owns the readers and the page. Read-only, except
 // the decision flow the host renders on the Decisions page (the existing owner-answer route). A draft plan stays in this tab.
 import React, { useState, useEffect, useRef } from 'react';
+import { usePanelDismiss } from '../components/cockpit/useDismissable.js';
 import {
   ArrowLeft,
   ChevronRight,
@@ -419,7 +420,7 @@ function Drawer(props) {
   const insideBuilds = inspectingDoc || layer.kind === AGENT_JOBS;
   const pop = () => setStack(stack.slice(0, -1));
   const dismiss = insideBuilds ? pop : props.closeDrawer;
-  const ref = useRef(null);
+  const ref = usePanelDismiss(true, dismiss);
   const prev = useRef(stack);
   const first = useRef(stack[0]?.back?.opener);
   useEffect(() => {
@@ -463,9 +464,6 @@ function Drawer(props) {
       onCancel={(e) => {
         e.preventDefault();
         dismiss();
-      }}
-      onClick={(e) => {
-        if (e.target === ref.current) dismiss();
       }}
     >
       <div className="drawer">

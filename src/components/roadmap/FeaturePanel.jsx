@@ -12,6 +12,7 @@
 import { markdownToPlain } from '@/lib/markdownPlain.js';
 import { wsFetch } from '@/lib/wsFetch.js';
 import React, { useEffect, useState } from 'react';
+import { usePanelDismiss } from '../cockpit/useDismissable.js';
 import EntityLink from '@/components/shared/EntityLink.jsx';
 import { FLAG_SHORT } from '@/lib/roadmapMapClient.js';
 import { InitiativeLinks } from './InitiativeLinks.jsx';
@@ -170,13 +171,14 @@ export default function FeaturePanel({ id, cut, node = null, onUnit = null, onCl
     return () => { live = false; };
   }, [id,cut]);
   const body = entry.body;
+  const panel = usePanelDismiss(Boolean(onClose), onClose, { subject: id });
   const title = body?.title ?? node?.title ?? null;
   const status = body?.status ?? node?.status ?? null;
   const note = body?.statusNote ?? node?.statusNote ?? null;
   const copy = () => { try { navigator.clipboard?.writeText(body?.source ?? ''); } catch { /* refused clipboard: the path text is selectable */ } };
   const onKey = (e) => { if (onClose && e.key === 'Escape') { e.stopPropagation(); onClose(); } };
   return (
-    <aside role="complementary" aria-label={`Feature ${id}`} data-testid="feature-panel" data-feature={id} onKeyDown={onKey}
+    <aside ref={panel} role="complementary" aria-label={`Feature ${id}`} data-testid="feature-panel" data-feature={id} onKeyDown={onKey}
       className={`flex flex-col min-h-0 text-xs bg-popover text-popover-foreground ${className}`}>
       <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-border">
         <span className="font-mono font-semibold text-sm truncate" data-testid="feature-panel-id">{id}</span>

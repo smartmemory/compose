@@ -10,6 +10,7 @@
  * `block=<id>`. Read-only: nothing here writes.
  */
 import React, { useMemo } from 'react';
+import { usePanelDismiss } from '../cockpit/useDismissable.js';
 import { FLAG_SHORT, FLAG_KEYS, countWord } from '@/lib/roadmapMapClient.js';
 import { FOCUS } from '@/components/cockpit/ops/looks/lookUi.jsx';
 import { buildLookData, blockLook, dayKey, hhmm, fmtAge } from '@/components/cockpit/ops/lookData.js';
@@ -100,11 +101,12 @@ function DriftLinks({ flags, onDrift }) {
  * `onShowDay()` opens Day on the block; `onClose` the ✕ and Escape.
  */
 export function BlockPanelView({ id, node = null, look, now, offsetMin, onUnit = null, onDrift = null, onShowDay = null, onClose = null, className = '' }) {
+  const panel = usePanelDismiss(Boolean(onClose), onClose, { subject: id });
   const byStatus = Object.entries(node?.by_status ?? {}).sort((a, b) => STATUS_ORDER.indexOf(a[0]) - STATUS_ORDER.indexOf(b[0]));
   const onKey = (e) => { if (onClose && e.key === 'Escape') { e.stopPropagation(); onClose(); } };
   const lists = look?.status === 'ok';
   return (
-    <aside role="complementary" aria-label={`Block ${id}`} data-testid="block-panel" data-block={id} onKeyDown={onKey}
+    <aside ref={panel} role="complementary" aria-label={`Block ${id}`} data-testid="block-panel" data-block={id} onKeyDown={onKey}
       className={`flex flex-col min-h-0 text-xs bg-popover text-popover-foreground ${className}`}>
       <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-border">
         <span className="font-mono font-semibold text-sm truncate" data-testid="block-panel-id">block {id}</span>

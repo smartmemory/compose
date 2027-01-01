@@ -1,5 +1,6 @@
 // Keep brief inspections inside Monitor. Return to the same list and patch,
 // and never switch to a different lane if the open observation disappears.
+import { usePanelDismiss } from '../../components/cockpit/useDismissable.js';
 import { matchesWork } from './workSearch.js';
 import React, { useLayoutEffect, useRef } from 'react';
 import { ArrowLeft, History } from 'lucide-react';
@@ -61,7 +62,7 @@ function groupTitle(group, row) {
 }
 
 export function Evidence({ groups, detail, replayDay, inspect, data, open, change, asOf, renderHold, decide, brief, read, selection }) {
-  const ref = useRef(null);
+  const ref = usePanelDismiss(true, () => ref.current.close());
   const returning = useRef(detail.returning);
   const { group, row, day } = locateEvidence(groups, detail);
   const close = () => inspect(null);

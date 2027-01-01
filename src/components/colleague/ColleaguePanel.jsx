@@ -23,6 +23,7 @@ import {
 import { wsFetch } from '../../lib/wsFetch.js';
 import ChatInput from '../agent/ChatInput.jsx';
 import MessageCard from '../agent/MessageCard.jsx';
+import { usePanelDismiss } from '../cockpit/useDismissable.js';
 import { useIdeaboxStore } from '../vision/useIdeaboxStore.js';
 
 function parseSseFrame(frame) {
@@ -574,7 +575,7 @@ export default function ColleaguePanel({ onClose, status, refreshStatus }) {
   else if (status.state === 'auth') view = 'auth'; // e.g. static mode, no token pasted yet
   else if (status.state === 'ready') view = 'chat';
   else view = 'loading';
-
+  const panel = usePanelDismiss(true, onClose);
   const focusLabel = focusId ?? 'whole ideabox';
 
   return (
@@ -582,10 +583,9 @@ export default function ColleaguePanel({ onClose, status, refreshStatus }) {
       <div
         className="absolute inset-0"
         style={{ background: 'rgba(0,0,0,0.35)' }}
-        onClick={onClose}
         aria-hidden="true"
       />
-      <div
+      <div ref={panel}
         className="absolute right-0 top-0 h-full w-[440px] max-w-[92vw] flex flex-col shadow-2xl"
         style={{ background: 'hsl(var(--background))', borderLeft: '1px solid hsl(var(--border))' }}
         role="dialog"

@@ -1,11 +1,12 @@
 import React, { useEffect, useRef } from 'react';
+import { usePanelDismiss } from '../useDismissable.js';
 import { Fig } from './KpiTiles.jsx';
 import UnitName from '@/components/shared/UnitName.jsx';
 
 /**
  * DetailsDrawer — the right-side drawer behind the tiles' "details" and the rollup rows' "basis" (POLISH).
  * It stays mounted while closed (`hidden`), so every figure it carries keeps one element in the page. Opens on a
- * section (`focus`), closes on Escape or the close button, and hands focus back to the control that opened it.
+ * section (`focus`), closes on Escape, the close button or a click outside, and hands focus back to the control that opened it.
  */
 
 const NOTE = 'text-[11px] text-muted-foreground';
@@ -100,7 +101,7 @@ function RollupBasis({ table }) {
 
 /** `open`, `focus` (a section id), `name`/`label`/`summary` for the selected page (summary may be null). */
 export default function DetailsDrawer({ open, focus, onClose, name, label, summary, pace, table }) {
-  const ref = useRef(null);
+  const ref = usePanelDismiss(open, onClose, { subject: focus });
   const opener = useRef(null);
   useEffect(() => {
     if (!open) return undefined;
@@ -112,9 +113,12 @@ export default function DetailsDrawer({ open, focus, onClose, name, label, summa
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
+      // A click outside has put focus where the person clicked: leave it there.
+      const at = document.activeElement;
+      if (at !== document.body && !ref.current?.contains(at)) return;
       if (opener.current?.isConnected) opener.current.focus?.();
     };
-  }, [open, focus, onClose]);
+  }, [open, focus, onClose, ref]);
   return (
     <aside ref={ref} hidden={!open} role="dialog" aria-modal="false" aria-label={`Details: ${label ?? name ?? 'process'}`}
       className={`fixed bottom-0 right-0 top-0 z-40 ${open ? 'flex' : 'hidden'} w-[420px] max-w-[90vw] flex-col border-l border-border bg-background shadow-2xl`}
