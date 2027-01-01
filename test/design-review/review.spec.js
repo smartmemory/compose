@@ -120,6 +120,21 @@ test('a note leads back to its state after a restart, and a mockup cannot reach 
     expect(reached).toEqual([]);
     expect(written.filter((path) => path !== '/api/desktop/access')).toEqual(['/api/design-review']);
     expect(page.url()).toContain(ui.base);
+
+    // A page chosen for one mockup never ends up in the history of another one.
+    const choice = (name) => page.getByRole('combobox', { name, exact: true });
+    const next = { name: 'mockup.html', mimeType: 'text/html', buffer: Buffer.from(offers('Third')) };
+    await choice('Mockup').selectOption({ label: 'Releases' });
+    await page.getByRole('button', { name: 'Add a revision' }).click();
+    await page.getByLabel('One HTML file').setInputFiles(next);
+    await choice('Mockup').selectOption({ label: 'Escapes' });
+    await expect(page.getByLabel('One HTML file')).toHaveCount(0);
+    await choice('Mockup').selectOption({ label: 'Releases' });
+    await expect(page.getByLabel('One HTML file')).toHaveCount(0);
+    await bring(page, { open: 'Add a revision', submit: 'Save as next revision', html: offers('Third') });
+    await expect(choice('Revision').locator('option')).toHaveText(['Revision 1', 'Revision 2', 'Revision 3 (latest)']);
+    await choice('Mockup').selectOption({ label: 'Escapes' });
+    await expect(choice('Revision').locator('option')).toHaveText(['Revision 1 (latest)']);
   } finally {
     await stopAll(ui?.child);
     outside.close();

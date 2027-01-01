@@ -57,20 +57,22 @@ function MockupView({ workspace, library, mockup, place, go, read }) {
 
 function FeatureLibrary({ workspace, place, go }) {
   const { data, error, read } = useAnswer(workspace, '', { feature: place.feature });
+  const mockup = data?.mockups.find((row) => row.id === place.mockup) ?? (place.mockup ? null : data?.mockups[0]);
+  // A revision is for the mockup and the last revision shown when its form was opened. Going to another mockup closes it.
   const [adding, setAdding] = useState(null);
+  useEffect(() => { setAdding((was) => (was?.mockup && was.mockup.id !== mockup?.id ? null : was)); }, [mockup?.id]);
   if (error && !data) return <p role="alert">{error}</p>;
   if (!data) return <p role="status">Reading…</p>;
-  const mockup = data.mockups.find((row) => row.id === place.mockup) ?? (place.mockup ? null : data.mockups[0]);
-  const added = (answer) => { setAdding(null); if (answer) go({ feature: place.feature, mockup: answer.id }); };
+  const added = (answer) => { setAdding((was) => (was === adding ? null : was)); if (answer) go({ feature: place.feature, mockup: answer.id }); };
   return <div className="space-y-4">
     {error && <p role="alert">{error}</p>}
     {!data.known && <p role="note">{place.feature} is not in the roadmap of this project any more. Its mockups are still here.</p>}
     <div className="flex flex-wrap items-end gap-2">
       {data.mockups.length > 0 && <label>Mockup<select className={field} value={mockup?.id ?? ''} onChange={(event) => go({ feature: place.feature, mockup: event.target.value })}>
         {!mockup && <option value="">Choose…</option>}{data.mockups.map((row) => <option key={row.id} value={row.id}>{row.title}</option>)}</select></label>}
-      <button type="button" className={button} onClick={() => setAdding('mockup')}>Add a mockup</button>
-      {mockup && <button type="button" className={button} onClick={() => setAdding('revision')}>Add a revision</button>}</div>
-    {adding && <ImportForm key={adding} feature={place.feature} mockup={adding === 'revision' ? mockup : null} read={read} onClose={added} />}
+      <button type="button" className={button} onClick={() => setAdding({ mockup: null })}>Add a mockup</button>
+      {mockup && <button type="button" className={button} onClick={() => setAdding({ mockup })}>Add a revision</button>}</div>
+    {adding && (!adding.mockup || adding.mockup.id === mockup?.id) && <ImportForm key={adding.mockup ? adding.mockup.revisions.at(-1).hash : 'new'} feature={place.feature} mockup={adding.mockup} last={mockup?.revisions.at(-1).hash} read={read} onClose={added} />}
     {data.mockups.length === 0 && !adding && <p>This feature has no mockup yet.</p>}
     {place.mockup && !mockup && <p role="alert">This mockup is not in this project.</p>}
     {mockup && <MockupView key={mockup.id} {...{ workspace, library: data, mockup, place, go, read }} />}
