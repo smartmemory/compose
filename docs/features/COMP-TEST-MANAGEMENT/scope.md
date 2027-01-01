@@ -16,4 +16,4 @@ Start with a release containing a failure, a successful retry and an untested ch
 
 Compare a dedicated test workspace with controls in Review and Delivery. Consider coverage by behavior, runtime, recurring failures, ownership and maintenance cost. Use existing run logs and source metadata to flag possible overlaps cheaply. Show the unique behavior each test protects before proposing consolidation, moving a check to a nightly run or removing it. Similarity alone cannot justify deletion.
 
-Build on [flow verification](../COMP-VERIFY-FLOW-1/feature.json), [unreliable test handling](../COMP-FLAKE-DISPOSITION-1/feature.json) and [delivery assurance](../COMP-V21-3/feature.json).
+Build on [flow verification](../COMP-VERIFY-FLOW-1/feature.json), unreliable test handling (`COMP-FLAKE-DISPOSITION-1`) and [delivery assurance](../COMP-V21-3/feature.json).
