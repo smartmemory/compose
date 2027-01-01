@@ -25,6 +25,7 @@
  */
 
 import { COMPOSE_VERSION } from '../lib/compose-version.js';
+import { isModuleError, watchReplaced } from '../lib/release-identity.js';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
@@ -145,7 +146,42 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
   return { tools: toWire(tools) };
 });
 
+// Tools load parts of Compose late. After an update those may no longer fit what is already in memory. Another program on disk:
+// nothing runs. A checkout of the same version at another commit: the call runs, and its answer carries a note.
+const replacedBelow = watchReplaced();
+function updatedText({ from, to }) {
+  const name = (it) => (from.version === to.version && it.commit ? `${it.version} (${it.commit.slice(0, 7)})` : it.version);
+  const what = name(from) === name(to) ? `at ${name(to)}` : `from ${name(from)} to ${name(to)}`;
+  return `Compose was updated ${what} while this connection was open. Reconnect the Compose MCP server ` +
+    '(restart your agent session or reconnect the server) and call again.';
+}
+const updatedAnswer = (replaced) => ({ content: [{ type: 'text', text: updatedText(replaced) }], isError: true });
+// Its own content entry: callers parse the tool's text, often as JSON.
+function withMovedNote(answer, { from, to }) {
+  const text = `Note: the Compose code under this connection changed (commit ${from.commit.slice(0, 7)} to ${to.commit.slice(0, 7)}). ` +
+    'Tools may misbehave. If they do, reconnect the Compose MCP server (restart your agent session or reconnect the server).';
+  return { ...answer, content: [...answer.content, { type: 'text', text }] };
+}
+
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
+  const before = replacedBelow();
+  if (before?.kind === 'other') return updatedAnswer(before);
+
+  let answer;
+  try {
+    answer = await runTool(request);
+  } catch (err) {
+    // runTool lets only a module error out, and only after a change on disk.
+    const replaced = replacedBelow();
+    if (replaced) return updatedAnswer(replaced);
+    throw err;
+  }
+  // Asked again: the checkout can move while the tool runs.
+  const after = replacedBelow();
+  return after?.kind === 'moved' ? withMovedNote(answer, after) : answer;
+});
+
+async function runTool(request) {
   const { name, arguments: args = {} } = request.params;
 
   const WORKSPACE_EXEMPT = new Set(['set_workspace', 'get_workspace']);
@@ -260,6 +296,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     };
     return await withProjectContext(binding, dispatch);
   } catch (err) {
+    if (isModuleError(err) && replacedBelow()) throw err;
     // Surface typed error codes (e.g. INVALID_INPUT, CHANGELOG_FORMAT) when
     // tools attach them, so MCP callers can branch deterministically. Plain
     // errors fall back to the original "Error: <message>" shape.
@@ -293,7 +330,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       isError: true,
     };
   }
-});
+}
 
 // ---------------------------------------------------------------------------
 // Start
