@@ -4,6 +4,8 @@
 //
 //   prepush-select.js --plan <plan.json> <remote:local>...   write the plan, print one summary line
 //   prepush-select.js --run  <plan.json>                      run the plan (node --test, vitest)
+//   prepush-select.js --whole <plan.json>                     after a green full run: this content is green
+//   prepush-select.js --take <results.json>                   green results of another machine (compose_prepush_receipt.py)
 //
 // Selection: (a) changed test files; (b) node test files that import a changed file,
 // directly or through one level of re-export; (c) vitest files the same way; plus any
@@ -15,12 +17,12 @@
 // a test setup file, the hook template or a vitest config changes, the plan says that the
 // other tests are left to the nightly run. A new branch, or a range that cannot be read, is
 // compared with the point where it left the main branch. Without such a point the push stops.
-// After a red push that is repaired in test files only, the green results of that run are kept
-// (section 4): the plan is then what the repair reaches, what was not green, and what is new.
-import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
+// A test file that is known green on this content is not run again (section 4): the plan leaves out every file with a green
+// result that nothing in the difference between the tested commit and this one reaches.
+import { readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { gitSync } from '../lib/git-process.js';
 import { checkEngine, repoUsesEngine } from '../lib/preflight.js';
-import { dropRecord, readRecord, startRecord } from './prepush-results.js';
+import { contentOf, engineContent, readRecords, readTree, startRecord } from './prepush-results.js';
 import { spawnSync } from 'node:child_process';
 import { join, posix, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -108,7 +110,10 @@ function reachedByName(changed, files, text, known) {
   return reached;
 }
 
-/** `named`: a changed test file also brings everything that names it or uses a helper that does (reachedByName). */
+/**
+ * `named`: follow the difference to its end. A changed test file also brings everything that names it or uses a helper that does,
+ * imports count at any depth (reachedByName), and so does the path of a program that loads a changed file. Gives `reach` as well.
+ */
 export function select(changed, files, readText, { named = false } = {}) {
   const changedSet = new Set(changed);
   const tests = [...files].filter(testKind);
@@ -125,7 +130,7 @@ export function select(changed, files, readText, { named = false } = {}) {
     }
   }
   const reach = new Set([...changedSet, ...reexporters, ...(named ? reachedByName(changed, files, text, known) : [])]);
-  const pathPats = changed.filter((f) => !CODE.test(f) || !testKind(f)).map((f) => {
+  const pathPats = (named ? [...reach] : changed).filter((f) => !CODE.test(f) || !testKind(f)).map((f) => {
     const seg = f.split('/').map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
     return { f, re: new RegExp(seg.map((s) => "['\"]" + s + "['\"]").join('\\s*,\\s*')) };
   });
@@ -144,7 +149,7 @@ export function select(changed, files, readText, { named = false } = {}) {
     else if (marked.includes('tree-wide, full run only')) left.push(t);
   }
   const by = (k) => [...picked].filter((t) => testKind(t) === k).sort();
-  return { node: by('node'), ui: by('ui'), tracker: by('tracker'), left: left.sort() };
+  return { node: by('node'), ui: by('ui'), tracker: by('tracker'), left: left.sort(), ...(named && { reach }) };
 }
 
 // ── 3. Plan ─────────────────────────────────────────────────────────────────
@@ -184,7 +189,10 @@ function readTracked(f) {
 }
 
 export function plan(ranges, { env = process.env, setting = readSetting() } = {}) {
-  const full = (reason) => ({ mode: 'full', reason });
+  const seen = look(); // before the first file is read: the run compares with it
+  const whole = knownWhole(seen, ranges);
+  if (whole) return { mode: 'none', reason: 'every test is known green: ' + whole, node: [], ui: [], tracker: [] };
+  const full = (reason) => ({ mode: 'full', reason, seen });
   if (env.COMPOSE_PREPUSH_FULL === '1') return full('COMPOSE_PREPUSH_FULL=1');
   if (setting === 'full') return full('verify.prePush: full');
   const changed = new Set(), tips = [], pushes = [];
@@ -199,93 +207,131 @@ export function plan(ranges, { env = process.env, setting = readSetting() } = {}
   const list = [...changed].sort();
   const code = list.filter((f) => !isDoc(f));
   if (!code.length) return { mode: 'none', reason: list.length ? 'docs only' : 'nothing new', changed: list.length, node: [], ui: [], tracker: [] };
-  const seen = look(); // before the first file is read: the run compares with it
   const files = new Set(git(['ls-files', '-z']).split('\0').filter(Boolean));
   const sel = select(code, files, readTracked);
   const shared = code.filter((f) => SHARED.some((re) => re.test(f)));
   const head = git(['rev-parse', 'HEAD']).trim();
   const other = tips.filter((tip) => git(['rev-parse', tip + '^{commit}']).trim() !== head);
   const p = { mode: 'touched', reason: 'touched', changed: code.length, ...sel, ...(shared.length && { shared }), ...(other.length && { other }), pushes };
-  return { ...p, ...keepGreen(p, files, seen) };
+  const q = { ...p, ...keepGreen(p, files, seen) }, known = Object.keys(q.kept ?? {}).length;
+  // Nothing is left to run: no setup check, no run.
+  return known && !q.node.length && !q.ui.length && !q.tracker.length ? { ...q, mode: 'none', reason: 'nothing left to run' } : q;
 }
 
-// ── 4. Green results of the run before ──────────────────────────────────────
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** What a result depends on besides the commit: the checkout, the files as they lie here, node, the Stratum engine, the installed packages. */
+// ── 4. What is known green ──────────────────────────────────────────────────
+/** What a result depends on besides the commit: node and the code of the Stratum engine. And whether the files here are that commit. */
 function surroundings() {
   // The hook's own data, and a link to the packages of another checkout, are no part of the version.
   const dirty = git(['status', '--porcelain', '-z', '--untracked-files=all', '--ignore-submodules=none']).split('\0')
     .some((line) => line && line !== '?? node_modules' && !line.startsWith('?? .compose/data/'));
-  let engine = null, modules = null;
+  let engine = null;
   if (repoUsesEngine('.')) {
     const seen = checkEngine({ requireFrom: resolve('package.json'), probe: false });
     if (!seen.ok) throw new Error('the Stratum engine cannot be read');
-    engine = JSON.stringify(seen.fingerprint);
+    engine = engineContent(seen.fingerprint);
   }
-  try { modules = realpathSync('node_modules'); } catch { /* none installed */ }
   const root = realpathSync(git(['rev-parse', '--show-toplevel']).replace(/\n$/, ''));
-  return { root, head: git(['rev-parse', 'HEAD']).trim(), clean: !dirty, node: process.version, engine, modules };
+  return { root, head: git(['rev-parse', 'HEAD']).trim(), clean: !dirty, node: process.version, engine };
 }
 /** The surroundings, or { error } when they cannot be read. */
 const look = () => { try { return surroundings(); } catch (e) { return { error: e.message }; } };
 
-/** The tests that the changes since `commit` reach. Throws when its results may not be used for this push. */
-function reachedSince(commit, at, { base, tip }, files) {
-  const age = Date.now() - Date.parse(at), short = commit.slice(0, 12);
-  if (!(age >= 0 && age < DAY_MS)) throw new Error('the results of ' + short + ' are not from the last 24 hours');
-  const meet = (a, b) => { try { return git(['merge-base', a, b]).trim(); } catch { return null; } }; // null: nothing in common
-  const start = meet(base, commit);
-  if (meet(commit, tip) !== commit && (!start || start !== meet(base, tip))) throw new Error('the tested ' + short + ' has another starting point');
-  const names = between(commit, tip), other = names.find((f) => !testKind(f));
-  if (other) throw new Error(other + ' changed since ' + short + ' and is not a test file');
-  const sel = select(names, files, readTracked, { named: true });
-  return new Set([...sel.node, ...sel.ui, ...sel.tracker]);
+/** The reason why no result of this record counts here, or null. */
+function unusable({ head, at, spoiled }, now, content) {
+  if (spoiled) return spoiled;
+  if (at > Date.now()) return 'the results of ' + head.commit.slice(0, 12) + ' are from the future';
+  if (head.clean !== true) return 'the last run had changes that were not committed';
+  if (head.node !== now.node) return 'the last run used node ' + head.node;
+  if (head.engine !== now.engine) return 'the Stratum engine changed';
+  if (head.packages !== content.packages) return 'the packages in package.json changed';
+  return null;
+}
+const differing = (then, now) => [...new Set([...then.keys(), ...now.keys()])].filter((f) => then.get(f) !== now.get(f)).sort();
+
+/** What every test of a kind loads without an import that names it. */
+const SETUP = {
+  node: ['test/suppress-expected-drift.js'],
+  ui: ['vitest.config.js', 'test/helpers/git-env-scrub.js', 'test/ui/setup.js'],
+  tracker: ['vitest.tracker.config.js', 'test/suppress-expected-drift.js'],
+};
+/** Says of a test file whether these differences can change its result. Documents count for nothing, as in plan(). */
+function reachOf(names, files) {
+  const code = names.filter((f) => !isDoc(f));
+  if (!code.length) return () => false;
+  const sel = select(code, files, readTracked, { named: true }), picked = new Set([...sel.node, ...sel.ui, ...sel.tracker, ...sel.left]);
+  const kinds = Object.keys(SETUP).filter((kind) => SETUP[kind].some((f) => sel.reach.has(f)) || code.some((f) => f === 'package-lock.json'));
+  return (test) => picked.has(test) || kinds.includes(testKind(test));
 }
 
-function checkSame({ head: then, spoiled }, pushes, now) {
-  const must = (ok, why) => { if (!ok) throw new Error(why); };
-  must(!spoiled, spoiled);
-  must(pushes.length === 1, 'more than one branch is pushed');
-  must(then.base === pushes[0].base, 'the last run compared with another commit of the other side');
-  must(then.pushed === true, 'the last run tested another version than the pushed one');
-  must(then.clean === true, 'the last run had changes that were not committed');
-  must(!now.error, now.error);
-  must(now.root === then.root, 'the last run was in another checkout');
-  must(now.head === pushes[0].tip, 'the pushed version is not the one checked out');
-  must(now.clean, 'there are changes that are not committed');
-  must(now.node === then.node, 'the last run used node ' + then.node);
-  must(now.engine === then.engine, 'the Stratum engine changed');
-  must(now.modules === then.modules, 'the installed packages are in another place');
+/** A green full run of the content that is pushed, in words, or null. */
+function knownWhole(now, ranges) {
+  try {
+    const tips = ranges.map((pair) => pair.split(':')[1]).filter((to) => to && !ZERO.test(to));
+    if (now.error || !now.clean || !tips.length || tips.some((to) => git(['rev-parse', to + '^{commit}']).trim() !== now.head)) return null;
+    const { records, doubt } = readRecords(), content = contentOf(now.head);
+    const one = records.find((r) => r.head.whole === true && r.at > doubt && !unusable(r, now, content));
+    if (!one || records.some((r) => r.at >= one.at && r.red.size)) return null;
+    const then = one.head.tree === content.tree ? content.files : readTree(one.head.tree);
+    return then && differing(then, content.files).every(isDoc) ? 'full run of ' + words(one.head) : null;
+  } catch (e) { console.error('WARNING: earlier full runs are not looked at (' + e.message + ')'); return null; }
 }
+
+const MOST_LOADED = 60, MOST_COMPARED = 8; // a limit here only makes more tests run
 
 /**
- * The plan without the files that are green already, or the whole plan (`notKept` says why). A result stays with the commit it was
- * measured on, and the difference is measured from there. Everything that is not certain ends here as an error, and the whole plan runs.
+ * The plan without the files that are known green, or the whole plan (`notKept` says why). A result stays with the commit it was
+ * measured on, and the difference is measured from there, file by file, so results of several runs and machines add up. A red result
+ * takes back every green one before it. Everything that is not certain ends here as an error, and the whole plan runs.
  */
-function keepGreen(p, files, seen) {
+function keepGreen(p, files, now) {
   try {
-    const last = readRecord();
-    if (!last) return {};
-    checkSame(last, p.pushes, seen);
-    const { green } = last, reached = new Map();
-    for (const { commit, at } of green.values()) if (!reached.has(commit)) reached.set(commit, reachedSince(commit, at, p.pushes[0], files));
-    if (!reached.size) return { notKept: 'the last run had no green file' };
-    const again = [...reached.values()].flatMap((set) => [...set]);
-    const wanted = new Set([...p.node, ...p.ui, ...p.tracker, ...again, ...last.files.filter((f) => files.has(f) && !green.has(f))]);
-    const kept = {}, run = [];
-    for (const f of [...wanted].sort()) {
-      const from = green.get(f);
-      if (from && !reached.get(from.commit).has(f)) kept[f] = from; else run.push(f);
+    const { records, doubt } = readRecords();
+    if (!records.length) return doubt ? { notKept: 'the record is damaged' } : {};
+    const must = (ok, why) => { if (!ok) throw new Error(why); };
+    must(!now.error, now.error);
+    must(p.pushes.every(({ tip }) => tip === now.head), 'the pushed version is not the one checked out');
+    must(now.clean, 'there are changes that are not committed');
+    const content = contentOf(now.head);
+    const wanted = new Set([...p.node, ...p.ui, ...p.tracker, ...leftOver(records, p.pushes, now, content, files)]);
+    const reds = new Map(); // file -> the last time it was red
+    for (const { red, at } of records) for (const f of red) reds.set(f, Math.max(reds.get(f) ?? 0, at));
+    const why = records.map((r) => unusable(r, now, content) ?? (r.at > doubt ? null : 'the record is damaged'));
+    const good = records.filter((_, i) => !why[i]).map((r) => ({ ...r, green: [...r.green].filter((f) => wanted.has(f) && !(reds.get(f) >= r.at)) })).filter((r) => r.green.length);
+    const kept = {};
+    for (const { names, runs } of nearest(good, content)) {
+      const open = runs.filter((r) => r.green.some((f) => !kept[f]));
+      if (!open.length) continue;
+      const reached = reachOf(names, files);
+      for (const { head, green } of open) for (const f of green) if (!kept[f] && !reached(f)) kept[f] = { commit: head.commit, at: head.at, from: head.from };
     }
-    const by = (k) => run.filter((f) => testKind(f) === k);
-    return { node: by('node'), ui: by('ui'), tracker: by('tracker'), left: p.left.filter((f) => !run.includes(f)), kept, seen };
+    const run = [...wanted].filter((f) => !kept[f]).sort(), by = (k) => run.filter((f) => testKind(f) === k);
+    const none = Object.keys(kept).length ? {} : { notKept: why.find(Boolean) ?? 'every test was red, was not run or is reached by a change' };
+    return { node: by('node'), ui: by('ui'), tracker: by('tracker'), left: p.left.filter((f) => !run.includes(f)), kept, ...none, seen: now };
   } catch (e) { return { notKept: e.message }; }
+}
+
+/** The tested contents that differ least from this one: [{ names of the files that differ, runs }]. */
+function nearest(good, content) {
+  const trees = new Map();
+  for (const r of good) if (trees.has(r.head.tree)) trees.get(r.head.tree).push(r); else if (trees.size < MOST_LOADED) trees.set(r.head.tree, [r]);
+  return [...trees].map(([tree, runs]) => {
+    const then = tree === content.tree ? content.files : readTree(tree);
+    return then && { names: differing(then, content.files), runs };
+  }).filter(Boolean).sort((a, b) => a.names.length - b.names.length).slice(0, MOST_COMPARED);
+}
+
+/** From the last run of this push here: what was not green, and what names a test that is repaired since. The push itself may not bring them. */
+function leftOver(records, pushes, now, content, files) {
+  const last = records.find(({ head }) => head.root === now.root && pushes.some(({ base }) => base === head.base));
+  if (!last) return [];
+  const then = readTree(last.head.tree), tests = then ? differing(then, content.files).filter(testKind) : [];
+  const sel = tests.length ? select(tests, files, readTracked, { named: true }) : { node: [], ui: [], tracker: [] };
+  return [...sel.node, ...sel.ui, ...sel.tracker, ...last.head.files.filter((f) => files.has(f) && !last.green.has(f))];
 }
 
 const CHANGED = {
   root: 'this is another checkout', head: 'another commit is checked out', clean: 'files changed', node: 'node is another version',
-  engine: 'the Stratum engine changed', modules: 'the installed packages are in another place',
+  engine: 'the Stratum engine changed',
 };
 /** What changed between the choice of the tests and now, or null. It counts only when results are kept: they hold for what the plan saw. */
 function changedSincePlan({ kept, seen }, now) {
@@ -293,15 +339,14 @@ function changedSincePlan({ kept, seen }, now) {
   return now.error ?? Object.keys(CHANGED).filter((k) => seen?.[k] !== now[k]).map((k) => CHANGED[k])[0] ?? null;
 }
 
-/** Opens the record of this run, or null: then nothing is recorded, and the next push runs its whole plan. */
+const HERE = 'this computer';
+/** Opens the record of this run, or null: then nothing is recorded, and the next push runs these tests again. */
 function openRecord(p, now) {
   try {
     if (now.error) throw new Error(now.error);
-    const one = p.pushes?.length === 1 ? p.pushes[0] : null;
     const record = startRecord({
-      root: now.root, base: one?.base ?? null, tested: now.head, pushed: one?.tip === now.head,
-      clean: now.clean, node: now.node, engine: now.engine, modules: now.modules, at: new Date().toISOString(),
-      files: [...p.node, ...p.ui, ...p.tracker], kept: p.kept ?? {},
+      commit: now.head, clean: now.clean, node: now.node, engine: now.engine, at: new Date().toISOString(), from: HERE,
+      root: now.root, base: p.pushes?.[0]?.base ?? null, files: [...p.node, ...p.ui, ...p.tracker],
     });
     return { ...record, close() {
       let after;
@@ -310,10 +355,38 @@ function openRecord(p, now) {
       record.close();
     } };
   } catch (e) {
-    dropRecord();
     console.error('WARNING: the results of this run are not recorded (' + e.message + '); the next push runs its whole plan');
     return null;
   }
+}
+
+/** After a green full run of the project's own test command: nobody named the files, so it counts for the same content only. */
+function recordWhole(p) {
+  const now = look(), { seen } = p;
+  if (now.error || !seen?.clean || JSON.stringify(seen) !== JSON.stringify(now)) { console.error('WARNING: this full run is not recorded: ' + (now.error ?? 'there were changes that are not committed')); return 0; }
+  startRecord({ commit: now.head, clean: true, node: now.node, engine: now.engine, at: new Date().toISOString(), from: HERE, files: [], whole: true }).close();
+  return 0;
+}
+
+/**
+ * Green results of another machine: { commit, node, engine, at, from, files, kinds, not }. `kinds`: every test file of that kind in
+ * the commit. `not`: files with a test that did not run there. The caller has checked the run; here the commit says what the files are.
+ */
+function take(given) {
+  const { commit, node, engine, at, from, files = [], kinds = [], not = [] } = given, there = [...contentOf(commit).files.keys()];
+  const must = (ok, why) => { if (!ok) throw new Error(why); };
+  must(/^[0-9a-f]{40}$/.test(commit) && /^v\d+\./.test(node) && from && Date.parse(at) <= Date.now(), 'the commit, node, place or time is missing or wrong');
+  must(engine !== undefined, 'the engine is not named');
+  must(kinds.every((kind) => kind in SETUP), 'there is no such kind of test');
+  const wrong = [...files, ...not].find((f) => !there.includes(f) || !testKind(f));
+  must(!wrong, wrong + ' is not a test file of ' + commit.slice(0, 12));
+  const green = [...new Set([...files, ...there.filter((f) => kinds.includes(testKind(f)))])].filter((f) => !not.includes(f)).sort();
+  must(green.length, 'no test file was green');
+  const record = startRecord({ commit, clean: true, node, engine, at, from, files: green });
+  for (const f of green) record.green(f);
+  record.close();
+  console.log('recorded ' + green.length + ' green test files of ' + commit.slice(0, 12) + ', ' + not.length + ' with a skipped test left out: ' + record.path);
+  return 0;
 }
 
 // ── 5. Run ──────────────────────────────────────────────────────────────────
@@ -336,7 +409,7 @@ const spawnRecorded = (record) => (cmd, args) => {
 
 /** A part that is red without a red file: nobody knows which result is wrong, so none of them counts. */
 function distrustSilentRed(p, ended, record) {
-  const { red } = readRecord();
+  const red = record.reds();
   for (const { name, code } of ended) {
     const files = { node: p.node, page: p.ui, tracker: p.tracker }[name];
     if (!code || files.some((f) => red.has(f))) continue;
@@ -352,7 +425,7 @@ function runRecorded(p, now) {
   let ended = [];
   const code = runPlan(p, spawnRecorded(record), (all) => { ended = all; });
   try { distrustSilentRed(p, ended, record); record.close(); }
-  catch (e) { dropRecord(); console.error('WARNING: the results of this run are not kept (' + e.message + ')'); }
+  catch (e) { rmSync(record.path, { force: true }); console.error('WARNING: the results of this run are not kept (' + e.message + ')'); }
   return code;
 }
 
@@ -370,13 +443,15 @@ export function runPlan(p, run = spawnPart, tell = () => {}) {
 }
 
 // ── 6. CLI ──────────────────────────────────────────────────────────────────
-/** For the push: how many results are kept, from which commit and when, or why none is. */
+const words = ({ commit, from, at }) => commit.slice(0, 12) + ' on ' + from + ', ' + new Date(at).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+/** For the push: how many are known green, from which commits, or why none is. */
 function keptWords(p) {
-  if (p.notKept) return ' (no earlier result is kept: ' + p.notKept + ')';
-  const from = new Map();
-  for (const { commit, at } of Object.values(p.kept ?? {})) from.set(commit, { at, n: (from.get(commit)?.n ?? 0) + 1 });
-  if (!from.size) return '';
-  return ' (' + [...from].map(([commit, { at, n }]) => n + ' green results kept from ' + commit.slice(0, 12) + ', ' + at.slice(0, 16).replace('T', ' ') + ' UTC').join('; ') + ')';
+  const kept = Object.values(p.kept ?? {}), from = new Map();
+  if (p.notKept) return ' (none is known green: ' + p.notKept + ')';
+  if (!kept.length) return '';
+  for (const one of kept) { const key = one.commit + one.from, had = from.get(key); from.set(key, { n: (had?.n ?? 0) + 1, one: had && Date.parse(had.one.at) > Date.parse(one.at) ? had.one : one }); }
+  const ran = p.node.length + p.ui.length + p.tracker.length;
+  return ' (' + kept.length + (ran ? ' more' : '') + ' are known green: ' + [...from.values()].map(({ n, one }) => n + ' from ' + words(one)).join('; ') + ')';
 }
 
 function main(argv) {
@@ -388,6 +463,10 @@ function main(argv) {
     for (const f of p.left ?? []) console.log('  left to the full run: ' + f);
     for (const [f, { commit }] of Object.entries(p.kept ?? {})) console.log('  green already at ' + commit.slice(0, 12) + ': ' + f);
     return runRecorded(p, now);
+  }
+  if (argv[0] === '--whole' || argv[0] === '--take') {
+    try { return (argv[0] === '--take' ? take : recordWhole)(JSON.parse(readFileSync(argv[1], 'utf8'))); }
+    catch (e) { console.error('pre-push: not recorded: ' + e.message); return 1; }
   }
   if (argv[0] === '--plan') {
     const out = argv[1];
@@ -402,7 +481,7 @@ function main(argv) {
     console.log(p.mode + '\t' + n + keptWords(p) + left + rest + other + '\t' + (p.changed ?? 0) + '\t' + p.reason);
     return 0;
   }
-  console.error('usage: prepush-select.js --plan <out.json> <remote:local>... | --run <plan.json>');
+  console.error('usage: prepush-select.js --plan <out.json> <remote:local>... | --run|--whole <plan.json> | --take <results.json>');
   return 2;
 }
 

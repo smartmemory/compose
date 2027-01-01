@@ -429,22 +429,19 @@ Multiple trailers call `record_completion` in order. A bare trailer leaves the t
 
 `compose hooks install --pre-push` installs a second hook. It runs the tests that your push touches and stops the push when one is red. `COMPOSE_PREPUSH_FULL=1 git push` runs the full suite instead.
 
-After a red push you can repair the test and push again without starting over. The hook keeps the green results of the last run and runs only:
+A test that is known green on this content does not run again. Every run of the hook records which test files were green, on which commit, and with which Node, Stratum engine and packages. The next push leaves out a test file when one of these records has it green and nothing that changed since reaches it. The line before the run says how many tests run, how many more are known green and from which commit.
 
-- the test files that changed, the tests that import or name them, and the tests marked `tree-wide`
+These run again:
+
+- the test files that changed, and the tests that import or name a changed file, also through a helper or a program
+- every test marked `tree-wide`, and every test of a kind whose setup file changed, as soon as a file other than a document differs
 - every file that was red or did not end, and every file with a skipped or todo test: a test that did not run has no result
-- every file that is new in this push
 
-It does this only when all of these hold:
+A red result takes back every older green one of that file. A result stays with the commit it was measured on, so results of several runs add up. Nothing counts from a run with uncommitted changes, or for a push that is not the clean, checked-out commit. Another version of Node, other engine code or other packages in `package.json` make the older results unusable. When no result counts, the hook prints the reason after `none is known green`. If something changes between the choice of the tests and their start, a push that leaves tests out stops and asks you to push again.
 
-- the other side is still at the same commit, and one branch is pushed
-- the new commit builds on the tested one or starts from the same point
-- only test files changed since that run. A helper, a fixture, a setup file, a configuration, a package file or a document counts as another change
-- the pushed commit is the one checked out, without uncommitted changes, now and in that run
-- the checkout, Node, the Stratum engine and the installed packages are the same
-- the results are less than 24 hours old and can be read
+A full run (`COMPOSE_PREPUSH_FULL=1`) that ends green counts for the same content only.
 
-Otherwise it runs every test the push touches and prints the reason after `no earlier result is kept`. If one of these things changes between the choice of the tests and their start, a push that keeps results stops and asks you to push again. A result always stays with the commit it was measured on. The results of the last run are in `.compose/data/pre-push-results.jsonl`. Delete the file to start over.
+The records are in `~/.compose/prepush-results/<package name>/`, shared by all clones and worktrees on this computer, and are removed after 30 days. Delete the folder to start over. `COMPOSE_PREPUSH_STORE` names another folder. `bin/prepush-select.js --take <results.json>` adds the green results of another machine. The caller has to check that run first.
 
 ## Setup
 

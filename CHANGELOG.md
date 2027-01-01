@@ -4,6 +4,8 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 ## [Unreleased]
 
+- The check before a push no longer repeats a test whose result is known. A green result now belongs to the tested content: it counts for a new commit, in every clone and worktree on this computer, for 30 days, until a change reaches the test. Results of other machines can be added. The 60-minute limit for a full run is gone. Run `compose hooks install --pre-push` once to get the new hook. See [the check before a push](docs/cli.md#the-check-before-a-push).
+
 - Planning · The [V2.2 usability sequence](docs/features/COMP-UX-DOGFOOD-1/plan.md#approved-order-of-ux-work) covers eight user questions. The first Lite build can proceed separately while V2.1 ships.
 
 - Planning · [Design Studio Lite](docs/features/COMP-DESIGN-STUDIO-LITE/plan.md) opens V2.2 with a review of release readiness and the universal work inspector. V2.1 scope stays unchanged.

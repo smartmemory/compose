@@ -1,10 +1,10 @@
 // COMPOSE-GOLDEN-LEAK-1: scrub inherited GIT_* redirection before any git call, even under a bare `node --test`.
 import './helpers/git-env-scrub.js';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, statSync, chmodSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync, statSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
@@ -14,6 +14,9 @@ import { regenerateProjections } from '../lib/judgment-gen.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const COMPOSE_BIN = resolve(__dirname, '..', 'bin', 'compose.js');
+// The results of this test, never those of this computer. Every fixture has the name fx, so each one gets its own folder.
+const STORE = mkdtempSync(join(tmpdir(), 'fv-hook-store-'));
+after(() => rmSync(STORE, { recursive: true, force: true }));
 
 function setupGitFixture() {
   const root = mkdtempSync(join(tmpdir(), 'fv-hook-'));
@@ -53,7 +56,7 @@ test('pre-push template runs the touched-test selector, and the full suite only 
   assert.match(tpl, /prepush-select\.js/);
   assert.match(tpl, /running \$PLAN_N test files for \$PLAN_M changed files \(touched mode\)/);
   assert.match(tpl, /running full test suite \(npm test\)/);
-  assert.match(tpl, /\[ "\$RAN_FULL" -eq 1 \]/); // only a full run writes the verified-sha cache
+  assert.match(tpl, /"\$RAN_FULL" -eq 1 \] && \[ -n "\$PLAN_FILE" \]; then\n\s+"\$COMPOSE_NODE" "\$SELECT" --whole/); // only a full run vouches for the whole content
 });
 
 test('compose hooks install --pre-push installs the hook', async () => {
@@ -144,7 +147,7 @@ function gitSha(root, ref) {
 // Existing cases pin the full-suite gate, so they run with COMPOSE_PREPUSH_FULL=1;
 // the touched-mode cases below pass { COMPOSE_PREPUSH_FULL: undefined }.
 function runHookWithStdin(root, stdinLine, extraEnv = { COMPOSE_PREPUSH_FULL: '1' }) {
-  const env = { ...process.env, ...extraEnv };
+  const env = { ...process.env, COMPOSE_PREPUSH_STORE: join(STORE, basename(root)), ...extraEnv };
   delete env.NODE_TEST_CONTEXT; // a child `node --test` under this runner would otherwise not really run
   for (const k of Object.keys(env)) if (env[k] === undefined) delete env[k];
   const hookPath = join(root, '.git', 'hooks', 'pre-push');
@@ -166,6 +169,7 @@ function setupPassingTestGateFixture({ delayMs = 0 } = {}) {
     name: 'fx',
     scripts: { test: 'node test-gate-probe.cjs' },
   }));
+  writeFileSync(join(root, '.gitignore'), '.test-suite-runs\n.compose/data/\n');
   writeFileSync(join(root, 'test-gate-probe.cjs'), [
     "const { appendFileSync } = require('node:fs');",
     "appendFileSync('.test-suite-runs', 'run\\n');",
@@ -237,71 +241,41 @@ test('empty stdin on request of the full suite runs the gate', async () => {
   assert.notEqual(r.code, 0, 'the full suite was asked for');
 });
 
-// ── Verified-HEAD test-gate cache ───────────────────────────────────────────
-test('first push runs the suite and writes a verified-HEAD marker', async () => {
-  const { root, base, head } = setupPassingTestGateFixture();
-  await runHooks(['install', '--pre-push'], root);
-
-  const r = runHookWithStdin(root, hookRefLine(base, head));
-
-  assert.equal(r.code, 0, `first push must pass, stderr: ${r.stderr}`);
-  assert.match(r.stderr, /running full test suite/);
-  assert.match(r.stderr, /test suite green/);
-  assert.equal(testSuiteRunCount(root), 1, 'first push must invoke npm test once');
-  const marker = join(root, '.compose', 'data', 'pre-push-verified', head);
-  assert.ok(existsSync(marker), 'passing suite must write a marker named for HEAD');
-  assert.match(readFileSync(marker, 'utf-8'), /^verified_at_epoch=\d+$/m);
-  assert.match(readFileSync(marker, 'utf-8'), /^verified_at_utc=\d{4}-\d{2}-\d{2}T/m);
-});
-
-test('immediate repeat push of identical HEAD skips npm test quickly', async () => {
-  const { root, base, head } = setupPassingTestGateFixture({ delayMs: 1_500 });
-  await runHooks(['install', '--pre-push'], root);
-  const first = runHookWithStdin(root, hookRefLine(base, head));
-
-  const second = runHookWithStdin(root, hookRefLine(base, head));
-
-  assert.equal(first.code, 0, `first push must pass, stderr: ${first.stderr}`);
-  assert.equal(second.code, 0, `repeat push must pass, stderr: ${second.stderr}`);
-  assert.match(`${second.stdout}\n${second.stderr}`, new RegExp(`test suite already verified for ${head.slice(0, 12)} .* skipping .*TTL 60min`));
-  assert.equal(testSuiteRunCount(root), 1, 'repeat push must not invoke npm test again');
-  assert.ok(second.durationMs < first.durationMs - 1_000,
-    `cached push should avoid the deliberate test delay (first ${first.durationMs}ms, second ${second.durationMs}ms)`);
-});
-
-test('push after a new commit runs the suite again', async () => {
+// ── A full green run counts for its content ─────────────────────────────────
+test('a full green run is not repeated for the same content, also under another commit, and a code change runs it again', async () => {
   const { root, base, head } = setupPassingTestGateFixture();
   await runHooks(['install', '--pre-push'], root);
   const first = runHookWithStdin(root, hookRefLine(base, head));
-  assert.equal(first.code, 0, `first push must pass, stderr: ${first.stderr}`);
+  assert.equal(first.code, 0, first.stderr);
+  assert.match(first.stderr, /running full test suite[^]*test suite green/);
+  assert.equal(testSuiteRunCount(root), 1);
+
+  spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '--amend', '-m', 'another message'], { cwd: root });
+  const amended = gitSha(root, 'HEAD');
+  assert.notEqual(amended, head);
+  const second = runHookWithStdin(root, hookRefLine(base, amended));
+  assert.equal(second.code, 0, second.stderr);
+  assert.match(second.stderr, new RegExp('no tests run: every test is known green: full run of ' + head.slice(0, 12) + ' on this computer, '));
+  assert.doesNotMatch(second.stderr, /test suite green/, 'nothing ran');
+  assert.equal(testSuiteRunCount(root), 1, 'the same content must not run npm test again');
+
   commitSpecificFile(root, 'lib/next.js', 'next code change');
-  const nextHead = gitSha(root, 'HEAD');
-
-  const second = runHookWithStdin(root, hookRefLine(head, nextHead));
-
-  assert.equal(second.code, 0, `new-commit push must pass, stderr: ${second.stderr}`);
-  assert.match(second.stderr, /running full test suite/);
-  assert.doesNotMatch(second.stderr, /test suite already verified/);
-  assert.equal(testSuiteRunCount(root), 2, 'different HEAD must invoke npm test again');
+  const third = runHookWithStdin(root, hookRefLine(amended, gitSha(root, 'HEAD')));
+  assert.equal(third.code, 0, third.stderr);
+  assert.match(third.stderr, /running full test suite/);
+  assert.equal(testSuiteRunCount(root), 2);
 });
 
-test('expired verified-HEAD marker is stale and runs the suite again', async () => {
+test('a full run with changes that are not committed vouches for nothing', async () => {
   const { root, base, head } = setupPassingTestGateFixture();
   await runHooks(['install', '--pre-push'], root);
-  const markerDir = join(root, '.compose', 'data', 'pre-push-verified');
-  const marker = join(markerDir, head);
-  const staleEpoch = Math.floor(Date.now() / 1_000) - 3_601;
-  mkdirSync(markerDir, { recursive: true });
-  writeFileSync(marker, `verified_at_epoch=${staleEpoch}\nverified_at_utc=2000-01-01T00:00:00Z\n`);
-
-  const r = runHookWithStdin(root, hookRefLine(base, head));
-
-  assert.equal(r.code, 0, `stale-marker push must pass, stderr: ${r.stderr}`);
-  assert.match(r.stderr, /running full test suite/);
-  assert.doesNotMatch(r.stderr, /test suite already verified/);
-  assert.equal(testSuiteRunCount(root), 1, 'stale marker must not suppress npm test');
-  const refreshedEpoch = Number(readFileSync(marker, 'utf-8').match(/^verified_at_epoch=(\d+)$/m)?.[1]);
-  assert.ok(refreshedEpoch > staleEpoch, 'passing suite must refresh the stale marker');
+  writeFileSync(join(root, 'lib/loose.js'), '');
+  for (const n of [1, 2]) {
+    const r = runHookWithStdin(root, hookRefLine(base, head));
+    assert.equal(r.code, 0, r.stderr);
+    assert.match(r.stderr, /WARNING: this full run is not recorded: there were changes that are not committed/);
+    assert.equal(testSuiteRunCount(root), n);
+  }
 });
 
 // ── Judgment drift gate (COMP-CANON-GUARD S5 Task 6) ───────────────────────
@@ -392,6 +366,7 @@ function setupTouchedFixture(testBody) {
   mkdirSync(join(root, 'lib'), { recursive: true }); mkdirSync(join(root, 'test'), { recursive: true });
   writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'fx', scripts: { test: 'node test-gate-probe.cjs' } }));
   writeFileSync(join(root, 'test-gate-probe.cjs'), "require('node:fs').appendFileSync('.test-suite-runs', 'run\\n');\n");
+  writeFileSync(join(root, '.gitignore'), '.compose/data/\n');
   writeFileSync(join(root, 'test/suppress-expected-drift.js'), '\n');
   writeFileSync(join(root, 'lib/status-source.js'), 'export const a = 1\n');
   writeFileSync(join(root, 'lib/other.js'), 'export const b = 1\n');
@@ -451,7 +426,6 @@ test('touched mode: a change that can reach any test runs the touched ones and l
   assert.equal(r.code, 0, r.stderr);
   assert.match(r.stderr, /running 1 \(package\.json can reach any test: the others are left to the nightly run\) test files for 2 changed files/);
   assert.equal(testSuiteRunCount(root), 0, 'npm test must not run');
-  assert.ok(!existsSync(join(root, '.compose/data/pre-push-verified', gitSha(root, 'HEAD'))), 'only a full run vouches for the whole version');
 });
 
 test('touched mode: a new branch counts from where it left main, and without a main the push stops and says why', async () => {
@@ -471,7 +445,7 @@ test('touched mode: a new branch counts from where it left main, and without a m
   // The commit on the other side is not in this clone: the same answer, and no wrong word about receipts.
   const unknown = runHookWithStdin(root, hookRefLine('1'.repeat(40), gitSha(root, 'HEAD')), TOUCHED);
   assert.equal(unknown.code, 0, unknown.stderr);
-  assert.match(unknown.stderr, /running 1 \(no earlier result is kept: the last run had no green file\) test files for 1 changed files/);
+  assert.match(unknown.stderr, /running 1 \(none is known green: [^)]+\) test files for 1 changed files/);
   assert.equal(testSuiteRunCount(root), 0, 'npm test must not run');
 });
 
@@ -480,8 +454,6 @@ test('touched mode: after a red push a repaired test does not start the run over
   const root = setupTouchedFixture(body('a > 1'));
   writeFileSync(join(root, 'test/kept.test.js'), body('a < 1'));
   const commit = () => { spawnSync('git', ['add', 'lib', 'test'], { cwd: root }); spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-m', 'edit'], { cwd: root }); return gitSha(root, 'HEAD'); };
-  writeFileSync(join(root, '.gitignore'), '.compose/data/\n');
-  spawnSync('git', ['add', '.gitignore'], { cwd: root });
   const base = commit();
   await runHooks(['install', '--pre-push'], root);
   writeFileSync(join(root, 'lib/status-source.js'), 'export const a = 2\n');
@@ -493,7 +465,6 @@ test('touched mode: after a red push a repaired test does not start the run over
   const repaired = commit();
   const r = runHookWithStdin(root, hookRefLine(base, repaired), TOUCHED);
   assert.equal(r.code, 0, r.stderr);
-  assert.match(r.stderr, new RegExp('running 1 \\(1 green results kept from ' + tested.slice(0, 12) + ', [-0-9]+ [0-9:]+ UTC\\) test files for 2 changed files \\(touched mode\\)'));
+  assert.match(r.stderr, new RegExp('running 1 \\(1 more are known green: 1 from ' + tested.slice(0, 12) + ' on this computer, [-0-9]+ [0-9:]+ UTC\\) test files for 2 changed files \\(touched mode\\)'));
   assert.equal(testSuiteRunCount(root), 0, 'npm test must not run');
-  assert.ok(!existsSync(join(root, '.compose/data/pre-push-verified', repaired)), 'only a full run vouches for the whole version');
 });
