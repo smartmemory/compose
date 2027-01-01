@@ -41,7 +41,7 @@ describe('Projects tab (COMP-COCKPIT-PROJECTS-TAB-1)', () => {
       { view: 'ideabox', room: 'ideas', label: 'Research & ideas' },
       { view: 'tree', room: 'roadmap', label: 'Roadmap', views: ['roadmap-map', 'graph', 'tree'] },
       { view: 'pipeline', room: 'build', label: 'Delivery', views: ['design', 'pipeline', 'pipeline-editor', 'build-history'] },
-      { view: 'validate', room: 'review', label: 'Review', views: ['validate', 'qa-scope', 'decisions', 'gates'] },
+      { view: 'validate', room: 'review', label: 'Review', views: ['validate', 'qa-scope', 'decisions', 'gates', 'design-review'] },
     ];
     for (const r of rows) {
       cleanup(); localStorage.clear(); sessionStorage.clear(); resetFleetProjects();
