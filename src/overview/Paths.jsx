@@ -177,15 +177,35 @@ export function PathView({ data, compact = false, focus, choose, open, go, plan,
   );
 }
 
-/** The effort view's places: one curve per link. */
+/** The effort view's places: one line per link, which never runs behind another card. */
 function columns({ levels, nodes }) {
   const height = Math.max(2, ...levels.map((l) => l.length)) * 76 + 30;
   const x = (node) => (node.depth + 0.5) * 205 + 2;
   const y = (node) =>
     height / 2 + (levels[node.depth].indexOf(node) - (levels[node.depth].length - 1) / 2) * 76;
+  // A link that skips levels crosses each one level, in the free height nearest to its straight course.
+  const lane = (level, wanted) => {
+    const cards = levels[level].map(y);
+    if (cards.every((card) => Math.abs(card - wanted) >= 38)) return wanted;
+    const gaps = [cards[0] - 38, ...cards.map((card) => card + 38)]; // 38: half the step between two cards
+    return gaps.reduce((best, gap) => (Math.abs(gap - wanted) < Math.abs(best - wanted) ? gap : best));
+  };
   const path = (id, n) => {
-    const p = nodes.get(id), a = x(p) + 79, b = x(n) - 81, c = (a + b) / 2;
-    return 'M' + a + ' ' + y(p) + ' C' + c + ' ' + y(p) + ' ' + c + ' ' + y(n) + ' ' + b + ' ' + y(n);
+    const p = nodes.get(id), from = y(p);
+    let a = x(p) + 79, at = from, d = 'M' + a + ' ' + at;
+    const curve = (b, to) => {
+      const c = (a + b) / 2;
+      d += ' C' + c + ' ' + at + ' ' + c + ' ' + to + ' ' + b + ' ' + to;
+      at = to;
+    };
+    for (let level = p.depth + 1; level < n.depth; level++) {
+      const middle = x({ depth: level });
+      curve(middle - 81, lane(level, from + ((y(n) - from) * (level - p.depth)) / (n.depth - p.depth)));
+      a = middle + 79;
+      d += ' L' + a + ' ' + at;
+    }
+    curve(x(n) - 81, y(n));
+    return d;
   };
   return { width: levels.length * 205 + 5, height, x, y, path };
 }
@@ -208,7 +228,7 @@ export function Diagram({ graph, open, marks = null, place = null, selected = nu
   const shown = (n) => n.short ?? n.name;
   const words = (n) => n.words ?? (n.decisionNote ? 'Check decision · ' + n.decisionNote : statuses[n.state]);
   const links = levels.flat().flatMap((n) => n.parents.map((id) => ({ id, n, on: lit(id, n.id) })));
-  if (place) links.sort((a, b) => a.on - b.on); // a lit link is drawn over the others
+  if (place || hot) links.sort((a, b) => a.on - b.on); // a lit link is drawn over the others
   return (
     <div className="canvas">
       <div style={{ minWidth: place?.minWidth ?? width, height, position: 'relative' }}>

@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
 vi.mock('../../src/components/ExpandVisual.jsx', () => ({ default: ({ name }) => <button>Expand {name}</button> }));
 
@@ -88,4 +88,12 @@ it('names only the steps that cannot be told apart', () => {
   ])).toEqual({ 'U-1': 'on phones', 'U-2': 'in exports' });
   // A number or a code is never a label.
   expect(names([piece('W-1#2', SHARED), piece('W-1#s3', SHARED)])).toEqual({});
+});
+
+it('the links of the step under the pointer are drawn over the others', () => {
+  const { container } = show(true);
+  const last = () => [...container.querySelectorAll('.canvas [marker-end]')].at(-1).querySelector('title').textContent;
+  expect(last()).toBe('Fix round comes before Full run');
+  fireEvent.mouseEnter(node(container, 'journey'));
+  expect(last()).toBe(pieces[0].name + ' comes before Integrate');
 });
