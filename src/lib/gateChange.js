@@ -50,7 +50,10 @@ export const fileTitle = (change) => (change?.file ? baseName(change.file) : nul
 
 /** Where the version before is from. */
 export function beforeWords(before) {
-  const from = before.source === 'commit' ? `commit ${before.commit.slice(0, 7)}` : 'the approval before this one';
+  const earlier = before.outcome === 'revise' ? 'the version that was sent back'
+    : before.outcome === 'kill' ? 'the version that was stopped'
+      : before.outcome === 'approve' ? 'the approval before this one' : 'the previous version';
+  const from = before.source === 'commit' ? `commit ${before.commit.slice(0, 7)}` : earlier;
   return before.at ? `${from}, ${time(before.at)}` : from;
 }
 

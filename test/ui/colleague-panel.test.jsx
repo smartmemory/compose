@@ -8,7 +8,7 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 
-vi.mock('../../src/lib/wsFetch.js', () => ({ wsFetch: vi.fn() }));
+vi.mock('../../src/lib/wsFetch.js', async (orig) => ({ ...(await orig()), wsFetch: vi.fn(async () => ({ ok: true, status: 200, json: async () => ({}), text: async () => '' })) })); // the vision store asks for the open session as it loads
 // The ideabox store attaches a live-update WebSocket on an import-time timer;
 // neutralize the URL builder and give jsdom a WebSocket so the timer firing
 // mid-test can never crash the suite.

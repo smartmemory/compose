@@ -4,7 +4,7 @@
  */
 import React, { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ParallelPaths } from '../../src/components/roadmap/reader/ParallelPaths.jsx';
 import { catalog } from '../../src/components/roadmap/reader/model.js';
 import { parallelAddress } from '../../src/components/roadmap/reader/navigation.js';
@@ -56,7 +56,7 @@ function View({ start = {}, edit = (r) => r }) {
 }
 const button = (name) => screen.getByRole('button', { name });
 const panel = () => screen.getByRole('region', { name: 'If a decision were taken' });
-const settledReads = () => vi.waitFor(() => expect(within(panel()).queryByText(/Reading open decisions/)).toBeNull());
+const settledReads = () => waitFor(() => expect(within(panel()).queryByText(/Reading open decisions/)).toBeNull());
 const choices = () => [...within(panel()).getByLabelText('Open decision').options].map((o) => o.textContent).filter((t) => t !== 'Choose a decision');
 const choose = (text) => {
   const field = within(panel()).getByLabelText('Open decision');
@@ -111,6 +111,133 @@ describe('an open decision assumed clear', () => {
     expect(target('WEB')).toContain('LEGAL · Recorded as blocked');
     expect(target('WEB')).toContain('WEB · Question to the owner');
     expect(target('PARTY')).toContain('LAUNCH · Release hold');
+  });
+  it('keeps outside prerequisites visible after clearing the shared decision, even one level down', async () => {
+    answers['/api/initiative-paths'] = { state: 'ready', entries: {} };
+    await open({ edit: rows => rows.map(r => r.id === 'ONE' ? { ...r, depends_on: ['EXPORT', 'VENDOR-1'] } : r) });
+    choose('Approve the export design');
+    fireEvent.click(button('Assume it is decided'));
+    expect(target('APP')).not.toContain('Assumed clear');
+    expect(target('APP')).toContain('VENDOR-1');
+    expect(target('GUESS')).toContain('Assumed clear'); // missing estimate alone is not a missing dependency
+    const affected = within(panel()).getByRole('region', { name: 'Affected work' });
+    const state = (id) => affected.querySelector('[data-item="' + id + '"]').textContent;
+    expect(state('ONE')).not.toContain('Assumed clear');
+    expect(state('APP')).not.toContain('Assumed clear');
+    expect(state('TWO')).toContain('Assumed clear');
+    fireEvent.click(within(panel()).getByLabelText(/No work of its own/));
+    expect(target('APP')).toContain('VENDOR-1');
+    expect(state('APP')).not.toContain('Assumed clear');
+  });
+  it('keeps a decision hypothetical when a second source was not read', async () => {
+    delete answers['/api/initiative-paths'];
+    await open();
+    choose('Approve the export design');
+    fireEvent.click(button('Assume it is decided'));
+    expect(panel().textContent).not.toContain('Assumed clear');
+    expect(target('APP')).toContain('Decision list incomplete');
+    expect(target('WEB')).toContain('LEGAL · Recorded as blocked');
+    expect(within(panel()).queryByLabelText(/No work of its own/)).toBeNull();
+  });
+  it.each([
+    ['invalid configuration', { state: 'invalid', entries: {} }],
+    ['failed reading', { state: 'unreadable', entries: {} }],
+    ['incomplete reading', { state: 'ready', complete: false, entries: {} }],
+    ['unknown state', { state: 'other', entries: {} }],
+    ['missing entries', { state: 'ready' }],
+    ['malformed owner entry', { state: 'ready', entries: { APP: { people: {} } } }],
+    ['unmatched source', { state: 'unconfigured', complete: false, warnings: ['unreadable'] }],
+  ])('keeps approvals visible but cannot clear them with %s', async (_, reading) => {
+    answers['/api/initiative-paths'] = reading;
+    await open({ start: { panel: 'decision', decision: 'approval:' + GATE.id, assumed: 'yes', settled: 'yes' } });
+    expect(choices()).toContain('EXPORT · Approval: Approve the export design');
+    expect(target('APP')).toContain('Decision list incomplete');
+    expect(target('APP')).toContain('4 steps → 4 steps');
+    expect(panel().textContent).not.toContain('Assumed clear');
+    expect(within(panel()).queryByLabelText(/No work of its own/)).toBeNull();
+  });
+  it.each([
+    ['unconfigured', false], ['empty', true], ['ready', true],
+  ])('can model a complete decision list with %s initiatives', async (state, complete) => {
+    answers['/api/initiative-paths'] = { state, complete, entries: {}, warnings: [] };
+    await open();
+    choose('Approve the export design');
+    fireEvent.click(button('Assume it is decided'));
+    expect(target('APP')).toContain('Assumed clear');
+    expect(within(panel()).getByLabelText(/No work of its own/)).toBeTruthy();
+  });
+  it.each([
+    ['pending', { itemId: null }, 3],
+    ['resolved', { itemId: null }, 2],
+    ['pending', {}, 3],
+  ])('counts an unlinked %s approval with %j without hiding valid decisions', async (status, link, count) => {
+    const gate = { id: 'no-tracker', status, ...link };
+    answers['/api/vision/items'] = { ...STATE, gates: [...STATE.gates, gate] };
+    answers['/api/initiative-paths'] = { state: 'empty', entries: {} };
+    await open();
+    expect(panel().textContent).toContain(count + ' more open decisions name no open item of this plan');
+    expect(panel().textContent).not.toContain('Approvals could not be read');
+    choose('Approve the export design');
+    fireEvent.click(button('Assume it is decided'));
+    expect(target('APP')).toContain('Assumed clear');
+    expect(target('WEB')).toContain('LEGAL · Recorded as blocked');
+  });
+  const REVIEW = { id: 'review-1', status: 'pending', stepId: 'design_gate', flowId: 'design-ASIDE', itemId: null, summary: 'Review the design' };
+  const review = async (gate, edit) => {
+    answers['/api/vision/items'] = { ...STATE, gates: [...STATE.gates, { ...REVIEW, ...gate }] };
+    answers['/api/initiative-paths'] = { state: 'empty', entries: {} };
+    await open({ edit });
+  };
+  const assumeExport = () => {
+    choose('Approve the export design');
+    fireEvent.click(button('Assume it is decided'));
+  };
+  it('places a design review without a tracker item on the feature its link names', async () => {
+    await review({});
+    expect(choices()).toContain('ASIDE · Approval: Review the design');
+    expect(panel().textContent).toContain('2 more open decisions name no open item');
+    assumeExport();
+    expect(target('APP')).toContain('Assumed clear');
+  });
+  it('counts a design review of finished work as unplaced, not as unclear', async () => {
+    await review({ flowId: 'design-SHIPPED' });
+    expect(panel().textContent).toContain('3 more open decisions name no open item');
+    assumeExport();
+    expect(target('APP')).toContain('Assumed clear');
+  });
+  it.each([
+    ['a feature this plan does not have', { flowId: 'design-NOPE' }],
+    ['only a prefix of a feature', { flowId: 'design-EXPOR' }],
+    ['no feature in the link', { flowId: 'design-' }],
+    ['a malformed link', { flowId: 7 }],
+    ['a link that is not a design link', { flowId: 'run-9' }],
+    ['a tracker item that is gone', { itemId: 'i-404' }],
+    ['a tracker item of another feature', { itemId: 'i-1' }],
+    ['a feature of another project only', {}, (r) => r.map((x) => x.id === 'ASIDE' ? { ...x, project: 'other' } : x)],
+    ['two items with that code', {}, (r) => [...r, { ...r.find((x) => x.id === 'ASIDE'), id: 'ASIDE-copy' }]],
+  ])('does not assume clear with a design review naming %s', async (_, gate, edit) => {
+    await review(gate, edit);
+    expect(panel().textContent).toContain('1 design review could not be tied to one feature');
+    assumeExport();
+    expect(target('APP')).toContain('Decision list incomplete');
+    expect(panel().textContent).not.toContain('Assumed clear');
+    expect(within(panel()).queryByLabelText(/No work of its own/)).toBeNull();
+  });
+  it.each([
+    ['approvals', '/api/vision/items', { ...STATE, gates: [{ ...GATE, id: 'bad', itemId: 7 }, GATE] }],
+    ['approvals', '/api/vision/items', { ...STATE, stale: 'refresh failed' }],
+    ['approvals', '/api/vision/items', { ...STATE, gates: [null, GATE] }],
+    ['questions to the owner', '/api/fleet/owner-gates', { ...OWNER, warnings: ['skipped one question'] }],
+    ['questions to the owner', '/api/fleet/owner-gates', { gates: {} }],
+  ])('does not assume clear with partial %s', async (label, path, reading) => {
+    answers[path] = reading;
+    answers['/api/initiative-paths'] = { state: 'empty', entries: {} };
+    await open();
+    choose('Approve the export design');
+    fireEvent.click(button('Assume it is decided'));
+    expect(panel().textContent.toLowerCase()).toContain(label + ' could not be read');
+    expect(target('APP')).toContain('Decision list incomplete');
+    expect(panel().textContent).not.toContain('Assumed clear');
   });
   it('shortens the path only when the person says the item is nothing but the decision', async () => {
     await open();

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { notify, notifyOver } from '../../components/cockpit/NotificationBar.jsx';
 import { itemTitle } from '../../../lib/item-record.js';
+import { gateItemFinder } from '../../components/roadmap/reader/decisionPaths.js';
 
 /**
  * useMonitorEvents — maps build/gate state transitions to compose:notify alerts.
@@ -47,12 +48,12 @@ export default function useMonitorEvents({ active, gates, items, itemsLoading = 
       alerted.current.delete(id);
       notifyOver(id);
     }
+    const itemOf = gateItemFinder(Array.isArray(items) ? items : []);
     for (const gate of gates) {
       if (!seenGateIds.current.has(gate.id)) {
         seenGateIds.current.add(gate.id);
-        // Look up item title for the alert message
-        const item = (Array.isArray(items) ? items : []).find(i => i.id === gate.itemId);
-        const name = itemTitle(item) || gate.featureCode;
+        // Named as in the cockpit's alerts: of two items with one code, neither.
+        const name = itemTitle(itemOf(gate)) || gate.featureCode;
         notify(name ? `Gate pending: ${name}` : 'A gate needs your answer. Open Agents.', 'warn', 0, gate.id);
         alerted.current.add(gate.id);
       }

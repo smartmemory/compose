@@ -10,7 +10,7 @@ Verify the integrated release against the [readiness checklist](../COMP-ROOM-ACC
 
 ## Acceptance
 
-- [ ] Check the [delivery stages](../COMP-ROOM-ACCEPTANCE/v21-build.md#delivery-checkpoints) with `python3 -B docs/features/COMP-V21-6/check-delivery.py` (new). Record the scope and tested revisions before starting the installed rehearsal.
+- [ ] Check the [delivery stages](../COMP-ROOM-ACCEPTANCE/v21-build.md#delivery-checkpoints) with `python3 -B docs/features/COMP-V21-6/check-delivery.py` (new). Run `node docs/features/COMP-V21-6/check-progress.mjs` (new) to compare Monitor with the recorded targets, plans and roadmap. Record the scope and tested revisions before starting the installed rehearsal.
 - [ ] Repeat the [planning acceptance cases](../COMP-ROOM-ACCEPTANCE/roadmap-2a.md#acceptance-cases) against the installed candidate. Record input versions, expected and observed sets, authorization, actual writes, failures and recovery. Verify the same behavior in a composed portfolio and a standalone project.
 
 - [ ] Account for all 128 flows with revision, observed result and evidence. Walk idea to verified delivery and learning, including recovery, approvals, deep links, keyboard and phone.

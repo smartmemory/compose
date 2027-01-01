@@ -67,6 +67,20 @@ describe('UnitRecordView', () => {
     expect(screen.getByTestId('unit-record-faults').textContent).toBe('ledger could not be read');
   });
 
+  it('names the broken lane and says how much of the stamps was read', () => {
+    for (const [stamps, stampLanes, words] of [
+      ['partial (gamma: not JSON)', ['gamma'], 'stamps could only be read in part (gamma)'],
+      ['partial (The work list of extra was not found.)', ['extra'], 'stamps could only be read in part (extra)'],
+      ['unreadable (alpha: not JSON; beta: not JSON)', ['alpha', 'beta'], 'stamps could not be read (alpha, beta)'],
+      ['unreadable (ENOTDIR)', undefined, 'stamps could not be read'],
+      ['not found', undefined, 'stamps were not found'],
+    ]) {
+      render(<UnitRecordView record={{ ...RECORD, stampLanes, sources: { ...RECORD.sources, stamps } }} offsetMin={SGT} />);
+      expect(screen.getByTestId('unit-record-faults').textContent).toBe(words);
+      cleanup();
+    }
+  });
+
   it('opens a record file in place, says when it is truncated, and says why a file is refused', async () => {
     const fetch = vi.fn((url) => {
       if (url.includes('name=report.md')) return json({ name: 'report.md', size: 300 * 1024, text: 'x'.repeat(256 * 1024), truncated: true });

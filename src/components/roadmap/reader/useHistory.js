@@ -14,17 +14,18 @@ async function readHistory(workspace, enough, signal) {
     if (!res.ok) throw new Error('HTTP ' + res.status);
     return res.json();
   };
-  const { cut, project, features, portfolio } = await get('');
+  const { cut, project, features, skipped, portfolio, at } = await get('');
+  const linksReadAt = Number.isFinite(Date.parse(at)) ? Date.parse(at) : Date.now();
   if (!cut || !Array.isArray(features)) throw new Error('unexpected roadmap answer');
   const own = '/history?cut=' + cut + '&project=' + encodeURIComponent(workspace); // a parent's members have rooms of their own
   const pages = [await get(own)];
   while (pages.at(-1).next && pages.length < PAGES && !enough(joinPages(pages)))
     pages.push(await get(own + '&before=' + pages.at(-1).next));
-  return { project, features, portfolio, history: joinPages(pages), more: !!pages.at(-1).next };
+  return { project, features, skipped, portfolio, linksReadAt, history: joinPages(pages), more: !!pages.at(-1).next };
 }
 
 /**
- * -> {status: 'reading' | 'unread' | 'ready', project, features, history, more, error, refresh}. `more`: older versions exist
+ * -> {status: 'reading' | 'unread' | 'ready', project, features, skipped, history, more, error, refresh}. `more`: older versions exist
  * that were not read. `enough(history)` stops the way back, `scope` names what it looks for. A reading is kept while a new
  * one runs or fails, never past a change of workspace or scope.
  */
@@ -36,6 +37,9 @@ export function useHistory(workspace, { enabled = true, enough = () => true, sco
   const stop = useRef(enough);
   stop.current = enough;
   useEffect(() => {
+    // A different workspace or scope can replace the stored reading even if
+    // it fails. Returning to the first one then needs another request.
+    if (last.current?.key !== key) last.current = null;
     if (!workspace || !enabled) return undefined;
     const { current: was } = last;
     if (was?.key === key && was.turn === turn && Date.now() - was.at < FRESH_MS) return undefined;

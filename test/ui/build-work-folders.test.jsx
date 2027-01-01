@@ -399,3 +399,105 @@ it('retrying a held test never sends approval', async () => {
   expect(posts).toHaveLength(1);
   expect(posts[0].body).toEqual({ expected: { phase: 'retained', updatedAt: rows[0].updatedAt } });
 });
+
+describe('Review before a merge or a discard', () => {
+  let inspected;
+  beforeEach(() => { inspected = { commit: 'bbbbbbb222', copyRevision: 'f'.repeat(64), destination: 'ddddddd444', projectChanges: { count: 1, files: ['src/other.js'] } }; });
+  const held = { kind: 'approval', commit: 'eeeeeee555', withoutTests: 'missing' };
+  const saw = { phase: 'retained', updatedAt: '2026-12-27T02:00:00Z', copyRevision: 'f'.repeat(64) };
+  const review = async (over, name) => {
+    rows = [row({ inspectBeforeAction: true, ...over })];
+    contents = (body) => json({ ...body, ...inspected });
+    await show();
+    fireEvent.click(screen.getByRole('button', { name }));
+    return screen.findByRole('dialog');
+  };
+  const press = async (dialog, name) => {
+    const yes = within(dialog).getByRole('button', { name });
+    await waitFor(() => expect(yes.disabled).toBe(false));
+    fireEvent.click(yes);
+    fireEvent.click(yes);
+  };
+
+  it('shows both sides and sends what was inspected, once for a double press', async () => {
+    answers.integrate = () => { rows = [merged()]; return json({ ok: true, work: merged() }); };
+    const dialog = await review({}, 'Review merge of SHOP-1');
+    await waitFor(() => expect(dialog.textContent).toContain('src/other.js'));
+    expect(dialog.textContent).toContain('ddddddd');
+    expect(dialog.textContent).toContain('src/new.js');
+    expect(posts).toEqual([]);
+    await press(dialog, 'Merge reviewed copy');
+    await waitFor(() => expect(screen.getByTestId('build-folders-said').textContent).toContain('SHOP-1 is merged into main'));
+    expect(posts.map(({ body }) => body)).toEqual([{ expected: { ...saw, destination: 'ddddddd444' } }]);
+  });
+
+  it('a cancelled merge review sends nothing', async () => {
+    const dialog = await review({}, 'Review merge of SHOP-1');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(posts).toEqual([]);
+  });
+
+  it('testing again approves nothing, also when an approval is possible', async () => {
+    answers.integrate = () => json({ error: 'Install the runner.' }, 409);
+    const dialog = await review({ hold: held }, 'Review merge of SHOP-1');
+    await waitFor(() => expect(dialog.textContent).toContain('Nothing is approved without them.'));
+    await press(dialog, 'Merge reviewed copy');
+    expect((await within(dialog).findByRole('alert')).textContent).toBe('Install the runner.');
+    expect(posts.map(({ body }) => body)).toEqual([{ expected: { ...saw, destination: 'ddddddd444' } }]);
+  });
+
+  it('an approval without tests names the version in the review and sends it', async () => {
+    answers.integrate = () => json({ ok: true, work: merged() });
+    const dialog = await review({ hold: held }, 'Review merge without tests SHOP-1');
+    await waitFor(() => expect(dialog.textContent).toContain('Approval applies to eeeeeee555, without tests.'));
+    await press(dialog, 'Approve eeeeeee and merge without tests');
+    await waitFor(() => expect(posts.map(({ body }) => body)).toEqual([{ approve: 'eeeeeee555', expected: { ...saw, destination: 'ddddddd444' } }]));
+  });
+
+  it('a plain approval has one button, and its review says which version', async () => {
+    const dialog = await review({ hold: { ...held, withoutTests: null } }, 'Review merge SHOP-1');
+    expect(screen.queryByRole('button', { name: 'Review merge of SHOP-1' })).toBeNull();
+    await waitFor(() => expect(dialog.textContent).toContain('Approval applies to eeeeeee555.'));
+    expect(within(dialog).getByRole('button', { name: 'Approve eeeeeee and merge' })).toBeTruthy();
+  });
+
+  it('the wait for a test slot can be ended in the review that covers the row', async () => {
+    let finish;
+    answers.integrate = () => new Promise((resolve) => { finish = () => resolve(json({ error: 'You stopped the wait.' }, 409)); });
+    answers['stop-waiting'] = () => { finish(); return json({ ok: true }); };
+    const dialog = await review({}, 'Review merge of SHOP-1');
+    await press(dialog, 'Merge reviewed copy');
+    const waitingSince = new Date().toISOString();
+    rows = [row({ inspectBeforeAction: true, phase: 'checking', live: true, testSlot: { waitingSince, stop: true } })];
+    await act(() => refreshBuildWork());
+    expect(dialog.textContent).toContain('Waits for a test slot');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Stop waiting' }));
+    await waitFor(() => expect(dialog.textContent).toContain('You stopped the wait.'));
+    expect(posts.at(-1).body.waitingSince).toBe(waitingSince);
+  });
+
+  it('a browser that is not paired gets the way to pair it in the review', async () => {
+    answers.integrate = () => json({ error: 'no' }, 401);
+    const dialog = await review({}, 'Review merge of SHOP-1');
+    await press(dialog, 'Merge reviewed copy');
+    expect((await within(dialog).findByRole('link', { name: 'Pair this browser' })).getAttribute('href')).toBeTruthy();
+  });
+
+  it('a destination that cannot be read blocks the merge', async () => {
+    inspected.destination = null;
+    const dialog = await review({}, 'Review merge of SHOP-1');
+    expect((await within(dialog).findByRole('alert')).textContent).toContain('Check out the destination branch');
+    expect(within(dialog).getByRole('button', { name: 'Merge reviewed copy' }).disabled).toBe(true);
+  });
+
+  it('a discard sends the inspected copy, and a missing folder is discarded only as missing', async () => {
+    answers.discard = () => json({ error: 'Changed.' }, 409);
+    await press(await review({}, 'Discard the build of SHOP-1'), 'Discard the work');
+    await waitFor(() => expect(posts).toHaveLength(1));
+    cleanup();
+    await press(await review({ folder: false }, 'Discard the build of SHOP-1'), 'Discard the work');
+    await waitFor(() => expect(posts).toHaveLength(2));
+    expect(posts.map(({ body }) => body)).toEqual([saw, { ...saw, copyRevision: 'absent' }].map((expected) => ({ confirm: 'w1', expected })));
+  });
+});

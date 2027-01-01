@@ -94,7 +94,7 @@ for (const order of [['A-1', 'B-1'], ['B-1', 'A-1']]) {
   test('a reused job name keeps each entry its own state, listed ' + order.join(' then '), async () => {
     const files = { 'A-1': { brief: 'a.md', files: ['work/src/a.js'] }, 'C-1': { brief: 'c.md', files: ['work/src/a.js'] } };
     const doc = await read(RECS, { active_work: WORK(order), agreed_briefs: files }, JOBS);
-    assert.match(doc.entries['A-1'].state, /^under way: building A-1 \(job build running since /);
+    assert.match(doc.entries['A-1'].state, /^under way: building A-1 \(job build recorded as running since /);
     assert.deepEqual(doc.running, ['A-1']);
     assert.match(doc.entries['B-1'].state, /\(job build finished\)$/);
     assert.ok(doc.entries['B-1'].start.reasons.some((r) => r.text === 'Its job build reads finished while the entry is open.'));

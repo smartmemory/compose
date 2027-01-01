@@ -7,6 +7,7 @@
 import React from 'react';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { homedir } from 'node:os';
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { loadScreenSources, readScreenLevel, readBlockIdeas, findInTree } from '../../lib/roadmap-screen-read.js';
@@ -20,7 +21,7 @@ import { notParsedOf } from '../../server/roadmap-map-routes.js';
 
 // A workspace under the home folder holding only the two sources the source-line test needs, so `source_path` is real and the
 // test does not depend on this machine's own checkout. Removed after the run.
-const WS = mkdtempSync(join(process.cwd(), '.tmp-roadmap-ws-'));
+const WS = mkdtempSync(join(homedir(), '.tmp-roadmap-ws-'));
 afterAll(() => rmSync(WS, { recursive: true, force: true }));
 const src = loadScreenSources(TEST_RECORDS_FILE, { warn: () => {}, workspaceRoot: WS });
 const BIG = '2';

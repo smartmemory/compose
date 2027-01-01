@@ -103,6 +103,25 @@ describe('<BranchComparePanel>', () => {
     expect(screen.getByText(/Collapse/i)).toBeTruthy();
   });
 
+  it('names the artifact file, with the whole path on the name and one activation away', () => {
+    const path = '/work/acme/repos/export-service/docs/features/COMP-OBS-BRANCH/plan.md';
+    const artifact = { ...makeBranch().final_artifact, path };
+    const lineage = { feature_code: 'COMP-OBS-BRANCH', branches: [
+      makeBranch({ branch_id: 'aaaa', final_artifact: artifact }),
+      makeBranch({ branch_id: 'bbbb', final_artifact: artifact }),
+    ] };
+    const { container } = render(<BranchComparePanel lineage={lineage} now={NOW} />);
+    fireEvent.click(within(container).getByTestId('branch-compare-toggle'));
+    const names = within(container).getAllByText('plan.md');
+    expect(names.length).toBe(2);
+    expect(names.map((name) => name.getAttribute('title'))).toEqual([path, path]);
+    // A native disclosure: a summary takes keyboard focus and opens on Enter in a browser (checked in the e2e case).
+    expect(names[0].tagName).toBe('SUMMARY');
+    fireEvent.click(names[0]);
+    expect(names[0].parentElement.open).toBe(true);
+    expect(within(names[0].parentElement).getByText(path)).toBeTruthy();
+  });
+
   it('invokes onSelectPair with [a,b] branch_ids when Compare is clicked', () => {
     const lineage = {
       feature_code: 'COMP-OBS-BRANCH',
@@ -197,5 +216,18 @@ describe('<BranchComparePanel>', () => {
     // Component renders branch_id.slice(0, 8) + "…"
     expect(within(grid.children[0]).getByText(/^A: cccccccc…/)).toBeTruthy();
     expect(within(grid.children[1]).getByText(/^B: aaaaaaaa…/)).toBeTruthy();
+  });
+});
+
+describe('<BranchComparePanel> artifacts whose text was not kept', () => {
+  it('does not say that nothing was produced when both branches name a file', () => {
+    const final_artifact = { path: 'docs/features/COMP-OBS-BRANCH/plan.md', kind: 'plan', snapshot: null };
+    const lineage = { feature_code: 'COMP-OBS-BRANCH', branches: [
+      makeBranch({ branch_id: 'aaaa', final_artifact }), makeBranch({ branch_id: 'bbbb', final_artifact }),
+    ] };
+    const { container } = render(<BranchComparePanel lineage={lineage} now={NOW} />);
+    fireEvent.click(within(container).getByTestId('branch-compare-toggle'));
+    expect(container.textContent).not.toContain('No artifact produced');
+    expect(container.textContent).toContain('The artifact text of either branch was not kept');
   });
 });

@@ -111,8 +111,9 @@ function Count({ id, of = '', n, label, why, onClick, updating }) {
  * C3: the owner count leads the line. Above zero, a filled chip in the one loud hue (`--needs-you`, the ribbon's owner
  * color) naming the first ask, which opens it; at zero, "Nothing needs you" in muted text; unknown, the C6 words.
  * A08-F4: `n` counts open approvals alongside questions; `unread` names a source that could not be read beside a known count.
+ * `cutOff`: builds whose program is gone. They go on only when a person says so, so beside one the line never says "nothing".
  */
-function NeedsYou({ n, first, why, unread, onClick, separate }) {
+function NeedsYou({ n, first, why, unread, onClick, separate, cutOff = 0, onCutOff }) {
   const decisions = useRoomDecisions();
   // The decision list can overlap the fleet queue. Never add their counts together.
   if (!n && (decisions?.count || decisions?.partial || decisions?.loading)) {
@@ -128,6 +129,11 @@ function NeedsYou({ n, first, why, unread, onClick, separate }) {
   if (n === null || n === undefined) return <Count id="you" n={null} label="waiting on you" why={why} onClick={onClick} />;
   if (n === 0) {
     LAST_KNOWN.set('you', { n, at: Date.now() });
+    if (cutOff) return (
+      <button type="button" data-testid="what-cut-off" onClick={onCutOff} className="text-left hover:underline focus-visible:underline">
+        {cutOff === 1 ? '1 interrupted build waits for you' : `${cutOff} interrupted builds wait for you`}
+      </button>
+    );
     return (
       <button type="button" data-testid="what-count-you" data-known="true" onClick={onClick}
         className="whitespace-nowrap text-muted-foreground outline-none hover:underline focus-visible:underline">{separate ? 'No personal decisions' : 'Nothing needs you'}</button>
@@ -174,7 +180,7 @@ export default function WhatLine({ visit, onShown, updating, onOpenFleet, onNavi
   const own = useVisit(project, { enabled: visit === undefined && !separateLandings });
   const lastVisitAt = visit === undefined ? own.after : visit;
   const shown = visit === undefined ? own.shown : onShown;
-  const { loading: notifyLoading, collected, notify } = useNotifySources();
+  const { loading: notifyLoading, collected, cutOff, notify } = useNotifySources();
   const notifyState = notify.state; // NOTIFY-ACTIONS-1: the chip's state, so the owner counts agree
   const approvals = React.useMemo(() => (notifyLoading ? null : waitingApprovals(collected, paused?.lanes)), [notifyLoading, collected, paused]);
 
@@ -209,10 +215,12 @@ export default function WhatLine({ visit, onShown, updating, onOpenFleet, onNavi
   return (
     <div data-testid="what-line" className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
       <NeedsYou separate={hasSeparateWork(approvals)} n={counts.waitingYou} first={ownerRows?.[0] ? stripTag(ownerRows[0].text) : approvals?.rows[0]?.title ?? ''} why={ownerRows ? approvalsWhy : queueWhy} unread={youUnread}
-        onClick={!ownerRows?.length && approvals?.rows.length ? openAlertsTray : openInbox} />
-      {!!approvals?.other.length && <button type="button" data-testid="what-other-approvals" onClick={openAlertsTray}
+        cutOff={cutOff} onCutOff={() => onNavigate?.('dashboard')}
+        // The count includes approvals opened before the last build, so the list it opens holds them too.
+        onClick={!ownerRows?.length && approvals?.rows.length ? () => openAlertsTray({ includeEarlier: true }) : openInbox} />
+      {!!approvals?.other.length && <button type="button" data-testid="what-other-approvals" onClick={() => openAlertsTray({ includeEarlier: true })}
         className="text-left underline">{otherCount(approvals.other.length)}</button>}
-      {!!approvals?.followUps.length && <button type="button" data-testid="what-follow-ups" onClick={openAlertsTray}
+      {!!approvals?.followUps.length && <button type="button" data-testid="what-follow-ups" onClick={() => openAlertsTray({ includeEarlier: true })}
         className="text-left underline">{followUpCount(approvals.followUps.length)}</button>}
       {!!approvals?.followUpsUnread.length && <span className="text-muted-foreground" data-testid="what-reviews-unread">
         {unreadWords(approvals.followUpsUnread)}

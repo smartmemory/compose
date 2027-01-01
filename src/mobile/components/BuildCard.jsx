@@ -58,7 +58,7 @@ export default function BuildCard({ active, onOpen, onAbort, aborting, offline =
     >
       <div className="m-build-card-row">
         <div className="m-build-card-feature" title={featureCode}>{featureCode}</div>
-        <span className="m-status-pill" data-status={status}>{status}</span>
+        <span className="m-status-pill" data-status={status}>{offline ? `Last reading: ${status}` : status}</span>
       </div>
       <div className="m-build-card-meta">
         <span className="m-build-card-mode" data-mode={mode}>{mode}</span>

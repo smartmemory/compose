@@ -7,7 +7,8 @@ import { gateClosure } from '../../../lib/gate-state.js';
  * callbacks. Testable without React or jsdom.
  */
 import { isUnseenEnd } from '../../lib/agentStatus.js';
-
+import { readableItem } from '../../../lib/item-record.js';
+export { readableItem };
 
 // COMP-UX-9: Per-loopId clear timers for iteration state cleanup
 const iterClearTimers = new Map();
@@ -39,7 +40,7 @@ export function handleVisionMessage(msg, refs, setters) {
   const isAbout = (session) => !msg.sessionId || msg.sessionId === session.id;
 
   if (msg.type === 'visionState' || msg.type === 'hydrate') {
-    const incoming = msg.items || [];
+    const incoming = (msg.items || []).map(readableItem);
 
     // Diff for animations (skip initial load)
     if (prevItemMapRef.current) {

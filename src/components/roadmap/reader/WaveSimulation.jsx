@@ -9,6 +9,7 @@ import { stamp } from './model.js';
 import { waveWidth } from './waves.js';
 import { compareWaves, waveScenario, waveReference } from './waveScenario.js';
 import { Evidence, LongestPaths, Places, Timings, WaveChange, WaveScope, WhyWave } from './WaveDetails.jsx';
+import { PlanRevision } from './PlanRevision.jsx';
 
 export function WaveSimulation({ ctx, live, update, refresh }) {
   const { data, route } = ctx;
@@ -51,7 +52,16 @@ export function WaveSimulation({ ctx, live, update, refresh }) {
       </p>}
     </div>
     {waiting ? <p role="status">Checking planning sources…</p> : <Comparison {...input} />}
+    <TargetPlanReview ctx={ctx} />
   </section>;
+}
+
+function TargetPlanReview({ ctx }) {
+  const { data, route, go } = ctx;
+  const row = route.selection === 'target' && ctx.index.byId.get(route.target);
+  if (!row) return null;
+  const target = { workspace: data.workspace, project: row.project, work: row.code };
+  return <PlanRevision {...{ data, target, route, go }} />;
 }
 
 function Comparison({ ctx, live, basis, machine, graph, family, update }) {
@@ -113,14 +123,30 @@ export function Scenario({ title, result, children, sourceLabel = 'Source' }) {
   </section>;
 }
 
-export function Moves({ changes: { moved, same, added, removed, gained, lost } }) {
-  return <details>
-    <summary>{moved.length} moved · {same} kept their wave · {added.length} added · {removed.length} left out</summary>
-    {[...gained, ...lost].map(link => <p key={JSON.stringify(link)}>{link.to} {link.state === 'gained' ? 'now needs' : 'no longer needs'} {link.from}</p>)}
-    {moved.map(({ id, from, to }) => <p key={id}><b>{id}</b> · Wave {from} → {to}</p>)}
-    {!!added.length && <p>Only in the simulation · {added.join(', ')}</p>}
-    {!!removed.length && <p>Only in the reference · {removed.join(', ')}</p>}
-  </details>;
+// Unplaced members retain their identity. Keep capacity assumptions separate from the items that moved.
+export function Moves({ changes: { moved, same, added, removed, gained, lost, retained, unconfirmed, assumptions } }) {
+  const state = entry => entry.wave ? 'Wave ' + entry.wave : {
+    complete: 'Complete', running: 'Running', held: 'On hold', blocked: 'Blocked',
+  }[entry.state];
+  return <>
+    {assumptions.map(({ key, before, after }) => <p key={key}>
+      {key === 'machine' ? 'Machine slots' : 'Simulated workers'} · {before ?? 'No additional limit'} → {after ?? 'No additional limit'}
+    </p>)}
+    <details>
+      <summary>{moved.length} moved · {same} kept their wave · {added.length} added · {removed.length} removed
+        {!!retained.length && ' · ' + retained.length + ' retained with a status change or no wave'}
+        {!!unconfirmed.length && ' · ' + unconfirmed.length + ' unconfirmed'}
+      </summary>
+      {!!unconfirmed.length && <p className="rr-warn">Membership unconfirmed · {unconfirmed.join(', ')}</p>}
+      {retained.map(({ id, before, after }) => <p key={id}>
+        <b>{id}</b> · {state(before)}{state(before) !== state(after) && ' → ' + state(after)}
+      </p>)}
+      {[...gained, ...lost].map(link => <p key={JSON.stringify(link)}>{link.to} {link.state === 'gained' ? 'now needs' : 'no longer needs'} {link.from}</p>)}
+      {moved.map(({ id, from, to }) => <p key={id}><b>{id}</b> · Wave {from} → {to}</p>)}
+      {!!added.length && <p>Only in the simulation · {added.join(', ')}</p>}
+      {!!removed.length && <p>Only in the reference · {removed.join(', ')}</p>}
+    </details>
+  </>;
 }
 
 export function Holds({ result }) {

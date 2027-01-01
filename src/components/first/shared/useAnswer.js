@@ -1,7 +1,7 @@
 // Keep the request locked through reconciliation. Only the authoritative writer
 // or its exact saved receipt can remove the question.
 import { useRef, useState } from 'react';
-import { answerOwner } from '../../cockpit/notify/useNotifyState.js';
+import { answerOwner, useSendingAnswer } from '../../cockpit/notify/useNotifyState.js';
 import { displayAnswer, readReceipt } from '../../../overview/decisionReceipt.js';
 
 export function refusedBeforeWrite(status) {
@@ -14,7 +14,8 @@ export function useAnswer({ row, task, action, blocked, saved }) {
   const [pending, confirm] = useState(null);
   const [draft, setDraft] = useState('');
   const lock = useRef(false);
-  const busy = phase?.phase === 'sending' || phase?.phase === 'accepted' || phase?.phase === 'checking';
+  const sending = useSendingAnswer(task);
+  const busy = sending || phase?.phase === 'sending' || phase?.phase === 'accepted' || phase?.phase === 'checking';
   const uncertain = phase?.phase === 'error' && !refusedBeforeWrite(phase.status);
   const off = blocked || busy || uncertain || phase?.phase === 'conflict' || phase?.changed;
 

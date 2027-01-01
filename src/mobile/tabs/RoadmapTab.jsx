@@ -35,6 +35,7 @@ export default function RoadmapTab({
   items: ownItems = [],
   records = [],
   recordsError = null,
+  recordsAbsent = [],
   loading = false,
   error = null,
   offline = false,
@@ -122,13 +123,17 @@ export default function RoadmapTab({
         <div className="m-roadmap-error" data-testid="mobile-records-error">{notLoadedWords('Could not load the shared roadmap of this project, so its items can be missing here.', recordsError)}</div>
       )}
 
+      {recordsAbsent.length > 0 && !recordsError && !offline && (
+        <div className="m-roadmap-error" data-testid="mobile-records-absent">{recordsAbsent.join(', ')} {recordsAbsent.length === 1 ? 'is listed, but its roadmap folder does' : 'are listed, but their roadmap folders do'} not exist, so nothing of {recordsAbsent.length === 1 ? 'it' : 'them'} is shown here.</div>
+      )}
+
       {loading ? (
         <div className="m-roadmap-skeleton" data-testid="mobile-roadmap-loading">
           {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="m-skel-card" />
           ))}
         </div>
-      ) : (offline || error || recordsError) && !items.length ? null : filtered.length === 0 ? (
+      ) : (offline || error || recordsError || recordsAbsent.length > 0) && !items.length ? null : filtered.length === 0 ? (
         <div className="m-roadmap-empty" data-testid="mobile-roadmap-empty">
           {items.length === 0 ? 'No roadmap items yet.' : 'No items match the current filters.'}
         </div>

@@ -64,6 +64,14 @@ export function stepLeft({ wave: name, unit, job, label }, end, cfg) {
 
 function judge(root, unitsDir, receipt, programs) {
   const { unit, state, request } = receipt;
+  // Bound requests require their own executor's terminal evidence, even after a host restart.
+  if (receipt.bound && receipt.jobResult?.recorded) {
+    const {outcome,retired,at} = receipt.jobResult;
+    return {state:'gone',at,end:outcome==='cancelled'?'stopped':outcome==='succeeded'?'ended':'failed',
+      ...(!retired && {why:outcome==='cancelled' ? 'Retire this cancelled assignment before a new approval.' :
+        'Check the returned result and its review before doing more work.'})};
+  }
+  if (receipt.bound) return { state: 'unproven', why: 'Check the original executor result for request ' + request + '.' };
   const unproven = (reason) => ({ state: 'unproven', why: `${reason}, so nobody can tell whether the last start still runs. ${WAY_ON} (Request ${request})` });
   // Nothing of this start is to be found on this computer, so the word of a person who looked is what is missing.
   const noTrace = (reason) => (givenUp(root, request) ? { state: 'gone', end: 'given up', at: receipt.at }
@@ -93,6 +101,8 @@ function judge(root, unitsDir, receipt, programs) {
  */
 export function giveUp(root, unitsDir, receipt, programs) {
   return withStartLedger(root, (dir) => {
+    const current = launchReceipts(root).find(row => row.request === receipt.request);
+    if (current?.bound) throw Object.assign(Error('Check the original executor result.'), { status: 409 });
     const now = judge(root, unitsDir, receipt, programs());
     if (now.state !== 'gone' && !now.canGiveUp) throw Object.assign(Error(now.why), { status: 409 });
     if (now.canGiveUp) noteGivenUp(dir, receipt.request);
@@ -114,7 +124,7 @@ export function readAttempts(root, unitsDir, programs = readPrograms, cfg = {}) 
   const of = (unit) => {
     const receipt = live.find((r) => r.unit === unit);
     if (!receipt) return undefined;
-    if (!memo.has(unit)) memo.set(unit, { ...judge(root, unitsDir, receipt, running()), receipt,
+    if (!memo.has(unit)) memo.set(unit, { ...judge(root, unitsDir, receipt, receipt.bound ? null : running()), receipt,
       tries: receipts.filter((r) => r.unit === unit && r.state !== 'refused').length });
     return memo.get(unit);
   };

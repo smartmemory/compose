@@ -96,11 +96,12 @@ describe('ReviewEvidence', () => {
   it('nothing recorded reads as unknown, never as nothing changed or nothing found', async () => {
     reply(meets('evidence', { featureCode: null, recorded: false, items: [], more: 0 }));
     const { unmount } = show({});
-    expect(textOf(await screen.findByText(/keeps no record of reviews and landings/))).toContain('unknown');
+    expect(textOf(await screen.findByText(/no work record of its own/))).toContain('under review is unknown here');
+    expect(document.body.textContent).not.toContain('what landed is unknown'); // Monitor and Day may count a landing from another record
     unmount();
     reply(answers());
     show();
-    expect(textOf(await screen.findByText(/No work is recorded for RD-4/))).toContain('unknown');
+    expect(textOf(await screen.findByText(/has nothing for RD-4/))).toContain('its reviews are unknown here');
   });
 
   it('unconfirmed commits, files, authors and tests say so', async () => {

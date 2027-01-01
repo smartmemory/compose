@@ -4,14 +4,13 @@
  *
  *   node scripts/flows/build-copies.mjs [folder for the pictures]
  *
- * Made-up project, real Git, this checkout's server and cockpit (flow-env.mjs), no agent and no model. The copies are made with the
- * functions the build itself uses, and the retries that commands hold ask the real engine. While the server has no route for integrate and discard, the browser's request is answered here by
- * the same merge (lib/build-work/deliver.js) after the contract's checks, and the last line says so.
+ * Disposable project, real Git, real server, no agent or model. The command checks use the local engine.
+ * Observe requests to the actual integrate and discard routes. A missing route must fail the flow.
  */
 import '../../test/helpers/git-env-scrub.js';
 import { randomUUID } from 'node:crypto';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from '@playwright/test';
 import { REPO, makeSandbox, startCockpit, startServer, stopAll } from './flow-env.mjs';
@@ -30,7 +29,7 @@ let failed = 0;
 const check = (what, ok, seen = '') => { if (!ok) failed += 1; console.log((ok ? 'PASS ' : 'FAIL ') + what + (ok || !seen ? '' : ': ' + String(seen).slice(0, 600))); };
 
 // 1. The project
-const { git, put } = await import('../../test/helpers/build-work.js');
+const { addFileTest, git, put } = await import('../../test/helpers/build-work.js');
 const ws = sb.ws;
 cpSync(join(REPO, 'pipelines'), join(ws, 'pipelines'), { recursive: true });
 git(ws, 'init', '-qb', 'main');
@@ -38,6 +37,7 @@ git(ws, 'config', 'user.name', 'Flow');
 git(ws, 'config', 'user.email', 'flow@example.invalid');
 put(ws, '.gitignore', '.compose/data/\n.env.local\n');
 put(ws, 'src/desk.js', 'export const desk = 1;\n');
+addFileTest(ws, 'src/desk.js');
 put(ws, 'notes.md', 'Notes\n');
 git(ws, 'add', '-A');
 git(ws, 'commit', '-qm', 'Open the shop');
@@ -49,7 +49,7 @@ cockpit = await startCockpit(sb, server);
 // From here on the copies of this program lie in the sandbox HOME, where the server looks for them.
 process.env.PLAYWRIGHT_BROWSERS_PATH ??= join(process.env.HOME, 'Library/Caches/ms-playwright');
 process.env.HOME = sb.home;
-const { reserveWork, activateWork, checkpoint, readWork, listWork } = await import('../../lib/build-work/record.js');
+const { reserveWork, activateWork, checkpoint, listWork } = await import('../../lib/build-work/record.js');
 const { sealWork } = await import('../../lib/build-work/seal.js');
 const { deliverWork } = await import('../../lib/build-work/deliver.js');
 const { cleanupWork } = await import('../../lib/build-work/recovery.js');
@@ -123,35 +123,8 @@ writeFileSync(join(ws, '.compose/data/build-history.jsonl'), past.map((entry) =>
 put(ws, 'src/desk.js', 'export const desk = "my draft";\n');
 put(ws, '.env.local', 'NAME_ONLY=1\n');
 
-// 3. The two requests, as long as the server does not know them
-let standIn = false;
+// 3. Observe the real server requests, including accidental repeats.
 const posts = [];
-async function answer(route) {
-  const request = route.request();
-  posts.push(request.url());
-  const res = await route.fetch();
-  if (res.status() !== 404 || (res.headers()['content-type'] ?? '').includes('json')) return route.fulfill({ response: res });
-  standIn = true;
-  const [, id, action] = /work\/([^/]+)\/(\w+)$/.exec(request.url());
-  const body = request.postDataJSON();
-  const work = readWork(ws, id);
-  const say = (status, said) => route.fulfill({ status, json: said });
-  if (work.phase !== body.expected.phase || work.updatedAt !== body.expected.updatedAt) return say(409, { error: 'This build changed since the page showed it. Look again.' });
-  try {
-    if (action === 'integrate') {
-      await deliverWork(work);
-      await cleanupWork(work);
-      return say(200, { ok: true, work });
-    }
-    if (body.confirm !== id) return say(400, { error: 'Confirm which build is discarded.' });
-    rmSync(dirname(work.root), { recursive: true, force: true });
-    checkpoint(work, 'removed', { discarded: { at: new Date().toISOString() } });
-    return say(200, { ok: true, work });
-  } catch (error) {
-    checkpoint(work, 'retained', { reason: error.message });
-    return say(409, { error: error.message, work });
-  }
-}
 
 // 4. The browser
 browser = await chromium.launch({ channel: 'chromium-headless-shell' });
@@ -164,7 +137,9 @@ async function open(size, path, picture) {
   await context.route(/^https?:\/\/(127\.0\.0\.1|localhost):(4001|4002)\//, (route) => { errors.push('left the sandbox: ' + route.request().url()); return route.abort(); });
   // The server's own checks, without a window of the file manager on this computer.
   await context.route(/\/api\/fleet\/open-path/, async (route) => route.fulfill({ json: await openLocalPath(route.request().postDataJSON(), { home: sb.home, spawner: (argv) => opened.push(argv.at(-1)) }) }));
-  await context.route(/\/api\/build\/work\/[^/]+\/(integrate|discard)$/, answer);
+  context.on('request', request => {
+    if (/^\/api\/build\/work\/[^/]+\/(integrate|discard)$/.test(new URL(request.url()).pathname)) posts.push(request.url());
+  });
   const page = await context.newPage();
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto(cockpit.base + path);
@@ -197,7 +172,7 @@ for (const [code, words] of [['SHOP-4', 'Settle src/desk.js in the copy'], ['SHO
   const said = await folder(page, code).innerText();
   check(code.slice(0, 12) + ' says "' + words + '"', said.includes(words), said);
 }
-check('a build at work has no Retry and no Discard', await folder(page, 'SHOP-7').getByRole('button', { name: /Retry|Discard/ }).count() === 0);
+check('a build at work has no merge and no Discard', await folder(page, 'SHOP-7').getByRole('button', { name: /Retry|Review merge|Discard/ }).count() === 0);
 await folder(page, LONG).scrollIntoViewIfNeeded();
 await shot(page, '02-desktop-long-name');
 
@@ -205,40 +180,51 @@ await folder(page, 'SHOP-4').getByRole('button', { name: /^Open/ }).click();
 await page.waitForTimeout(300);
 check('Open hands the folder of the copy to the file manager', opened.length === 1 && opened[0] === clash.root, opened.join() || await folder(page, 'SHOP-4').innerText());
 
-// Retry: first refused by the draft, then merged, with the keyboard only
+// Merge review: first refused by the draft, then merged, with the keyboard only
 const branch = () => git(ws, 'rev-parse', 'main');
 const before = branch();
-const retry = folder(page, 'SHOP-2').getByRole('button', { name: 'Retry integration of SHOP-2' });
-await retry.focus();
-await page.keyboard.press('Enter');
-await folder(page, 'SHOP-2').getByRole('alert').waitFor();
-check('a refused retry says why, and the project is untouched', /src\/desk\.js/.test(await folder(page, 'SHOP-2').getByRole('alert').innerText()) && branch() === before);
+const retry = folder(page, 'SHOP-2').getByRole('button', { name: 'Review merge of SHOP-2' });
+const review = page.getByTestId('review-merge');
+const confirmMerge = review.getByRole('button', { name: /^(Merge reviewed copy|Approve .* and merge)/ });
+async function reviewByKeyboard() {
+  await retry.focus();
+  await page.keyboard.press('Enter');
+  await review.getByText('Changes in the copy').waitFor();
+  await confirmMerge.focus();
+  await page.keyboard.press('Enter');
+}
+await reviewByKeyboard();
+await review.getByRole('alert').waitFor();
+check('a refused merge says why, and the project is untouched', /src\/desk\.js/.test(await review.getByRole('alert').innerText()) && branch() === before);
 await shot(page, '03-desktop-retry-refused');
+await review.getByRole('button', { name: 'Close' }).click();
 git(ws, 'checkout', '--', 'src/desk.js');
 const second = await open(DESKTOP, '/?view=build-history');
-await retry.focus();
-await page.keyboard.press('Enter');
+await reviewByKeyboard();
 await page.getByTestId('build-folders-said').getByText('SHOP-2 is merged into main').waitFor();
-check('Retry integration merges the saved result into the branch', branch() !== before && git(ws, 'show', 'main:src/till.js').includes('till'));
+check('a reviewed merge puts the saved result into the branch', branch() !== before && git(ws, 'show', 'main:src/till.js').includes('till'));
 check('after the merge the focus is on the heading of the list', await page.evaluate(() => document.activeElement?.textContent) === 'Build copies');
 await shot(page, '04-desktop-merged');
 await second.waitForFunction(() => ![...document.querySelectorAll('[data-testid=build-folder] h4')].some((el) => el.textContent === 'SHOP-2'), null, { timeout: 15_000 }).then(() => check('a second tab sees it without a reload', true), () => check('a second tab sees it without a reload', false));
 
 // Held by the engine itself: what the person reads, and what the next press does
 const said = page.getByTestId('build-folders-said');
-async function press(code, name = /^Retry integration/) {
+async function press(code, name = /^Review merge/) {
   const tip = branch();
   await folder(page, code).getByRole('button', { name }).click();
-  await Promise.race([folder(page, code).getByRole('alert').waitFor({ timeout: 90_000 }), said.getByText(code + ' is merged into main').waitFor({ timeout: 90_000 })]);
+  await confirmMerge.click(); // enabled once both sides are read
+  await Promise.race([review.getByRole('alert').waitFor({ timeout: 90_000 }), said.getByText(code + ' is merged into main').waitFor({ timeout: 90_000 })]);
   await page.waitForTimeout(300);
-  return { moved: branch() !== tip, row: await folder(page, code).count() ? await folder(page, code).innerText() : '', said: await said.innerText() };
+  const refusal = await review.count() ? await review.innerText() : '';
+  if (refusal) await review.getByRole('button', { name: 'Close' }).click();
+  return { moved: branch() !== tip, row: refusal + (await folder(page, code).count() ? await folder(page, code).innerText() : ''), said: await said.innerText() };
 }
 let seen = await press('HELD-REVIEW');
 check('branch moved after the review: nothing is merged, the combined version waits', !seen.moved && /Your branch has moved since the review/.test(seen.row), seen.row);
 await folder(page, 'HELD-REVIEW').scrollIntoViewIfNeeded();
 await shot(page, '12-desktop-approval');
 const offered = listWork(ws).find((one) => one.code === 'HELD-REVIEW').hold.commit;
-seen = await press('HELD-REVIEW', 'Approve ' + offered.slice(0, 7) + ' and merge HELD-REVIEW');
+seen = await press('HELD-REVIEW');
 check('Approve and merge merges exactly the version that was shown', branch() === offered, seen.row + seen.said);
 check('the item that stays open is said with its reason', /The item itself stays open\. \S/.test(seen.said) && !/REST|null/.test(seen.said), seen.said);
 
@@ -310,7 +296,13 @@ await page.getByTestId('header-overflow-trigger').click();
 await page.getByTestId('launch-popover-toggle').click();
 await page.getByTestId('launch-bugcode-input').fill('SHOP-30');
 await page.getByTestId('launch-submit').click();
-await page.getByTestId('start-copy').getByText('works in its own copy of').waitFor({ timeout: 20_000 }).catch(() => {});
+const copy = page.getByTestId('start-copy');
+await copy.getByText('Private copy · ws', { exact: true }).waitFor({ timeout: 20_000 });
+const summary = await copy.innerText();
+check('the summary names the receiving branch, shared services and omitted files before expanding',
+  summary.includes('Merge into main after checks · Services shared') && summary.includes('src/desk.js') && summary.includes('.env.local'), summary);
+await copy.getByText('How the copy works', { exact: true }).click();
+await copy.getByText('works in its own copy of').waitFor();
 const start = await page.getByRole('dialog').innerText().catch(() => '');
 check('before a start: own copy, drafts and settings that stay, shared services', /own copy/.test(start) && /1 file with changes/.test(start) && /\.env\.local/.test(start) && /shared/.test(start), start);
 await shot(page, '06-desktop-start');
@@ -357,7 +349,7 @@ check('a build whose program ended is no longer shown as at work', ended.test(aw
 
 check('no page error and no request outside the sandbox', errors.length === 0, errors.join(' | '));
 await browser.close();
-console.log(standIn ? 'STAND-IN: the server has no integrate or discard route yet. The merges and the discard above ran in this script.' : 'The server answered integrate and discard itself.');
+check('the page sent both requests to the server', ['integrate', 'discard'].every(action => posts.some(url => url.endsWith('/' + action))));
 console.log(failed ? failed + ' FAILED' : 'ALL PASS');
 process.exit(failed ? 1 : 0);
 }

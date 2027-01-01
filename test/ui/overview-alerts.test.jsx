@@ -123,6 +123,10 @@ describe('COMP-OVERVIEW-1 Attention: the open-alert count', () => {
     expect(screen.getByTestId('overview-alerts-note').textContent).toMatch(/1 source unavailable/);
   });
 
+  it('an approval whose alert was cleared is named, never "No open alerts"', () => {
+    expect(alertLine({ state: 'waiting', waiting: '1 approval waiting', count: 0, asks: 0, unavailable: 0 })).toEqual({ text: '1 approval waiting', tone: 'held' });
+  });
+
   it('unavailable: no rows and a source down reads "Alerts unknown", never "No open alerts"', async () => {
     const button = await mount({ fleetDown: true });
     expect(button.getAttribute('data-state')).toBe('unknown');

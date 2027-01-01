@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { readComposeJson } from '../lib/compose-json.js';
+import { readComposeJson } from '../lib/compose-json.js'; import { itemText } from '../lib/item-record.js';
 import { ArtifactManager, artifactKeysForMode } from './artifact-manager.js';
 import { readFeature, updateFeature } from '../lib/feature-json.js';
 import { loadFeaturesDir } from '../lib/project-paths.js';
@@ -284,7 +284,7 @@ export function toolGetVisionItems({ phase, status, type, keyword, limit = 30 })
     const kw = keyword.toLowerCase();
     results = results.filter(i =>
       i.title?.toLowerCase().includes(kw) ||
-      i.description?.toLowerCase().includes(kw)
+      itemText(i.description).toLowerCase().includes(kw)
     );
   }
 

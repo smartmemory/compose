@@ -19,11 +19,11 @@ function without(state) {
 
 // ---- 1. Leaving -------------------------------------------------------------------------------------------------------
 /** Push `url`, with the reader's place noted on the entry being left. */
-export function pushUrl(url) {
+export function pushUrl(url, returnState) {
   const { history } = window;
   const place = { focus: document.activeElement?.dataset?.focus ?? null, scroll: scrollers().map((el) => el.scrollTop) };
   const state = without(history.state);
-  history.replaceState({ ...state, [PLACE]: place }, '');
+  history.replaceState({ ...state, ...returnState, [PLACE]: place }, '');
   history.pushState(state, '', url);
 }
 
@@ -39,5 +39,14 @@ const byFocus = (id) => [...document.querySelectorAll('[data-focus]')].find((el)
 
 export function restorePlace(place) {
   scrollers().forEach((el, i) => { el.scrollTop = place.scroll[i] ?? 0; });
-  if (place.focus) byFocus(place.focus)?.focus({ preventScroll: true });
+  const target = place.focus && byFocus(place.focus);
+  if (!target) return;
+  // A restored button can be inside a collapsed list of secondary targets.
+  // Preserve the closed state when the summary itself was the trigger.
+  const more = target.closest('details:not([open])');
+  if (more && !target.closest('summary')) {
+    more.open = true;
+    target.scrollIntoView({ block: 'nearest' });
+  }
+  target.focus({ preventScroll: true });
 }

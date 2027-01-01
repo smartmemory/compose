@@ -9,7 +9,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createNotifyStateStore } from '../server/notify-state-routes.js';
-import { collect } from '../src/components/cockpit/notify/notifyLogic.js';
+import { chipLabel, chipState, collect, waitingRows } from '../src/components/cockpit/notify/notifyLogic.js';
 import { COMPOSE_SOURCE, STRATUM_SOURCE, composeGateRows, stratumGateRows } from '../src/components/cockpit/notify/gatePublishers.js';
 import { answeredFold, answeredOf, clearMeta, releaseKeys } from '../src/components/cockpit/notify/notifyState.js';
 
@@ -121,5 +121,18 @@ describe('an answered question keeps its answer', () => {
   it('Restore of an answered question that was never put away keeps the answer', () => withStore((store) => {
     store.answered(key, { answer: 'yes' });
     assert.equal(store.apply({ key, action: 'restore' }).state.entries[key].answer, 'yes');
+  }));
+});
+
+describe('a cleared alert is not an answer', () => {
+  it('a dismissed approval or review still waits: the chip says so, and the list opened from it holds the row', () => withStore((store) => {
+    for (const [source, words] of [[{ compose: composeGate() }, '1 approval waiting'], [{ stratum: stratumGate() }, '1 approval waiting'], [{ review: group() }, '1 Cadence follow-up']]) {
+      const row = page(source, null).rows[0];
+      store.apply({ key: row.key, action: 'dismiss', meta: clearMeta(row, NOW) });
+      const now = page(source, store.get());
+      assert.deepEqual([now.rows, chipState(now).state, chipLabel(chipState(now))], [[], 'waiting', words]);
+      assert.deepEqual(waitingRows(now).map((r) => [r.key, r.cleared.action]), [[row.key, 'dismiss']]);
+      assert.equal(chipLabel(chipState(page({}, store.get()))), 'All clear');
+    }
   }));
 });

@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import { CheckCircle2, Circle, ChevronRight } from 'lucide-react';
 import ExpandVisual from '../components/ExpandVisual.jsx';
+import { ProgressNote } from './ProgressNote.jsx';
 import { stamp } from './model.js';
 import './handoffs.css';
 
@@ -15,7 +16,7 @@ const labels = {
 export function Handoffs({ handoffs, show, page }) {
   const [expanded, expand] = useState(false);
   if (!handoffs?.items.length) return null;
-  const items = [...handoffs.items].sort((a, b) => due(a) - due(b));
+  const items = [...handoffs.items].sort(byCheck);
   const compact = page === 'home' && items.length > 2;
   return (
     <section className="handoffs" aria-label="Work handoffs">
@@ -32,8 +33,11 @@ export function Handoffs({ handoffs, show, page }) {
         <button key={keyOf(item)} className="handoffRow" onClick={() => show({ kind: HANDOFF, id: keyOf(item) })}>
           <span><strong>{item.title}</strong><small>{item.subject.project} · {item.subject.work}
             {item.participant && (item.permission === 'review' ? ' · For ' : ' · Worker ') + item.participant}</small></span>
-          <span><b>{item.responsible}</b> · {item.nextAction}</span>
-          <span><Status item={item} /><small><Check item={item} /></small></span>
+          {item.executionHolds
+            ? <span><Status item={item} /><small>{item.nextAction}</small></span>
+            : <span><b>{item.responsible}</b> · {item.nextAction}</span>}
+          <span>{item.executionHolds ? <b>{item.responsible} · {assignmentText(item)}</b> : <Status item={item} />}
+            <small><Check item={item} /></small></span>
           <ChevronRight aria-hidden="true" />
         </button>
       ))}
@@ -43,7 +47,8 @@ export function Handoffs({ handoffs, show, page }) {
 
 // Resolve against the latest reading so a scope change, supersession or access loss clears the open detail.
 export function HandoffDetail({ handoffs, id }) {
-  const item = handoffs.items.find((x) => keyOf(x) === id);
+  const matches = handoffs?.items.filter(x => keyOf(x) === id) ?? [];
+  const item = matches.length === 1 ? matches[0] : null;
   if (!item) return <p role="status">This attempt is no longer current. Close to review the latest handoffs.</p>;
   const { subject, attempt, history } = item;
   const events = history.filter((e) => keyOf({ subject, attempt: e.attempt }) === id);
@@ -52,28 +57,38 @@ export function HandoffDetail({ handoffs, id }) {
   const previous = history.filter((e) => keyOf({ subject, attempt: e.attempt }) !== id);
   return (
     <article className="handoffDetail" data-visual="panel">
-      <ExpandVisual name="Handoff timeline" />
-      <Freshness handoffs={handoffs} />
+      <div className="pair">
+        <Freshness handoffs={handoffs} />
+        <ExpandVisual name="Handoff timeline" />
+      </div>
       <h2>{item.title}</h2>
-      <Status item={item} />
+      <small>{subject.project} · {subject.work} · {attempt.attempt}</small>
+      <div className="handoff-next">
+        <Status item={item} />
+        <span><strong>{item.responsible}</strong> · {item.nextAction}</span>
+      </div>
+      {item.executionHolds && <p>Assignment · {assignmentText(item)}</p>}
+      {item.reason && <p className="held">{item.reason}</p>}
+      <small>Next check · <Check item={item} /></small>
+      <HandoffEvents {...{ events, handoffs, subject }} />
       {item.permission === 'review' && <ReviewMilestones item={item} events={events} />}
       {item.permission === 'review' && <ReviewIntervals item={item} events={events} />}
-      <p><strong>{item.responsible}</strong> · {item.nextAction}</p>
-      {item.reason && <p className="held">{item.reason}</p>}
-      <dl>
-        {item.participant && <><dt>{item.permission === 'review' ? 'Reviewer' : 'Worker'}</dt><dd>{item.participant}</dd></>}
-        <dt>Updated</dt><dd>{stamp(item.asOf)}</dd>
-        <dt>Next check</dt><dd><Check item={item} /></dd>
-        <dt>Delivered</dt><dd>{item.deliveredAt ? stamp(item.deliveredAt) : 'No receipt'}</dd>
-        <dt>Last progress</dt><dd>{item.lastProgress ? stamp(item.lastProgress) : 'No progress recorded'}</dd>
-        <dt>Last evidence</dt><dd>{evidence || 'None recorded'}</dd>
-        {item.jobMark && <><dt>Run</dt><dd>{item.jobMark}</dd></>}
-        <dt>Workspace</dt><dd>{subject.workspace}</dd>
-        <dt>Project</dt><dd>{subject.project}</dd>
-        <dt>Work</dt><dd>{subject.work} · v{item.version}</dd>
-        <dt>Assignment</dt><dd>{attempt.assignment} · revision {attempt.revision}</dd>
-        <dt>Attempt</dt><dd>{attempt.attempt}</dd>
-      </dl>
+      <details className="handoff-meta">
+        <summary>Assignment and sources</summary>
+        <dl>
+          {item.participant && <><dt>{item.permission === 'review' ? 'Reviewer' : 'Worker'}</dt><dd>{item.participant}</dd></>}
+          <dt>Updated</dt><dd>{stamp(item.asOf)}</dd>
+          <dt>Delivered</dt><dd>{item.deliveredAt ? stamp(item.deliveredAt) : 'No receipt'}</dd>
+          <dt>Last progress</dt><dd>{item.lastProgress ? stamp(item.lastProgress) : 'No progress recorded'}</dd>
+          <dt>Last evidence</dt><dd>{evidence || 'None recorded'}</dd>
+          {item.jobMark && <><dt>Run</dt><dd>{item.jobMark}</dd></>}
+          <dt>Workspace</dt><dd>{subject.workspace}</dd>
+          <dt>Project</dt><dd>{subject.project}</dd>
+          <dt>Work</dt><dd>{subject.work} · v{item.version}</dd>
+          <dt>Assignment</dt><dd>{attempt.assignment} · revision {attempt.revision}</dd>
+          <dt>Attempt</dt><dd>{attempt.attempt}</dd>
+        </dl>
+      </details>
       <h3>Attempt timeline</h3>
       <Timeline events={events} />
       {previous.length > 0 && <details>
@@ -82,6 +97,27 @@ export function HandoffDetail({ handoffs, id }) {
       </details>}
     </article>
   );
+}
+
+// An offer and an acceptance can name different people. Never promote the
+// intended recipient or a later journal inspection into a progress report.
+function HandoffEvents({ events, handoffs, subject }) {
+  const progress = events.findLast(event => event.op === 'progress');
+  const facts = [
+    ['Offered by', events.find(event => event.op === 'offer')],
+    ['Accepted by', events.find(event => event.op === 'accept')],
+    ['Progress by', progress],
+  ].filter(([, event]) => event);
+  if (!facts.length) return null;
+  return <>
+    <div className="handoff-events" role="group" aria-label="Handoff events">
+      {facts.map(([label, event]) => <div key={label}>
+        <small>{label}</small><strong>{event.actor}</strong>
+        <time dateTime={event.at}>{stamp(event.at)}</time>
+      </div>)}
+    </div>
+    <ProgressNote event={progress} {...{ handoffs, subject }} />
+  </>;
 }
 
 // A return can arrive without an intermediate finding. Never fill missing
@@ -149,8 +185,22 @@ function Timeline({ events, other }) {
   );
 }
 
-function Status({ item }) {
-  return <span className="handoffStatus" data-state={item.state}>{item.state === 'offered' && !item.deliveredAt ? 'Awaiting delivery' : labels[item.state]}</span>;
+export function assignmentText(item) {
+  return item.state === 'offered' && !item.deliveredAt ? 'Awaiting delivery' : labels[item.state];
+}
+
+// Stops take precedence, without hiding a refusal or an unresolved result on the same assignment.
+export function statusText(item) {
+  const { humanStops, toolRefusals, unconfirmed } = item.executionHolds ?? {};
+  return [
+    humanStops && (humanStops === 1 ? 'Human stop' : humanStops + ' human stops'),
+    unconfirmed && (unconfirmed === 1 ? 'Execution unconfirmed' : unconfirmed + ' unconfirmed results'),
+    toolRefusals && (toolRefusals === 1 ? 'Tool refusal' : toolRefusals + ' tool refusals'),
+  ].filter(Boolean).join(' · ') || assignmentText(item);
+}
+
+export function Status({ item }) {
+  return <span className="handoffStatus" data-state={item.executionHolds ? 'held' : item.state}>{statusText(item)}</span>;
 }
 
 function Check({ item }) {
@@ -159,7 +209,7 @@ function Check({ item }) {
     : 'No check scheduled';
 }
 
-function Freshness({ handoffs }) {
+export function Freshness({ handoffs }) {
   const minutes = Math.floor((Date.now() - Date.parse(handoffs.asOf)) / 60_000);
   return (
     <small title={stamp(handoffs.asOf)}>
@@ -167,6 +217,10 @@ function Freshness({ handoffs }) {
       {minutes < 1 ? 'Read just now' : 'Read ' + minutes + ' min ago'}
     </small>
   );
+}
+
+export function byCheck(a, b) {
+  return due(a) - due(b);
 }
 
 function due(item) {

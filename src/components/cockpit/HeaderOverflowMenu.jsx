@@ -20,7 +20,7 @@ export default function HeaderOverflowMenu({ children, anchored = false }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
   const close = useCallback(() => setOpen(false), []);
-  useDismissable(open, rootRef, close);
+  useDismissable(open, rootRef, close, { returnFocus: true });
 
   return (
     <div ref={rootRef} className="relative shrink-0" data-testid="header-overflow-menu">

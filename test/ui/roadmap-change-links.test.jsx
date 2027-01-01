@@ -26,7 +26,7 @@ import { resetFleetPoller } from '../../src/lib/fleetPoller.js';
 import { resetSourceReads } from '../../src/components/first/shared/useSourceReads.js';
 import { requestRoomFocus, resetRoomFocus } from '../../src/components/cockpit/roomFocus.js';
 import { setPickedLane } from '../../src/lib/fleetProjects.js';
-import { lastVisitKey } from '../../src/components/cockpit/what/whatRules.js';
+import { lastVisitKey, monitorVisit } from '../../src/components/cockpit/what/whatRules.js';
 import { buildUrl } from '../../lib/url-state.js';
 
 const row = (status, more = {}) => ({ title: 'Export', status, priority: 'P1', phase: 'Now', depends_on: [], ...more });
@@ -54,7 +54,8 @@ const PROCESS = JSON.parse(readFileSync(join(process.cwd(), 'test/fixtures/proce
 let calls;
 let served;
 const params = () => new URLSearchParams(window.location.search);
-const reads = (path) => calls.filter((c) => c.url.startsWith(path));
+// The summary call status sits under the work list's path and is not a read of the work list.
+const reads = (path) => calls.filter((c) => c.url.startsWith(path) && !c.url.startsWith('/api/efforts/summaries/status'));
 const writes = () => calls.filter((c) => c.method !== 'GET');
 
 function envelope(records) {
@@ -151,7 +152,7 @@ describe('Overview', () => {
   };
 
   it('names time with zone, change and work, and one click opens History on that day', async () => {
-    localStorage.setItem(lastVisitKey('/x/demo'), VISIT);
+    localStorage.setItem(lastVisitKey(monitorVisit('/x/demo')), VISIT);
     const before = JSON.stringify({ ...localStorage });
     const onNavigate = open();
     const button = await screen.findByTestId('latest-roadmap-change');
@@ -185,9 +186,9 @@ describe('Overview', () => {
       cleanup();
       return url.searchParams.get('since');
     };
-    localStorage.setItem(lastVisitKey('/x/other'), VISIT);
+    localStorage.setItem(lastVisitKey(monitorVisit('/x/other')), VISIT);
     expect(await since()).toBeNull();
-    localStorage.setItem(lastVisitKey('/x/demo'), VISIT);
+    localStorage.setItem(lastVisitKey(monitorVisit('/x/demo')), VISIT);
     expect(Date.parse(await since())).toBe(Number(VISIT) - 1); // the whole second of the visit is news too
   });
 
@@ -256,7 +257,7 @@ describe('History', () => {
   it('an address with the short code of a removed item shows its changes, one that fits two says so (C6-D-9)', () => {
     const gone = (...ids) => ({ data: history([revision('d'.repeat(40), at(28), ids.map((id) => ({ id, before: row('PLANNED', { title: 'Print' }), after: null })))]) });
     const { unmount } = render(<Host start={{ tab: 'history', feature: 'HD-5' }} report={gone('desk:HD-5', 'desk:HD-6')} />);
-    expect(screen.getByText('1 changes')).toBeTruthy();
+    expect(screen.getByText('1 change')).toBeTruthy();
     expect(screen.queryByText(/There is no item/)).toBeNull();
     unmount();
     render(<Host start={{ tab: 'history', feature: 'HD-5' }} report={gone('one:HD-5', 'two:HD-5')} />);

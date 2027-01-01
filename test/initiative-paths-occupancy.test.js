@@ -32,7 +32,7 @@ test('a conflicted record whose job runs still blocks the same file, and stays i
   });
   const sail = doc.entries['SAIL-1'];
   assert.equal(sail.kind, 'conflict');
-  assert.match(sail.state, /^conflict: committed PLANNED, local edit PARKED, pending reconciliation; still under way: sewing \(job sail-build running since /);
+  assert.match(sail.state, /^conflict: committed PLANNED, local edit PARKED, pending reconciliation; still under way: sewing \(job sail-build recorded as running since /);
   assert.equal(sail.start.answer, 'not_confirmed');
   assert.match(sail.start.reasons.map((r) => r.text).join(' '), /files stay taken.*local edit says PARKED/);
   assert.ok(doc.running.includes('SAIL-1'));

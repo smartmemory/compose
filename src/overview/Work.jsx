@@ -1,6 +1,6 @@
 import ExpandVisual from '../components/ExpandVisual.jsx';
 import React from 'react';
-import { ArrowRight, ChevronRight, CircleCheck, CirclePause, Search } from 'lucide-react';
+import { ArrowRight, ChevronRight, Search } from 'lucide-react';
 import { count, matches, stamp, statuses } from './model.js';
 import { State } from './Paths.jsx';
 import { AreaFilter, EffortLinks, StepLinks } from './Links.jsx';
@@ -8,59 +8,18 @@ import { FOCUS_ORDER_NOTE, rank, areaName, byArea, focusEfforts, inArea, stepCou
 import SourceCite from '../components/first/shared/SourceCite.jsx';
 import EntityLink from '../components/shared/EntityLink.jsx';
 import { EffortHistory, StepDayLink } from './History.jsx';
-import { AlertCount, heldSteps } from './Alerts.jsx';
+import { FindBuild } from './WorkspaceBuilds.jsx';
 import { TaskExecution } from './TaskExecution.jsx';
 import { TaskQuestions } from './TaskDecision.jsx';
+import { HeldStepContext } from './HeldSteps.jsx';
 import { DraftButton } from './PlanNext.jsx';
-import { approvalsCount } from './Approvals.jsx';
-import { followUpCount, otherCount, hasSeparateWork, unreadWords } from '../components/cockpit/notify/notifyLogic.js';
+import { SummaryUsage } from './SummaryUsage.jsx';
 import useKeptFilter from '../lib/useKeptFilter.js';
 
-/** "No decisions waiting" is said only when every place they are recorded was read. */
-export function decisionsText({ decisions, asksUnread, asksAbsent }, approvals = { rows: [], unread: [] }) {
-  const n = decisions?.length;
-  const open = approvals?.rows.length ?? 0;
-  const elsewhere = approvals?.other?.length ?? 0;
-  const reviews = approvals?.followUps?.length ?? 0;
-  const unread = approvals ? unreadWords([...approvals.unread, ...approvals.followUpsUnread ?? []]) : 'still reading approvals';
-  // A08-F4: open approvals and reviews are said here too, and one that could not be read is named.
-  const more = [open ? approvalsCount(open) : '', reviews ? followUpCount(reviews) : '', elsewhere ? otherCount(elsewhere) : '', unread].filter(Boolean);
-  const say = (first) => [first, ...more].join(', ');
-  if (n == null) return say('Decisions could not be read');
-  if (asksUnread) return say(n + ' awaiting your decision, others could not be read');
-  if (n) return say(n + ' awaiting your decision');
-  if (open || reviews || elsewhere) return more.join(', ');
-  return say(asksAbsent ? 'No decisions recorded yet' : unread ? 'No questions waiting' : 'No decisions waiting');
-}
-
-// COMP-OVERVIEW-1 (plan section 4): decisions, open alerts, held efforts and held steps are four separate numbers.
-export function Attention({ data, filter, go, alerts = null, approvals }) {
-  const n = data.decisions?.length;
-  const clear = n === 0 && !data.asksAbsent && (approvals === undefined || (approvals && !approvals.rows.length && !approvals.unread.length && !hasSeparateWork(approvals)));
-  const held = count(data.efforts, 'held');
-  const steps = heldSteps(data.efforts);
-  return (
-    <div className="attention">
-      <button onClick={() => go('review')}>
-        <CircleCheck size={18} className={clear ? 'done' : 'next'} />
-        {decisionsText(data, approvals)}
-        <ChevronRight />
-      </button>
-      <button onClick={() => filter('held')}>
-        <CirclePause className="held" />
-        {data.effortsUnread && !held ? 'Held efforts unknown' : held + ' held ' + (held === 1 ? 'effort' : 'efforts')}
-        <ChevronRight />
-      </button>
-      <AlertCount alerts={alerts} />
-      <span className="number" data-testid="overview-held-steps">
-        {data.effortsUnread && !steps ? 'Held steps unknown' : steps + ' held ' + (steps === 1 ? 'step' : 'steps')}
-      </span>
-    </div>
-  );
-}
+export { Attention, decisionsText } from './ProjectAttention.jsx';
 
 const states = ['done', 'moving', 'next', 'held', 'you', 'wait', 'unknown'];
-export function Efforts({ data, compact = false, open, filter, state, area = '', pick }) {
+export function Efforts({ data, compact = false, open, filter, state, area = '', pick, workspaceId }) {
   const [query, search] = useKeptFilter(['overview', 'efforts']);
   const listed = withoutAnswerable(data.efforts, data.asks);
   const unread = data.effortsUnread && !listed.length; // nothing to list because it could not be read, which is not "none"
@@ -72,7 +31,7 @@ export function Efforts({ data, compact = false, open, filter, state, area = '',
     <section data-visual="panel" className="efforts">
       <div className="sectionHead">
         <h2>
-          {compact ? 'Work in focus' : 'All work'}
+          {data.workElsewhere ? 'Work in another project' : compact ? 'Work in focus' : 'All work'}
           {where ? ' · ' + where : ''}{' '}
           <span className="number">
             {unread ? 'unknown' : (compact ? Math.min(5, results.length) + ' of ' : '') + results.length}
@@ -108,6 +67,7 @@ export function Efforts({ data, compact = false, open, filter, state, area = '',
           </>
         )}
       </div>
+      <SummaryUsage key={workspaceId} workspaceId={workspaceId} reading={data.asOf} />
       <div className="legend">
         {states
           .filter((k) => results.some((e) => count(e.pieces, k)))
@@ -287,17 +247,23 @@ export function Detail({ p, e, open, data, plan, toggle, scope, ...options }) {
     <>
       <State state={p.state} />
       <h2>{p.name}</h2>
+      {options.heldKey && <HeldStepContext {...{ p, e, data }} error={options.error} />}
       <TaskQuestions {...options} {...{ p, e, data }} />
       {p.reportedReady && <p className="caution">The workflow reports ready. Check the open decision before starting.</p>}
       {/* COMP-OVERVIEW-1: the step's line shows its source on hover, focus or click (the Briefing's own citation reader). */}
+      {e.kind === 'wave' && <small>Workflow step{p.recorded &&
+        (p.state === 'moving' ? ' · Last recorded attempt ' : ' · Attempt ') + p.recorded.number}</small>}
       <p className="ov-plain">
         <SourceCite text={p.text} cites={p.cites} />
       </p>
+      {!data.workElsewhere && e.kind === 'wave' && <div className="task-evidence">
+        <TaskExecution task={p} effort={e} workspace={options.workspaceId} />
+        <FindBuild show={options.show} workspaceId={options.workspaceId} />
+      </div>}
       <DraftButton {...{ p, data, scope, plan, toggle }} />
-      <p className="muted">{e.name}</p>
+      {!options.heldKey && <p className="muted">{e.name}</p>}
       <StepLinks p={p} e={e} data={data} open={open} />
       <StepDayLink p={p} />
-      {!data.workElsewhere && <TaskExecution task={p} effort={e} workspace={options.workspaceId} />}
       {p.recorded && <section aria-label="Last recorded attempt">
         <h3>Last recorded attempt</h3>
         <p>Attempt {p.recorded.number} · <time dateTime={p.recorded.at}>{stamp(p.recorded.at)}</time></p>

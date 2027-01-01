@@ -5,8 +5,8 @@
  * not saved yet live here in the meantime, one entry per project (module scope, the same pattern as PaneSwitcher's paneMemory).
  * It lasts as long as the page: a reload starts empty, so the browser asks first while an edit is not saved (A05-N4).
  *
- * Entry: { doc, name, source, clean, aside, status, handledRun }. `clean` is the text of the document as it was opened or last
- * saved, so `isEdited` can tell an unsaved edit. `aside` is an edited workflow another one replaced.
+ * Entry: { doc, name, source, clean, drafts, status, handledRun, operation }. `clean` is the text of the document as it was opened or last
+ * saved, so `isEdited` can tell an unsaved edit. `drafts` keeps the edits that other workflows replaced.
  */
 import { buildExport, emptySpec, parseImport } from '@smartmemory/stratum-ui/builder';
 import { guardUnsaved } from '../../lib/unsavedGuard.js';
@@ -31,6 +31,9 @@ export function showsMemory(memory, read) {
   onScreen.set(memory, read);
   return () => onScreen.delete(memory);
 }
-const holdsUnsavedEdit = ({ doc, aside, clean }) => Boolean(aside) || isEdited(doc, clean);
+// A new name typed over an opened workflow is an edit too: its file still carries the old one.
+const isRenamed = (name, source) => Boolean(name && source?.name && name !== source.name);
+const holdsUnsavedEdit = ({ doc, name, source, drafts, clean, invalid, unfinished }) =>
+  Boolean(invalid || drafts?.some(draft => !draft.saved) || unfinished?.length) || isRenamed(name, source) || isEdited(doc, clean);
 guardUnsaved(() => [...kept.values()].some((memory) => !onScreen.has(memory) && holdsUnsavedEdit(memory))
   || [...onScreen].some(([memory, read]) => holdsUnsavedEdit({ ...read(), clean: memory.clean })));

@@ -16,6 +16,8 @@ export function alertLine(alerts) {
   if (!alerts) return { text: 'Reading alerts…', tone: 'unknown' };
   const down = alerts.unavailable > 0 ? plural(alerts.unavailable, 'source') + ' unavailable' : '';
   if (alerts.state === 'unknown') return { text: 'Alerts unknown', note: down, tone: 'unknown' };
+  // No open alert, but an approval whose alert was cleared still waits behind this button.
+  if (alerts.state === 'waiting') return { text: alerts.waiting, tone: 'held' };
   if (alerts.state === 'all-clear') return { text: 'No open alerts', tone: 'done' };
   const asks = alerts.asks > 0 ? (alerts.asks === alerts.count ? 'all' : alerts.asks) + ' of them owner asks, already in decisions' : '';
   return { text: plural(alerts.count, 'open alert'), note: [asks, down].filter(Boolean).join(' · '), tone: 'held' };
@@ -24,7 +26,7 @@ export function alertLine(alerts) {
 export function AlertCount({ alerts }) {
   const { text, note, tone } = alertLine(alerts);
   return (
-    <button onClick={openAlertsTray} data-testid="overview-alerts" data-state={alerts?.state ?? 'loading'}>
+    <button onClick={() => openAlertsTray({ includeEarlier: alerts?.state === 'waiting' })} data-testid="overview-alerts" data-state={alerts?.state ?? 'loading'}>
       <BellRing size={18} className={tone} />
       {text}
       {note && <small data-testid="overview-alerts-note"> ({note})</small>}
@@ -34,6 +36,10 @@ export function AlertCount({ alerts }) {
 }
 
 /** Held steps are their own number: a held step can sit inside an effort that is not itself held. */
-export function heldSteps(efforts) {
-  return efforts.reduce((n, e) => n + e.pieces.filter((p) => p.state === 'held').length, 0);
+export function heldPieces(efforts) {
+  const rows = [];
+  for (const e of efforts) for (const p of e.pieces) if (p.state === 'held') rows.push({ e, p });
+  return rows;
 }
+
+export const heldSteps = efforts => heldPieces(efforts).length;

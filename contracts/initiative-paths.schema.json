@@ -583,6 +583,8 @@
         "overlaps",
         "people",
         "job",
+        "holds",
+        "holdGap",
         "start"
       ],
       "properties": {
@@ -791,6 +793,19 @@
             "$ref": "#/$defs/constraint"
           }
         },
+        "holds": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["from", "text"],
+            "properties": {
+              "from": { "enum": ["queue", "config", "record"] },
+              "text": { "type": "string" }
+            }
+          }
+        },
+        "holdGap": { "type": ["string", "null"] },
         "job": {
           "anyOf": [
             {
@@ -802,7 +817,8 @@
                 "state",
                 "started",
                 "modifiedAt",
-                "stillOpen"
+                "stillOpen",
+                "check"
               ],
               "properties": {
                 "job": {
@@ -810,6 +826,9 @@
                 },
                 "what": {
                   "type": "string"
+                },
+                "check": {
+                  "enum": ["verified", "old", "unavailable"]
                 },
                 "state": {
                   "type": [

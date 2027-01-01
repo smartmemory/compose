@@ -19,12 +19,15 @@ async function withApp(opts, fn) {
 }
 
 describe('attachStratumUiRoutes', () => {
-  it('mounts nothing when the sibling is absent or in remote mode', async () => {
+  it('says not available when the package is absent or in remote mode, so the page never keeps checking', async () => {
     await withApp({ uiDir: null }, async (base, mounted) => {
       assert.equal(mounted, false);
-      assert.equal((await fetch(`${base}/api/stratum-ui/available`)).status, 404);
+      assert.deepEqual(await (await fetch(`${base}/api/stratum-ui/available`)).json(), { available: false });
     });
-    if (uiDir) await withApp({ uiDir, remote: true }, async (_b, mounted) => assert.equal(mounted, false));
+    if (uiDir) await withApp({ uiDir, remote: true }, async (base, mounted) => {
+      assert.equal(mounted, false);
+      assert.deepEqual(await (await fetch(`${base}/api/stratum-ui/available`)).json(), { available: false });
+    });
   });
 
   it('says available only while the program can be reached', { skip: !uiDir }, async () => {

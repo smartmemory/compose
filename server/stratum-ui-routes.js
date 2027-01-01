@@ -6,7 +6,7 @@
  * mounted under Express; from the Mac sibling checkout, else the installed npm package) with Compose's resolved stratum CLI, the same binary `stratum-client.js`
  * uses for query/gate calls. Gate lists and decisions go through that CLI (`query gates`,
  * `gate <action> --token`). Run detail reads the engine's run files read-only, because
- * `stratum query flow` does not return step state or events. Neither present: nothing is mounted.
+ * `stratum query flow` does not return step state or events. Neither present: only `/available` answers, with no.
  * Skipped in remote mode: the handler has no Compose auth gate and /api is the gate's scope.
  *
  * COMP-SUBAPP-STRAT-AUTHOR-1: the handler gets `engineDist` (the built engine, installed or sibling,
@@ -14,6 +14,7 @@
  * unset and those keep returning 501. `/specs` (Save / Open) is NOT the package's: it passes through to
  * `stratum-spec-routes.js`, mounted after the workspace middleware.
  */
+import { isRunWorkflow, runWorkflow } from './stratum-history.js';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -29,14 +30,15 @@ import { resolveStratumEngineDist, SPECS_PATH } from './stratum-spec-routes.js';
 const PREFIX = '/api/stratum-ui';
 const MAX_BODY = 64 * 1024;
 
-/** Returns true when mounted, false when skipped. */
+/** Returns true when mounted, false when only `/available` answers (with no). */
 export async function attachStratumUiRoutes(app, { remote = false, resolveKnownWorkspace, uiDir = resolveStratumUiDir(), env = process.env, engineDist = resolveStratumEngineDist() } = {}) {
-  if (!uiDir || remote) return false;
+  // Said, not left out: an unanswered check reads as "not known yet" and the page would go on checking for ever.
+  const away = () => { app.get(`${PREFIX}/available`, (_req, res) => res.json({ available: false })); return false; };
+  if (!uiDir || remote) return away();
   let stratumBin;
   try { stratumBin = resolveStratumBin('cli', getTargetRoot()); } catch (error) {
     console.warn(`[stratum-ui] the Stratum page is off until Compose is started again: ${error.message}`);
-    app.get(`${PREFIX}/available`, (_req, res) => res.json({ available: false }));
-    return false;
+    return away();
   }
   const { createHandler } = await import(pathToFileURL(join(uiDir, 'server', 'handler.mjs')).href);
   const handler = createHandler({
@@ -76,6 +78,7 @@ export async function attachStratumUiRoutes(app, { remote = false, resolveKnownW
   app.use(PREFIX, (req, res, next) => {
     if (req.url === specsSub || req.url.startsWith(`${specsSub}/`) || req.url.startsWith(`${specsSub}?`)) return next();
     req.url = `/api${req.url === '/' ? '' : req.url}`;
+    if (isRunWorkflow(req)) return runWorkflow(handler, req, res, uiDir).catch(next);
     return handler(req, res);
   });
   return true;

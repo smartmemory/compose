@@ -1,7 +1,7 @@
 /** The phone lists the records of an enrolled project and says where they are changed (COMP-ROOM-ACCEPTANCE F-12a). */
 import React from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import MobileApp from '../../src/mobile/MobileApp.jsx';
 import StartBuildSheet from '../../src/mobile/components/StartBuildSheet.jsx';
 import { setSensitiveToken } from '../../src/lib/compose-api.js';
@@ -70,6 +70,12 @@ it('says that the shared roadmap could not be read, and never calls the list emp
   expect((await screen.findByTestId('mobile-records-error')).textContent).toContain('Could not load the shared roadmap of this project');
   expect(screen.queryByText('No roadmap items yet.')).toBeNull();
   expect(document.body.textContent).not.toContain('Pending roadmap change');
+  cleanup();
+  // A listed project without its folder is named, and the records of the others are all there.
+  recordsAnswer = answer({ items: records, absent: ['Gone'] });
+  await open();
+  expect((await screen.findByTestId('mobile-records-absent')).textContent).toBe('Gone is listed, but its roadmap folder does not exist, so nothing of it is shown here.');
+  expect(screen.getByText('Print the report')).toBeTruthy();
 });
 
 it('asks for no shared roadmap in a project that has none', async () => {

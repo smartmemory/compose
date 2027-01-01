@@ -55,7 +55,7 @@ export function Comparison({ comparison, selected }) {
   </section>;
 }
 
-export function ProposalReview({ record, go, edit, restore, decide, disabled, changeState, locked, workspace, writable, graph, reload, continueRemaining }) {
+export function ProposalReview({ record, go, edit, restore, decide, disabled, changeState, locked, workspace, writable, graph, reload, continueRemaining, data, route }) {
   const { id, selected, history, current, comparison } = record;
   const { content, scope, revision, fromDraft } = selected;
   const latest = current === revision;
@@ -90,7 +90,7 @@ export function ProposalReview({ record, go, edit, restore, decide, disabled, ch
         {fromDraft && <p>Research draft version {fromDraft.mark}</p>}
       </details>
     </div>
-    <ProposalFiling key={revision} {...{ record, workspace, writable, go, reload, disabled, graph, continueRemaining }} />
+    <ProposalFiling key={revision} {...{ record, workspace, writable, go, reload, disabled, graph, continueRemaining, data, route }} />
     <ProposalLinks {...{ selected, disabled }} decide={latest && !record.aside ? decide : null} />
     {comparison && <Comparison {...{ comparison, selected }} />}
     <div className="rp-grid">

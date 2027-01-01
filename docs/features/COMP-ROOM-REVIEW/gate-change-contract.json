@@ -72,6 +72,10 @@
                 "gate": {
                   "type": "string"
                 },
+                "outcome": {
+                  "type": "string",
+                  "description": "Only with source gate: how that earlier gate was answered"
+                },
                 "version": {
                   "type": "string",
                   "pattern": "^[0-9a-f]{64}$"
@@ -306,6 +310,10 @@
                 },
                 "gate": {
                   "type": "string"
+                },
+                "outcome": {
+                  "type": "string",
+                  "description": "Only with source gate: how that earlier gate was answered"
                 },
                 "version": {
                   "type": "string",

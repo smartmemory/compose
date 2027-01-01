@@ -53,7 +53,7 @@ function FilterBtn({ active, onClick, children }) {
   );
 }
 
-function TreeItem({ item, children, depth, selectedItemId, onSelect, onOpenDoc, onToggle, expandedIds }) {
+function TreeItem({ item, children, depth, selectedItemId, onSelect, onKeyOpen, onOpenDoc, onToggle, expandedIds }) {
   const hasChildren = children.length > 0;
   const isExpanded = expandedIds.has(item.id);
   const isSelected = selectedItemId === item.id;
@@ -68,11 +68,22 @@ function TreeItem({ item, children, depth, selectedItemId, onSelect, onOpenDoc, 
       <div
         data-item-id={item.id}
         aria-current={isSelected ? 'true' : undefined}
-        onClick={() => onSelect(item.id)}
+        tabIndex={0}
+        role="group"
+        aria-label={itemTitle(item)}
+        onClick={() => { onKeyOpen(null); onSelect(item.id); }}
+        onKeyDown={(e) => {
+          // The row's own Enter only: a control inside the row keeps its keys.
+          if (e.key !== 'Enter' || e.target !== e.currentTarget || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+          e.preventDefault();
+          onKeyOpen(item.id);
+          onSelect(item.id);
+        }}
         onDoubleClick={() => onOpenDoc?.(item.id)}
         className={cn(
           'flex items-center gap-1.5 py-1 px-2 cursor-pointer transition-colors rounded-md',
           'hover:bg-accent/5',
+          'focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2',
           isSelected && 'bg-accent/10',
           isNew && 'bg-green-500/5 border-l-2 border-l-green-500',
           isChanged && !isNew && 'bg-amber-500/5 border-l-2 border-l-amber-500',
@@ -147,6 +158,7 @@ function TreeItem({ item, children, depth, selectedItemId, onSelect, onOpenDoc, 
               depth={depth + 1}
               selectedItemId={selectedItemId}
               onSelect={onSelect}
+              onKeyOpen={onKeyOpen}
               onOpenDoc={onOpenDoc}
               onToggle={onToggle}
               expandedIds={expandedIds}
@@ -297,6 +309,21 @@ export default function TreeView({ items, connections, selectedItemId, onSelect,
   }, [tree, searchQuery]);
 
   const treeRoot = React.useRef(null);
+  const searchInput = React.useRef(null);
+
+  // A row opened from the keyboard takes focus again when its detail closes and nothing else holds focus.
+  const keyOpened = React.useRef(null);
+  const setKeyOpened = useCallback((id) => { keyOpened.current = id; }, []);
+  React.useEffect(() => {
+    const id = keyOpened.current;
+    if (selectedItemId || !id) return;
+    keyOpened.current = null;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const rows = treeRoot.current?.querySelectorAll('[data-item-id]') ?? [];
+    const opener = Array.from(rows).find((row) => row.dataset.itemId === id);
+    (opener ?? searchInput.current)?.focus();
+  }, [selectedItemId]);
+
   // COMP-UX-1e: Scroll to selected item and expand its parent chain
   React.useEffect(() => {
     if (!selectedItemId || tree.length === 0) return;
@@ -358,6 +385,7 @@ export default function TreeView({ items, connections, selectedItemId, onSelect,
         <div className="relative flex-1 min-w-[128px] max-w-[180px]">
           <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
           <Input
+            ref={searchInput}
             aria-label="Search tracker items"
             placeholder="Search items..."
             value={searchQuery}
@@ -469,6 +497,7 @@ export default function TreeView({ items, connections, selectedItemId, onSelect,
                 depth={0}
                 selectedItemId={selectedItemId}
                 onSelect={onSelect}
+                onKeyOpen={setKeyOpened}
                 onOpenDoc={onOpenDoc}
                 onToggle={onToggle}
                 expandedIds={expandedIds}

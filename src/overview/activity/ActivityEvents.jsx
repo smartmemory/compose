@@ -27,10 +27,13 @@ export function Evidence({ row, inspect, transfer }) {
     {row.kind === 'ended' && <small>The process ended. Landing is unconfirmed.</small>}
     <details><summary>Receipt and identity</summary><Coordinates row={row} /></details>
     <button className="activity-open" onClick={inspect} data-focus="flow-open-attempt">
-      Inspect attempt {row.attempt.revision} <ArrowUpRight />
+      Inspect {counted(row).toLowerCase()} <ArrowUpRight />
     </button>
   </div>;
 }
+
+// A launch counts its own attempts. A handoff counts how often the work was handed over, which is not how often a workflow step ran.
+const counted = row => (row.source === 'launch' ? 'Attempt ' : 'Handoff revision ') + row.attempt.revision;
 
 function Coordinates({ row }) {
   const details = [
@@ -38,7 +41,7 @@ function Coordinates({ row }) {
     ['Project', row.work.project], ['Wave', row.wave], ['Lane', row.lane ?? (row.source === 'launch' ? 'Unconfirmed' : null)],
     ['Feature', row.feature], ['Work', row.work.work], ['Session', row.session],
     [row.source === 'launch' ? 'Run' : 'Assignment', row.attempt.assignment], ['Step', row.step],
-    ['Revision', row.attempt.revision], ['Attempt ID', row.attempt.attempt],
+    [row.source === 'launch' ? 'Attempt' : 'Handoff revision', row.attempt.revision], ['Attempt ID', row.attempt.attempt],
     ['Retry', row.retry], ['Transfer', row.handoff], ['Previous attempt', row.previousAttempt?.attempt],
   ];
   return <dl>{details.filter(([, v]) => v != null).map(([label, value]) =>
@@ -54,7 +57,7 @@ export function Waiting({ rows, chosen, choose }) {
   return <section className="activity-transfers" aria-label="Waiting at this point">
     <h3>Waiting at this point</h3>
     {rows.map(row => <button key={row.id} onClick={() => choose(row.id)} aria-pressed={row.id === chosen?.id}>
-      <span><strong>{row.work.work}</strong><small>{row.work.project} · Attempt {row.attempt.revision}</small></span>
+      <span><strong>{row.work.work}</strong><small>{row.work.project} · {counted(row)}</small></span>
       <span data-kind={row.kind}>{waitingFor[row.kind]}<small>{row.recipient || row.actor}</small></span>
       <time dateTime={row.at}>{stamp(row.at)}</time>
     </button>)}
@@ -102,7 +105,7 @@ export function AttemptLane({ row, index, position, close, show, handoffs }) {
       <button ref={back} onClick={close}><ArrowLeft /> Back to Activity</button>
       <span>Through {stamp(index.events[position].at)} · {timeZone}</span>
     </div>
-    <h2>{row.work.work} · Attempt {row.attempt.revision}</h2>
+    <h2>{row.work.work} · {counted(row)}</h2>
     <span>{row.work.project} / {row.attempt.assignment}{row.step && ' / ' + row.step}</span>
     <div className="activity-attempt-grid">
       <ol>

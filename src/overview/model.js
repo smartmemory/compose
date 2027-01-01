@@ -1,4 +1,5 @@
 // Keep attention, effort states, scheduler decisions and provider limits independent.
+import { projectQuestions } from './monitor/personal.js';
 import { activeForUnit } from '../../lib/decision-place.js';
 import { figureTimes, fleetTime, isKept } from './figures.js';
 
@@ -26,13 +27,25 @@ export function shortStamp(iso, now = Date.now()) {
   const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   return new Date(now).toDateString() === d.toDateString() ? time : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' ' + time;
 }
-export const stamp = (iso) =>
-  new Date(iso).toLocaleString('en-GB', {
+export function stamp(iso) {
+  const date = new Date(iso);
+  return date.toLocaleString('en-GB', {
     day: 'numeric',
     month: 'short',
+    year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
     hour: '2-digit',
     minute: '2-digit',
     timeZoneName: 'short',
+  });
+}
+
+const WRITTEN_STAMP = /(\d{4})-(\d\d)-(\d\d)T(\d\d):\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:?\d\d)/g;
+
+/** A served sentence with its machine stamps in the app's time form. One that names no real date or time stays as written. */
+export const localStamps = (text) =>
+  String(text).replace(WRITTEN_STAMP, (written, year, month, day, hour) => {
+    const real = new Date(Date.UTC(year, month - 1, day)).toISOString().startsWith(`${year}-${month}-${day}`) && Number(hour) < 24;
+    return real && !Number.isNaN(Date.parse(written)) ? stamp(written) : written;
   });
 
 // Keep the reported step state for receipts and evidence. Do not present
@@ -117,6 +130,7 @@ export function model(workspace, a, f, meta = {}) {
   return {
     workspace,
     projectWork: a.projectWork,
+    roadmapDiffers: a.roadmapDiffers ?? null,
     ...(a.workElsewhere && { workElsewhere: true }),
     stale,
     asOf: a.asOf,
@@ -129,7 +143,9 @@ export function model(workspace, a, f, meta = {}) {
       .map(([k]) => k),
     // A06 F7: the records the efforts are built from were not all read, so an empty list is not "none".
     effortsUnread: ['ledger', 'waves', 'verdicts'].some((k) => a.sources?.[k]?.ok === false),
-    decisions: asksUnavailable ? null : a.waiting?.map((w) => w.title || w.line?.text),
+    // Whether a step is held also comes from its run: with a run unread, no held step is not "none".
+    heldUnread: ['ledger', 'waves', 'verdicts', 'stratum'].some((k) => a.sources?.[k]?.ok === false),
+    decisions: asksUnavailable ? null : projectQuestions(a)?.map((w) => w.title || w.line?.text),
     // The open owner asks as the feed gives them, for the existing answer flow (WaitingOnYou). Null when the feed is down.
     asks: asksUnavailable ? null : (a.waiting ?? []),
     asksUnread,
@@ -152,6 +168,7 @@ export function model(workspace, a, f, meta = {}) {
     links: a.links ?? [],
     seats: a.sources?.seats?.ok === false ? null : a.seats?.bars,
     ...(Array.isArray(stratum?.slots) ? { slots: stratum.slots } : {}),
+    ...(stratum?.scope === 'detached-claude' && { slotScope: stratum.scope }),
     active: stratum?.count,
     max: stratum?.max,
     agents: stratum?.jobs?.map(({ session, label }) => ({ session, label })),

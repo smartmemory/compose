@@ -1,11 +1,13 @@
 /** COMPOSE-CADENCE-TAB-1: the Cadence tab renders @cadence/ui screens from a fake DataClient (no fetch). */
 import React from 'react';
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, fireEvent } from '@testing-library/react';
 import CadenceView from '../../src/components/cockpit/CadenceView.jsx';
 import { resetPaneMemory } from '../../src/components/cockpit/PaneSwitcher.jsx';
 import { createCadenceDataClient } from '../../src/lib/clients/cadence.js';
 import { locateView } from '../../lib/view-keys.js';
+import { setWorkspaceId } from '../../src/lib/wsFetch.js';
+import { requestRoomFocus, resetRoomFocus } from '../../src/components/cockpit/roomFocus.js';
 
 const linked = typeof __CADENCE_UI__ !== 'undefined' && __CADENCE_UI__;
 const at = '2026-10-30T00:00:00Z';
@@ -55,6 +57,51 @@ describe('Cadence tab', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Live' }));
     await waitFor(() => expect(client.getLive).toHaveBeenCalled());
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  // COMP-V21-5: a reload, or a visit to another app and Back, used to drop the lane filter and the open unit.
+  it.skipIf(!linked)('keeps the lane filter and the open unit for this project, and shows a unit another page asks for', async () => {
+    const units = [{ ...unit, id: 'U-OPS' }, { ...unit, id: 'U-DESK', lane: 'desk' }];
+    const client = { ...fakeClient(), getBelt: async () => ({ generatedAt: at, units, lanes: ['desk', 'ops'], landedWindowH: 24, offBelt: 0, readiness: null, errors: [] }) };
+    const open = async (project) => {
+      cleanup();
+      resetPaneMemory(); // a reload empties what only the page held
+      setWorkspaceId(project);
+      const { container } = render(<CadenceView client={client} host={{ workspace: { id: project, root: '/w/' + project } }} />);
+      await waitFor(() => expect(container.querySelector('.cb-card[data-unit]')).toBeTruthy());
+      return () => ({
+        lane: screen.getByLabelText('lane').value,
+        cards: [...container.querySelectorAll('.cb-card[data-unit]')].map((c) => c.getAttribute('data-unit')),
+        unit: container.querySelector('aside.cb-detail')?.getAttribute('aria-label') ?? null,
+      });
+    };
+    try {
+      let see = await open('one');
+      fireEvent.change(screen.getByLabelText('lane'), { target: { value: 'desk' } });
+      act(() => requestRoomFocus('cadence', { kind: 'unit', id: 'U-DESK', lane: 'desk' }));
+      const left = { lane: 'desk', cards: ['U-DESK'], unit: 'unit U-DESK' };
+      expect(see()).toEqual(left);
+      see = await open('one');
+      expect(see()).toEqual(left);
+      // Cadence closes its panel on a press anywhere else. The press that leaves for another room is no wish to close the unit.
+      fireEvent.mouseDown(document.body);
+      expect(see().unit).toBeNull();
+      see = await open('one');
+      expect(see()).toEqual(left);
+      fireEvent.mouseDown(document.body); // closed, and still here at the next press
+      fireEvent.mouseDown(document.body);
+      see = await open('one');
+      expect(see()).toEqual({ ...left, unit: null });
+      see = await open('two');
+      expect(see()).toMatchObject({ lane: 'all', unit: null });
+      requestRoomFocus('cadence', { kind: 'unit', id: 'U-OPS', lane: 'ops' });
+      see = await open('one');
+      expect(see()).toEqual({ lane: 'all', cards: ['U-OPS', 'U-DESK'], unit: 'unit U-OPS' });
+    } finally {
+      setWorkspaceId(null);
+      resetRoomFocus();
+      sessionStorage.clear();
+    }
   });
 });
 

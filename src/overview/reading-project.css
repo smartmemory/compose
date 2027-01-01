@@ -1,0 +1,18 @@
+.ov .reading-project {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+  max-width: min(24ch, 100%);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding-inline-end: 4px;
+}
+.ov .reading-project bdi { color: var(--ink); font-weight: 600; }
+.ov .release-lookup .release-tools { flex-wrap: wrap; }
+.ov .release-lookup .release-tools label { flex-basis: 165px; }
+@container (max-width: 375px) {
+  .ov .release-tools .reading-project, .ov .pm-scope .reading-project {
+    flex-basis: 100%;
+    max-width: 100%;
+  }
+}

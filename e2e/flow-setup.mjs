@@ -46,23 +46,28 @@ async function browserCanStart(config) {
   return true;
 }
 
-async function build() {
-  const sb = makeSandbox('cockpit');
-  const taken = new Set();
-  let server = null;
-  let cockpit = null;
-  const teardown = async () => { stopAll(cockpit?.child, server?.child); sb.remove(); };
-  process.on('exit', () => { stopAll(cockpit?.child, server?.child); sb.remove(); });
+// The engine reads set values as expressions, so literal text needs quotes.
+export function seedBuilder(sb) {
   // One `set` step the engine accepts; its id is what the flow renames.
   const seed = {
     version: 1,
     contracts: { Result: { summary: 'string' } },
     flows: {
       entry: 'main',
-      main: { input: {}, output: { from: `\${${SEED_STEP}.output}`, contract: 'Result' }, steps: [{ id: SEED_STEP, set: { summary: 'yes' }, out: 'Result' }] },
+      main: { input: {}, output: { from: `\${${SEED_STEP}.output}`, contract: 'Result' }, steps: [{ id: SEED_STEP, set: { summary: '"yes"' }, out: 'Result' }] },
     },
   };
   writeFileSync(path.join(sb.ws, 'pipelines', `${SEED_NAME}.stratum.yaml`), `${MARKER}\n${YAML.stringify(seed)}`);
+}
+
+async function build() {
+  const sb = makeSandbox('cockpit');
+  const taken = new Set();
+  let server = null;
+  let cockpit = null;
+  const teardown = async () => { await stopAll(cockpit?.child, server?.child); sb.remove(); };
+  process.on('exit', () => { stopAll(cockpit?.child, server?.child); sb.remove(); });
+  seedBuilder(sb);
   // Distinct names and keys catch compact cards that substitute internal IDs.
   const products = [
     { id: 'client', name: 'Client' },

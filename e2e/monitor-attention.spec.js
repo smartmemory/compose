@@ -1,0 +1,41 @@
+import { expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { readDecision } from '../lib/decision-place.js';
+import { project, unit } from './decision-project.mjs';
+
+test('Monitor distinguishes two questions on one task and leads directly to the chosen answer and receipt', async ({ page }) => {
+  await project(page, async ({ drawer, read, run }) => {
+    const before = readFileSync(run);
+    const summary = page.getByRole('group', { name: 'Project attention' });
+    const waiting = page.getByRole('region', { name: 'Tasks waiting on a decision' });
+    await expect(waiting).toBeVisible({ timeout: 30000 });
+    await expect(summary.getByTestId('monitor-personal')).toContainText(/Needs you\s*2/);
+    await expect(waiting.getByRole('button', { name: /Export account balances/ })).toContainText('Attempt 2');
+    await expect(waiting.getByRole('link')).toHaveCount(2);
+    const target = waiting.getByRole('link', { name: /Which format/ });
+    const copy = new URL(await target.getAttribute('href'), page.url());
+    expect(copy.searchParams.get('tab')).toBe('review');
+    expect(readDecision(copy.search)).toMatchObject({ workspace: 'ws', id: 'test-format', number: '2', unit });
+    expect(copy.search).not.toMatch(/PDF|format.should|account.names/i);
+    await target.press('Enter');
+    await expect(page).toHaveURL(copy.href);
+    const suggestion = page.getByTestId('ask-test-format');
+    await expect(suggestion).toHaveAttribute('data-selected', 'true');
+    await expect(drawer).toHaveCount(0);
+    expect(read().filter(r => r.status === 'closed')).toEqual([]);
+    await suggestion.getByRole('button', { name: 'PDF' }).click();
+    await suggestion.getByRole('button', { name: 'Send' }).click();
+    await expect(suggestion).toHaveCount(0);
+    await page.getByRole('button', { name: 'Return to task' }).click();
+    const receipt = drawer.getByRole('region', { name: 'Decision outcome' });
+    await expect(receipt).toContainText('PDF');
+    await expect(drawer).toContainText('Which cutoff date?');
+    await expect(drawer).toContainText('Attempt 2');
+    await drawer.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(summary.getByTestId('monitor-personal')).toContainText(/Needs you\s*1/);
+    await expect(waiting.getByRole('link')).toHaveCount(1);
+    await expect(waiting.getByRole('link')).toContainText('Which cutoff date?');
+    expect(read().filter(r => r.status === 'closed').map(r => r.id)).toEqual(['test-format']);
+    expect(readFileSync(run)).toEqual(before);
+  }, { openTask: false });
+});

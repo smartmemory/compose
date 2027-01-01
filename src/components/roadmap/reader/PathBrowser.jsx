@@ -6,6 +6,7 @@ import { Status } from './Feature.jsx';
 import { parallelAddress } from './navigation.js';
 
 export function PathBrowser({ cluster, data, route, plan, go, aim, path }) {
+  const starts = (path.columns[0] ?? []).filter(row => !plan.releaseHolds.has(row.id));
   return (
     <>
       <div className="rr-line rr-between lp-filters">
@@ -86,22 +87,22 @@ export function PathBrowser({ cluster, data, route, plan, go, aim, path }) {
       {plan.scoped && (
         <small>Selected work by stage. The execution order below also includes outside prerequisites.</small>
       )}
-      <Stages {...{ plan, go, route, aim }} />
-      {plan.scoped && !path.blocked && path.columns.length > 0 && (
+      <Stages key={route.target} {...{ plan, go, route, aim }} />
+      {plan.scoped && !path.blocked && starts.length > 0 && (
         <div>
           <div className="rr-line">
             <button
               aria-expanded={route.stage === 'starts'}
               onClick={() => go({ stage: route.stage === 'starts' ? '' : 'starts', find: '' })}
             >
-              {path.columns[0].length > 1 ? 'Parallel starts' : 'First step'} · {path.columns[0].length}
+              {starts.length > 1 ? 'Parallel starts' : 'First step'} · {starts.length}
             </button>
             <small>No open prerequisites · Check capacity and approval before starting.</small>
           </div>
           {route.stage === 'starts' && (
             <StageList
               title="First stage"
-              results={path.columns[0]}
+              results={starts}
               aim={aim}
               plan={plan}
               close={() => go({ stage: '' })}
@@ -114,6 +115,7 @@ export function PathBrowser({ cluster, data, route, plan, go, aim, path }) {
 }
 
 function Stages({ plan, route, go, aim }) {
+  const [browse, setBrowse] = useState(false);
   const groups = [
     ...plan.stages.map((s) => ({ key: String(s.level), label: 'Stage ' + s.level, items: s.items })),
     { key: 'blocked', label: 'Blocked', items: plan.blocked },
@@ -122,10 +124,22 @@ function Stages({ plan, route, go, aim }) {
   const active = groups.find((g) => g.key === route.stage);
   const max = Math.max(1, ...groups.map((g) => g.items.length));
   const query = route.find?.trim();
+  const separate = route.target && !plan.scoped && !query;
+  const expanded = !separate || browse || !!active;
   const results = query ? groups.flatMap((g) => g.items).filter((r) => match(r, query)) : active?.items;
   return (
     <>
-      <div className="lp-stages" role="group" aria-label="Browse open work by stage">
+      {separate && (
+        <div>
+          <button aria-expanded={expanded} onClick={() => {
+            setBrowse(!expanded);
+            if (active) go({ stage: '' }, true);
+          }}>
+            {expanded ? 'Hide all stages' : 'Browse all stages'}
+          </button>
+        </div>
+      )}
+      {expanded && <div className="lp-stages" role="group" aria-label="Browse open work by stage">
         {groups.map((g) => (
           <button
             key={g.key}
@@ -140,7 +154,7 @@ function Stages({ plan, route, go, aim }) {
             <i style={{ width: (g.items.length ? Math.max(3, (100 * g.items.length) / max) : 0) + '%' }} />
           </button>
         ))}
-      </div>
+      </div>}
       {results && (
         <StageList
           key={query || active.key}
@@ -154,17 +168,27 @@ function Stages({ plan, route, go, aim }) {
 }
 
 function StageList({ title, results, aim, close, plan }) {
-  const [limit, set] = useState(20);
+  // Back to a match beyond the first page must render the original button
+  // before the reader restores focus. Derive the page from the current data.
+  const [limit, set] = useState(() => {
+    const key = globalThis.history?.state?.reader?.key;
+    if (!key?.startsWith?.('path-result-')) return 20;
+    const row = results.findIndex(item => 'path-result-' + item.id === key);
+    return row < 20 ? 20 : 20 + 40 * Math.ceil((row - 19) / 40);
+  });
   return (
     <section className="rr-panel lp-list">
       <div className="rr-line rr-between">
         <strong>
-          {title} · {results.length} items
+          {title} · {results.length} {results.length === 1 ? 'item' : 'items'}
         </strong>
         <button onClick={close}>Close</button>
       </div>
       {results.slice(0, limit).map((row) => (
-        <button key={row.id} onClick={() => aim(row.id)}>
+        <button key={row.id} data-rm={'path-result-' + row.id} onClick={event => {
+          event.currentTarget.focus({ preventScroll: true });
+          aim(row.id);
+        }}>
           <b>{row.id}</b> {row.title} {plan && !plan.inside(row) && <small>Outside selection</small>}
         </button>
       ))}
@@ -173,7 +197,7 @@ function StageList({ title, results, aim, close, plan }) {
   );
 }
 
-export function PathSelection({ selected: row, go, aim, open, index, target }) {
+export function PathSelection({ selected: row, go, aim, open, index, target, hold }) {
   const links = (title, ids) => (
     <div>
       <small>
@@ -200,6 +224,7 @@ export function PathSelection({ selected: row, go, aim, open, index, target }) {
             {row.id} · {row.title}
           </strong>
           <Status value={shownOf(row)} id={row.id} says={ownerSays(row)} />
+          {hold && <small className="rr-warn">{hold.reason}</small>}
         </div>
         <div className="rr-line">
           {target !== row && (

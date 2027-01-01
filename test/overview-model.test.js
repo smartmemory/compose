@@ -225,3 +225,10 @@ test('two initiatives count a shared step once even with repeated membership', a
   assert.equal(pair.unique, 3);
   assert.deepEqual(pair.shared, ['B']);
 });
+
+test('a run that cannot be read leaves the held count unknown, without calling the list of work unread', () => {
+  const read = name => model('ws', { sources: { [name]: { ok: false } } }, null);
+  assert.deepEqual([read('stratum').heldUnread, read('stratum').effortsUnread], [true, false]);
+  assert.deepEqual([read('ledger').heldUnread, read('ledger').effortsUnread], [true, true]);
+  assert.equal(model('ws', { sources: { stratum: { ok: true } } }, null).heldUnread, false);
+});

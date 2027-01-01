@@ -606,15 +606,19 @@ export function followRoadmap(store, { root = getTargetRoot(), all = false } = {
   return changed;
 }
 
-/** The folders of the open project that hold a feature's record, each with the stamp of that file: a rewritten one has another. */
+/**
+ * The folders of the open project that hold a feature's record, each with the stamp of that file: a rewritten one has another.
+ * Where the roadmap text keeps the status, its word is part of the stamp: a changed word is a changed record.
+ */
 export function recordStamps() {
+  const said = narrativeStatusMap(getTargetRoot());
   const dir = resolveProjectPath('features');
   const stamps = new Map();
   if (!fs.existsSync(dir)) return stamps;
   for (const name of fs.readdirSync(dir)) {
     if (name.startsWith('.')) continue;
     const file = fs.statSync(path.join(dir, name, 'feature.json'), { throwIfNoEntry: false });
-    if (file) stamps.set(name, [file.ino, file.mtimeMs, file.size].join(':'));
+    if (file) stamps.set(name, [file.ino, file.mtimeMs, file.size, said.get(name) ?? ''].join(':'));
   }
   return stamps;
 }

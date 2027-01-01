@@ -116,3 +116,21 @@ test('changed brief or a hold can be retired with independent proof, never accep
   assert.equal(closed.view.state,'retired')
   assert.equal(open().list()[0].history.length,7)
 })
+
+test('each handoff progress version survives a later report using the same name without projecting file text', t => {
+  const {open,cmd,offer,accept,file}=fixture(t)
+  open().execute(cmd('lead',0,offer))
+  open('compose').execute(cmd('compose',1,{op:'delivered',transportReceipt:'sent'}))
+  open('worker',2).execute(cmd('worker',2,accept))
+  const send=(n,text)=>{
+    const evidence=file('progress.md',text)
+    open('worker',n).execute(cmd('worker',n,{op:'progress',evidence,checkAt:stamp(12)},'note-'+n))
+    return evidence.sha256
+  }
+  const v1=send(3,'First draft from the review')
+  const v2=send(4,'Second draft from the review')
+  const events=open().monitoring().items[0].history
+  assert.deepEqual(events.filter(e=>'progressVersion' in e).map(e=>[e.op,e.evidence,e.progressVersion]),
+    [['progress','progress.md',v1],['progress','progress.md',v2]])
+  assert.doesNotMatch(JSON.stringify(events),/draft from the review/)
+})

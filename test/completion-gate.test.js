@@ -370,6 +370,20 @@ test('guard disabled is a true opt-out: no guard traffic, no evidence enforcemen
   } finally { reset(); ws.cleanup(); }
 });
 
+test('a real completion updates the written status and its matching Code row', async () => {
+  const { root, sha, cleanup } = makeWorkspace({ guard: false, status: 'IN_PROGRESS' });
+  try {
+    const file = path.join(root, 'ROADMAP.md');
+    const original = ['# Roadmap', '', '## Current', '### GATE-1', '**Status:** IN_PROGRESS · keep this note',
+      '', '| # | Code | Description | Status |', '|---|---|---|---|', '| 1 | GATE-1 | Keep me | IN_PROGRESS |', ''].join('\n');
+    writeFileSync(file, original);
+    const result = await completionGate({ featureCode: 'GATE-1', commitSha: sha, testsPass: true, workspaceRoot: root });
+    assert.equal(result.ok, true, JSON.stringify(result.reasons));
+    assert.equal(featureStatus(root), 'COMPLETE');
+    assert.equal(readFileSync(file, 'utf8'), original.replaceAll('IN_PROGRESS', 'COMPLETE'));
+  } finally { reset(); cleanup(); }
+});
+
 test('a KILLED feature cannot be completed', async () => {
   const ws = makeWorkspace({ status: 'KILLED' });
   const calls = [];
@@ -700,6 +714,7 @@ test('AC-4c: a projection failure is reported as partial, never a silent success
     assert.equal(r.partial, true);
     assert.equal(r.failures[0].step, 'roadmap');
     assert.match(r.failures[0].recover, /roadmap generate/);
+    assert.match(r.failures[0].recover, /handwritten/i);
     assert.equal(r.result.status_flip_partial, true);
     assert.equal(featureStatus(root), 'COMPLETE', 'the durable truth stands');
     assert.equal(readIntent(root, 'GATE-1'), null, 'a partial projection is still a completed operation');
@@ -749,3 +764,20 @@ test('AC-20: no import cycle — each entry point loads cleanly when imported FI
     assert.equal(r.status, 0, `importing ${first} first failed:\n${r.stderr}`);
   }
 });
+
+for (const [status, written] of [['IN_PROGRESS', 'PARKED'], ['COMPLETE', 'PLANNED']]) {
+  test('completion reports a preserved ' + written + ' entry when the record says ' + status, async () => {
+    const { root, sha, cleanup } = makeWorkspace({ guard: false, status });
+    try {
+      const file = path.join(root, 'ROADMAP.md');
+      const original = '# Roadmap\n\n## Current\n### GATE-1\n**Status:** ' + written + ' · review before editing\n';
+      writeFileSync(file, original);
+      const result = await completionGate({ featureCode: 'GATE-1', commitSha: sha, testsPass: true, workspaceRoot: root });
+      assert.equal(result.ok, true, JSON.stringify(result.reasons));
+      assert.equal(featureStatus(root), 'COMPLETE');
+      assert.equal(readFileSync(file, 'utf8'), original);
+      assert.equal(result.partial, true);
+      assert.ok(result.result.failures.some(f => f.step === 'roadmap' && f.message.includes('GATE-1')));
+    } finally { reset(); cleanup(); }
+  });
+}

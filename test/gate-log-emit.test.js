@@ -296,6 +296,65 @@ describe('gate-log-emit — featureless gate skipped', () => {
   });
 });
 
+describe('gate-log-emit — the item was deleted before the answer', () => {
+  let ctx;
+  beforeEach(async () => { ctx = await setup(); });
+  afterEach(() => teardown(ctx));
+
+  const open = async (body) => (await post(ctx.port, '/api/vision/gates', { stepId: 'design_gate', round: 1, ...body })).body.id;
+  const answer = async (id, outcome, comment) => assert.equal((await post(ctx.port, `/api/vision/gates/${encodeURIComponent(id)}/resolve`,
+    { workspaceId: path.basename(ctx.tmp), outcome, comment })).status, 200);
+  const remove = async (item) => assert.equal((await fetch(`http://127.0.0.1:${ctx.port}/api/vision/items/${item.id}`, { method: 'DELETE' })).status, 200);
+  const coded = async (code) => {
+    const item = ctx.store.createItem({ type: 'feature', title: `About ${code}` });
+    await post(ctx.port, `/api/vision/items/${item.id}/lifecycle/start`, { featureCode: code });
+    return item;
+  };
+  const log = () => readGateLog({ logPath: ctx.gateLogPath });
+  const events = () => ctx.broadcasts.filter(b => b.type === 'decisionEvent' && b.event?.kind === 'gate').map(b => b.event);
+
+  test('the later answer is logged once against the recorded feature and the earlier approval stays as it was', async () => {
+    const item = await coded('COMP-GATELOG-GONE');
+    const first = await open({ flowId: 'flow-first', itemId: item.id });
+    const waiting = await open({ flowId: 'flow-later', itemId: item.id });
+    await answer(first, 'approve', 'Go ahead');
+    const [earlier] = log();
+    await remove(item);
+    const kept = structuredClone(ctx.store.getGateById(first));
+    // Somebody files the same code again before the answer comes.
+    const next = await coded('COMP-GATELOG-GONE');
+    ctx.broadcasts.length = 0;
+
+    await answer(waiting, 'revise', 'Not yet');
+
+    const entries = log();
+    assert.equal(entries.length, 2);
+    assert.deepEqual(entries[0], earlier, 'what was logged before is not rewritten');
+    assert.deepEqual([entries[1].gate_id, entries[1].decision, entries[1].feature_code], [waiting, 'interrupt', 'COMP-GATELOG-GONE']);
+    assert.equal(sv.validate('GateLogEntry', entries[1]).valid, true);
+    assert.deepEqual(events().map(e => [e.id, e.feature_code, e.metadata.gate_log_entry_id]),
+      [[entries[1].decision_event_id, 'COMP-GATELOG-GONE', entries[1].id]]);
+    assert.deepEqual(ctx.store.getGateById(first), kept, 'the original approval stays');
+    const answered = ctx.store.getGateById(waiting);
+    assert.deepEqual([answered.itemId, answered.deletedItem.featureCode, answered.outcome], [item.id, 'COMP-GATELOG-GONE', 'revise']);
+    assert.deepEqual(ctx.store.getGatesForItem(next.id), [], 'the new item gets no approval of the deleted one');
+    assert.equal(ctx.broadcasts.some(b => b.type === 'statusSnapshot' || b.type === 'driftAxesUpdate'), false, 'the new item is not reported as decided');
+  });
+
+  test('an identity that is not proven is not logged', async () => {
+    const task = ctx.store.createItem({ type: 'task', title: 'COMP-GATELOG-TITLE' });
+    const uncoded = await open({ flowId: 'flow-uncoded', itemId: task.id });
+    const other = await coded('COMP-GATELOG-OTHER');
+    const disagrees = await open({ flowId: 'design-COMP-GATELOG-GONE', itemId: other.id });
+    const unlinked = await open({ flowId: 'design-COMP-GATELOG-GONE', stepId: 'prd_gate' });
+    await remove(task);
+    await remove(other);
+    for (const id of [uncoded, disagrees, unlinked]) await answer(id, 'approve');
+    assert.deepEqual(log(), []);
+    assert.deepEqual(events(), []);
+  });
+});
+
 describe('gate-log-emit — idempotent already-resolved gate', () => {
   let ctx;
   beforeEach(async () => { ctx = await setup(); });

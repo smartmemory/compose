@@ -4,6 +4,7 @@ import { useWorkspace } from '../../../contexts/WorkspaceContext.jsx';
 import RoadmapMapView from '../RoadmapMapView.jsx';
 import { recordsList, showRecords } from '../../../../lib/url-state.js';
 import RoadmapReader from './RoadmapReader.jsx';
+import { GraphLinks } from './GraphLinks.jsx';
 import { useVisionStore } from '../../vision/useVisionStore.js';
 import { pushReaderVisit, readState, useRead } from './useReader.js';
 import { useSuiteSearch } from '../../../overview/destinations.js';
@@ -56,7 +57,7 @@ export default function RoadmapRoom({ entry = 'roadmap-map', graphTools, listToo
   // Asked once: whoever chooses "Tracker list" afterwards gets it.
   const asked = useRef(null);
   const ask = !elsewhere && !!listTools && listEmpty && loadedOf === workspace?.id && !records && !!workspace?.id && asked.current !== workspace.id && !error;
-  const roadmap = useRead(ask ? workspace.id : null, '');
+  const roadmap = useRead(ask || (legacy && graphTools && !elsewhere && !error) ? workspace?.id : null, '');
   const answered = !!(roadmap.none || roadmap.data || roadmap.error);
   useEffect(() => {
     if (!ask || !answered) return;
@@ -111,6 +112,7 @@ export default function RoadmapRoom({ entry = 'roadmap-map', graphTools, listToo
         <div className="flex items-center flex-wrap gap-3 px-4 py-2 text-sm">
           <button onClick={toggleGraph}>‹ Roadmap</button>Workspace tracker · Counts and exports use tracker items and links. Ideas and agents are optional layers.
         </div>
+        {workspace?.id && !error && <GraphLinks workspace={workspace.id} roadmap={roadmap} />}
         {graphTools}
       </>
     );

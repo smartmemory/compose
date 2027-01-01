@@ -3,6 +3,9 @@ import { Search, History, RotateCcw } from 'lucide-react';
 import { cn } from '@/lib/utils.js';
 import RelativeTime from './shared/RelativeTime.jsx';
 import EmptyState from './shared/EmptyState.jsx';
+import { useRoomFocus } from '../cockpit/roomFocus.js';
+import { RetryHandoff } from '../build/RetryHandoff.jsx';
+import { AttemptSteps, RunCost } from '../build/AttemptSteps.jsx';
 import { useBuildReview, buildOutcome } from '../build/BuildReview.jsx';
 import { startBuild } from '../../lib/startBuild.js';
 import { buildDisposition, buildLabel } from '../../lib/buildDisposition.js';
@@ -10,9 +13,10 @@ import { settled, useStartReceipts } from '../../lib/startReceipts.js';
 import { StartReceipts } from '../LaunchRecovery.jsx';
 import { notify } from '../cockpit/NotificationBar.jsx';
 import useKeptFilter from '../../lib/useKeptFilter.js';
+import { attemptKey, canOpenRun, openRun, runButton } from '../build/attemptRun.js';
 import { useNavigation } from '../../lib/navigation.jsx';
 import { failureWords } from '../../lib/buildFailure.js';
-import { buildCostText, builtSteps, costSummary } from '../../lib/format-cost.js';
+import { builtSteps, costSummary } from '../../lib/format-cost.js';
 import { damagedBuildsWords, notLoadedWords } from '../../lib/sourceWords.js';
 import { unprotectedWords, withWork } from '../../lib/buildWork.js';
 import { useBuildWork } from '../../lib/useBuildWork.js';
@@ -57,9 +61,17 @@ function formatDuration(ms) {
 
 
 export default function PastBuildsView({ builds: recorded = NONE, loading = false, error, damaged = 0, items = [], onSelectItem, featureFilter = null, onRefresh }) {
+  const [target, select] = useState(null);
+  useRoomFocus('build-history', focus => { if (focus.kind === 'retry-review') select(focus); });
+  // The attempt a run was opened from, held until the person acts here: the history is read again on return.
+  const [returned, setReturned] = useState(null);
+  useRoomFocus('context-origin', focus => { if (focus.kind === 'attempt') setReturned(focus); });
+  const movedOn = () => { if (returned) setReturned(null); };
   // COMP-AUDIT-17: the focus chip pre-fills the feature search box; the user can still edit it.
   const [search, setSearch] = useKeptFilter(['past builds', 'search', featureFilter || ''], featureFilter || '');
   const [statusFilter, setStatusFilter] = useKeptFilter(['past builds', 'status'], 'all');
+  // The attempt last opened, for this tab and project: a reload, or Back from another app, shows it open again.
+  const [openAttempt, setOpenAttempt] = useKeptFilter(['past builds', 'attempt']);
 
   // A run that ended well while its work still waits in its own copy is not listed as complete.
   const { work } = useBuildWork();
@@ -87,8 +99,16 @@ export default function PastBuildsView({ builds: recorded = NONE, loading = fals
   const retriedBy = (build) => builds.find(b => b.featureCode === build.featureCode && b.retryOf?.completedAt === build.completedAt
     && (b.retryOf.flowId ?? null) === (build.flowId ?? null));
 
+  if (target) return <RetryHandoff target={target} close={() => select(null)}>
+    {row => <>
+      <StartReceipts rows={starts} className="p-3 border-b border-border" />
+      <BuildRow build={withWork(row, work)} latest reviewOnOpen items={items} onSelectItem={onSelectItem}
+        onRefresh={() => { select(null); onRefresh?.(); }} />
+    </>}
+  </RetryHandoff>;
+
   return (
-    <div className="flex-1 flex flex-col min-h-0">
+    <div className="flex-1 flex flex-col min-h-0" onPointerDownCapture={movedOn} onKeyDownCapture={movedOn}>
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-1.5 px-3 py-2 border-b border-border shrink-0">
         <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
@@ -154,6 +174,9 @@ export default function PastBuildsView({ builds: recorded = NONE, loading = fals
             retriedBy={retriedBy(build)}
             items={items}
             onSelectItem={onSelectItem}
+            reopen={openAttempt === attemptKey(build)}
+            onToggleAttempt={(open) => { if (open) setOpenAttempt(attemptKey(build)); else if (openAttempt === attemptKey(build)) setOpenAttempt(''); }}
+            returnedRun={returned && attemptKey(returned) === attemptKey(build) ? returned.run : null}
           />
         ))}
       </div>
@@ -161,8 +184,27 @@ export default function PastBuildsView({ builds: recorded = NONE, loading = fals
   );
 }
 
-function BuildRow({ build, items, onSelectItem, latest, retriedBy, onRefresh }) {
+function BuildRow({ build, items, onSelectItem, latest, retriedBy, onRefresh, reviewOnOpen = false, returnedRun = null, reopen = false, onToggleAttempt }) {
   const nav = useNavigation();
+  const root = useRef(null);
+  useEffect(() => {
+    const button = returnedRun && runButton(root.current, returnedRun);
+    if (!button) return;
+    button.closest('details').open = true;
+    button.focus();
+  }, [returnedRun]);
+  const attempt = useRef(null);
+  useEffect(() => {
+    if (!reopen || attempt.current.open) return;
+    attempt.current.open = true;
+    attempt.current.scrollIntoView({ block: 'nearest' });
+  }, [reopen]);
+  // Back from Stratum lands on this attempt again (App's popstate files the focus for this view).
+  const leaveFor = (run) => {
+    nav.rememberRoom?.('context-origin', { kind: 'attempt', featureCode: build.featureCode,
+      completedAt: build.completedAt, flowId: build.flowId ?? null, run });
+    openRun(nav, run);
+  };
   const featureItem = build.featureCode
     ? items.find(i => i.featureCode === build.featureCode || i.feature_code === build.featureCode || i.lifecycle?.featureCode === build.featureCode)
     : null;
@@ -191,8 +233,24 @@ function BuildRow({ build, items, onSelectItem, latest, retriedBy, onRefresh }) 
     }
   });
 
+  const trigger = useRef(null);
+  const opened = useRef(false);
+  const inspect = () => review({
+    featureCode: build.featureCode, mode: build.mode,
+    retryOf: { completedAt: build.completedAt, flowId: build.flowId ?? null },
+  }, build);
+  // A click on Review in Builds opens this same question once. It cannot
+  // confirm it or come back after Cancel, a receipt or a refresh.
+  useEffect(() => {
+    if (!reviewOnOpen || opened.current) return;
+    opened.current = true;
+    if (!canRetry || held(build)) return;
+    trigger.current?.focus();
+    inspect();
+  }, [reviewOnOpen, canRetry, build, held, inspect]);
+
   return (
-    <div className="flex flex-col gap-1 px-3 py-2.5 border-b border-border/50 hover:bg-muted/30 transition-colors">
+    <div ref={root} className="flex flex-col gap-1 px-3 py-2.5 border-b border-border/50 hover:bg-muted/30 transition-colors">
       {dialog}
       {/* Row 1: status + feature code + relative time */}
       <div className="flex items-center gap-2">
@@ -230,28 +288,23 @@ function BuildRow({ build, items, onSelectItem, latest, retriedBy, onRefresh }) 
       {build.roadmapNote && <p className="text-[11px] text-muted-foreground [overflow-wrap:anywhere]">{build.roadmapNote}</p>}
       {build.endNotes?.map((note) => <p key={note} className="text-[11px] text-amber-400 [overflow-wrap:anywhere]">{note}</p>)}
 
-      <details className="min-w-0 text-xs [overflow-wrap:anywhere]">
+      <details ref={attempt} onToggle={(e) => onToggleAttempt?.(e.currentTarget.open)} open={reviewOnOpen || undefined} className="min-w-0 text-xs [overflow-wrap:anywhere]">
         <summary className="cursor-pointer text-muted-foreground">Attempt details</summary>
         <div className="my-2 space-y-1 border-l-2 border-border pl-2">
           <p>{build.mode || 'Mode unknown'} · {build.startedAt || 'Start unknown'} → {build.completedAt || 'End unknown'}</p>
           {build.retryOf && <p>Retry of the attempt that ended {new Date(build.retryOf.completedAt).toLocaleString()}</p>}
+          {canOpenRun(nav, build.flowId) && <button type="button" data-run={build.flowId} className="block text-left underline" onClick={() => leaveFor(build.flowId)}>
+            Open this run
+          </button>}
           {build.previousFlowId && (nav?.openRoom
-            ? <button type="button" className="text-left underline" onClick={() => nav.openRoom('stratum', { kind: 'run', id: build.previousFlowId })}>
+            ? <button type="button" data-run={build.previousFlowId} className="block text-left underline" onClick={() => leaveFor(build.previousFlowId)}>
                 Previous run · {build.previousFlowId}
               </button>
             : <p>Previous run · {build.previousFlowId}</p>)}
           {retriedBy && <p>Retried by the attempt that ended {new Date(retriedBy.completedAt).toLocaleString()}</p>}
-          <p>Run cost · {buildCostText(build)}</p>
+          <p><RunCost row={build} /></p>
           {build.steps?.length ? (
-            <ol className="space-y-1">
-              {build.steps.map((step, i) => (
-                <li key={i} className="border-t border-border pt-1">
-                  <span className="font-medium">{i + 1}. {step.id || 'Unnamed step'}</span>
-                  <span className="text-muted-foreground"> · {step.status || 'Unknown'} · {formatDuration(step.durationMs)}{step.agent && ' · ' + step.agent}</span>
-                  {step.summary && <p className="whitespace-pre-wrap">{step.summary}</p>}
-                </li>
-              ))}
-            </ol>
+            <AttemptSteps steps={build.steps} summaries />
           ) : <p>Step details unavailable for this attempt.</p>}
           {build.uncommittedFiles?.length > 0 && <p>Not in a commit · {build.uncommittedFiles.join(', ')}</p>}
           {build.uncommittedRecords?.length > 0 && <p className="[overflow-wrap:anywhere]">Project records outside the commit · {build.uncommittedRecords.join(', ')}</p>}
@@ -269,10 +322,8 @@ function BuildRow({ build, items, onSelectItem, latest, retriedBy, onRefresh }) 
           {canRetry && (
             <button
               type="button"
-              onClick={() => review({
-                featureCode: build.featureCode, mode: build.mode,
-                retryOf: { completedAt: build.completedAt, flowId: build.flowId ?? null },
-              }, build)}
+              ref={trigger}
+              onClick={inspect}
               disabled={retrying || held(build)}
               className="flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded border border-border text-muted-foreground hover:text-foreground hover:bg-muted/50 disabled:opacity-50 shrink-0 ml-auto cursor-pointer"
               title={`Restart build for ${build.featureCode}`}

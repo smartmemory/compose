@@ -101,6 +101,13 @@ function oneText(spec, item, { title, description, ...to }, updates) {
   if (recordOf({ description: name }).title !== name) throw refuse('The title is too long for the roadmap. Use at most 120 characters.');
   to.description = name;
   const own = text(item.description), more = old.replace(/\s+/g, ' ') !== shown && updates.description === undefined && !own.includes(old);
+  // A one-text record needs the card to hold its longer explanation. A legacy
+  // object cannot be combined with prose without changing the original notes.
+  if (more && item.description != null && typeof item.description !== 'string') {
+    throw refuse(title === undefined
+      ? 'This change would overwrite older notes on the item. Review and save the notes as text first, then make the change again.'
+      : 'Renaming would overwrite older notes. Review and save the notes as text first, then rename the feature.');
+  }
   return { to, ...(more && { words: [own, old].filter(Boolean).join('\n\n') }) };
 }
 

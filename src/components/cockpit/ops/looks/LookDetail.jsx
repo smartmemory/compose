@@ -86,7 +86,7 @@ function UnitPart({ item, belt, offsetMin, onOpenUnit }) {
   const target = beltTarget(belt, item.lane, item.id);
   // COMP-USABILITY-S1-UNIT-RECORD-FROM-MAP: the same panel the roadmap Map opens; Day frames it, so no header of its own.
   const onOpenBoard = target.open && onOpenUnit ? () => onOpenUnit({ id: item.id, lane: item.lane }) : null;
-  return <UnitRecordPanel id={item.id} offsetMin={offsetMin} fallback={<IndexRecord item={item} offsetMin={offsetMin} />} onOpenBoard={onOpenBoard} />;
+  return <UnitRecordPanel id={item.id} selectedLane={item.lane} offsetMin={offsetMin} fallback={<IndexRecord item={item} offsetMin={offsetMin} />} onOpenBoard={onOpenBoard} boardWhyNot={target.open ? null : target.why} />;
 }
 
 function RoadmapPart({ item, onOpenRoadmap }) {

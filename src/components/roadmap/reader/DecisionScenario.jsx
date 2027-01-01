@@ -3,7 +3,8 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, X } from 'lucide-react';
 import { NAMES, amount, lengthWords, sumWords } from './pathPair.js';
-import { affectedBy, canSettle, holdsOf, readHeld, settle } from './decisionPaths.js';
+import { affectedBy, canSettle, decisionProject, holdsOf, readHeld, settle } from './decisionPaths.js';
+import { ordering, isOpen } from './schedule.js';
 import { useOpenDecisions } from './useOpenDecisions.js';
 import { nameOf } from './PathPair.jsx';
 
@@ -36,7 +37,7 @@ function Length({ title, measure, before, after }) {
   );
 }
 
-function Outcome({ row, before, after, open }) {
+function Outcome({ row, before, after, open, uncertainty }) {
   const now = after ?? before;
   const count = (reading) => (reading.waiting.size ? reading.waiting.size + ' of ' + reading.path.ids.length + ' items' : 'none');
   return (
@@ -50,19 +51,20 @@ function Outcome({ row, before, after, open }) {
       </div>
       <p>
         {after
-          ? before.waiting.size + ' of ' + before.path.ids.length + ' items wait → ' + count(after)
+          ? before.waiting.size + ' of ' + before.path.ids.length + ' items wait → ' + (!after.waiting.size && uncertainty ? 'unknown' : count(after))
           : count(before) + (before.waiting.size === 1 ? ' waits' : ' wait') + ' for a decision or a hold'}
       </p>
-      {after && !after.waiting.size && <span className="rr-status" data-status="COMPLETE">Assumed clear</span>}
+      {after && uncertainty && <small className="rr-warn">{uncertainty}</small>}
+      {after && !after.waiting.size && !uncertainty && <span className="rr-status" data-status="COMPLETE">Assumed clear</span>}
       {now.holds.length > 0 && <Holds title={after ? 'Still waits for' : 'Waits for'} holds={now.holds} open={open} />}
     </div>
   );
 }
 
-function Affected({ index, ids, after, open }) {
+function Affected({ index, ids, after, open, uncertainty }) {
   const [all, setAll] = useState(false);
   const rows = ids.map((id) => index.byId.get(id));
-  const says = (id) => (!after ? 'Waits for this decision' : after.has(id) ? 'Still waits for something else' : 'Assumed clear');
+  const says = (id) => (!after ? 'Waits for this decision' : after.has(id) ? 'Still waits for something else' : uncertainty(id) || 'Assumed clear');
   if (!rows.length) return <p>No other item waits for this decision.</p>;
   return (
     <section className="ds-affected" aria-label="Affected work">
@@ -81,24 +83,26 @@ function Affected({ index, ids, after, open }) {
 // Everything behind a hold, over the whole plan: an affected item may be held by something outside the shown targets.
 function heldAnywhere(index, holds) {
   const held = new Set(holds.keys());
-  for (const id of held) for (const next of index.next.get(id) ?? []) held.add(next);
+  for (const id of held) for (const next of index.next.get(id) ?? []) if (isOpen(index.byId.get(next))) held.add(next);
   return held;
 }
 
-function Comparison({ index, route, go, open, decision, decisions }) {
+function Comparison({ index, route, go, open, decision, decisions, incomplete }) {
   const [all, setAll] = useState(false);
   const assumed = route.assumed === 'yes';
-  const possible = useMemo(() => canSettle(index, decision, decisions), [index, decision, decisions]);
+  const possible = useMemo(() => !incomplete && canSettle(index, decision, decisions), [index, decision, decisions, incomplete]);
   const settled = assumed && possible && route.settled === 'yes';
   const [row] = decision.rows;
   const affected = useMemo(() => affectedBy(index, decision.rows.map(({ id }) => id), route.target), [index, decision, route.target]);
   const shown = affected.targets.slice(0, all ? undefined : SHOWN);
   const count = shown.length;
-  const { results, held } = useMemo(() => {
+  const { results, held, check } = useMemo(() => {
     const recorded = holdsOf(index, decisions);
     const what = assumed && { index: settled ? settle(index, row.id) : index, holds: holdsOf(index, decisions, decision.key) };
     return {
       held: what && heldAnywhere(what.index, what.holds),
+      // Use the same ordering as Parallel paths. An estimate is optional, the prerequisite itself is not.
+      check: new Set(what ? ordering(what.index).check.map(item => item.id) : []),
       results: affected.targets.slice(0, count).map((id) => ({
         row: index.byId.get(id),
         before: readHeld(index, id, recorded),
@@ -106,6 +110,7 @@ function Comparison({ index, route, go, open, decision, decisions }) {
       })),
     };
   }, [index, decisions, decision, row, affected, count, assumed, settled]);
+  const uncertainty = (id) => check.has(id) ? 'Check prerequisites' : incomplete ? 'Decision list incomplete' : '';
   return (
     <>
       <div className="rr-highlight">
@@ -128,14 +133,14 @@ function Comparison({ index, route, go, open, decision, decisions }) {
         )}
       </div>
       <div className="ds-targets">
-        {results.map((result) => <Outcome key={result.row.id} {...result} open={open} />)}
+        {results.map((result) => <Outcome key={result.row.id} {...result} open={open} uncertainty={uncertainty(result.row.id)} />)}
       </div>
       {affected.targets.length > shown.length && (
         <button onClick={() => setAll(true)}>Show {amount(affected.targets.length - shown.length, 'more target')}</button>
       )}
-      <Affected index={index} ids={affected.ids} after={held} open={open} />
+      <Affected index={index} ids={affected.ids} after={held} open={open} uncertainty={uncertainty} />
       <small>
-        {assumed && !settled && 'A decision frees work to start. It does not shorten the work itself. '}
+        {assumed && !settled && 'This preview removes one hold. It does not shorten the work or authorize a start. '}
         Effort leaves out waiting time. Seats, files and approvals are still checked before a start.
       </small>
     </>
@@ -143,7 +148,7 @@ function Comparison({ index, route, go, open, decision, decisions }) {
 }
 
 export function DecisionScenario({ workspace, data, index, route, go, open }) {
-  const { list, unplaced, loading, unread } = useOpenDecisions({ workspace, index, project: data.project });
+  const { list, unplaced, unclear, loading, unread } = useOpenDecisions({ workspace, index, project: decisionProject(data) });
   const decision = list.find((d) => d.key === route.decision);
   const missing = unread.join(' and ');
   return (
@@ -165,10 +170,15 @@ export function DecisionScenario({ workspace, data, index, route, go, open }) {
           {missing[0].toUpperCase() + missing.slice(1)} could not be read, so the list may be incomplete.
         </p>
       )}
-      {!loading && !missing && !list.length && <p>No open decision is recorded on an open item of this plan.</p>}
+      {!loading && !missing && !unclear && !list.length && <p>No open decision is recorded on an open item of this plan.</p>}
       {unplaced > 0 && <small>{amount(unplaced, 'more open decision names', 'more open decisions name')} no open item of this plan.</small>}
+      {unclear > 0 && (
+        <p role="status" className="rr-warn">
+          {amount(unclear, 'design review', 'design reviews')} could not be tied to one feature, so the list may be incomplete.
+        </p>
+      )}
       {decision ? (
-        <Comparison key={decision.key} {...{ index, route, go, open, decision }} decisions={list} />
+        <Comparison key={decision.key} {...{ index, route, go, open, decision }} decisions={list} incomplete={loading || !!missing || unclear > 0} />
       ) : (
         route.decision && !loading && <p role="status">This decision is no longer open or could not be read. Nothing is assumed.</p>
       )}

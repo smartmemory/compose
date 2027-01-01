@@ -127,8 +127,8 @@ test('a circle, finished work, an unknown item and an older version are refused 
   const before = files();
   const stale = await placing();
   const place = async (more, words, status) => refused(await placing(more), words, status);
-  await place({ target: 'RD-5', prerequisites: ['RD-6'] }, /circle/);
-  await place({ target: 'RD-5', prerequisites: ['RD-5'] }, /circle/);
+  await place({ target: 'RD-5', prerequisites: ['RD-6'] }, /RD-5 waits for the new item, the new item waits for RD-6, RD-6 waits for RD-5\./);
+  await place({ target: 'RD-5', prerequisites: ['RD-5'] }, /RD-5 waits for the new item, the new item waits for RD-5\./);
   await place({ target: 'RD-7' }, /not open work/);
   await place({ prerequisites: ['RD-99'] }, /not open work/);
   await place({ of: mark() }, /changed since you opened it/);

@@ -8,12 +8,13 @@ import { useNavigation } from '../lib/navigation.jsx';
 import DecisionsPane from '../components/cockpit/DecisionsPane.jsx';
 import { dateLabel, HistoryEvent, InEffect } from './DecisionEvidence.jsx';
 
+const stateLabel = value => value === 'open' ? 'Open record' : value === 'partly_replaced' ? 'Partly replaced' : value;
 const unique = values => [...new Set(values.filter(Boolean))].sort();
 function Select({ label, value, values, choose }) {
   return <label className="decision-select">{label}
     <select aria-label={label} value={value || ''} onChange={e => choose(e.target.value)}>
       <option value="">All</option>
-      {unique([value, ...values]).map(v => <option value={v} key={v}>{label === 'State' && v === 'partly_replaced' ? 'Partly replaced' : v}</option>)}
+      {unique([value, ...values]).map(v => <option value={v} key={v}>{label === 'State' ? stateLabel(v) : v}</option>)}
     </select>
   </label>;
 }
@@ -132,7 +133,8 @@ function Results({ isHistory, reading, update, props, cursor, at, clearAndShow }
         'No matching project records.' : 'No verified decisions apply to this selection.'}</p>}
       <div className="decision-timeline">
         {rows.map(row => isHistory ?
-          <HistoryEvent key={row.kind + ':' + row.id} {...props} row={row} /> :
+          <HistoryEvent key={row.kind + ':' + row.id} {...props} row={row}
+            effective={errors.length ? [] : body.effective} /> :
           <InEffect key={JSON.stringify([row.project, row.repo, row.topic])} {...props} row={row} />)}
       </div>
       {isHistory && (cursor > 0 || body.nextCursor) && <div className="decision-links">

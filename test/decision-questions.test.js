@@ -188,3 +188,29 @@ test('finished or retired occurrences do not compete with live tasks, become hol
   assert.equal(several.waiting[0].matchCount, 2);
   assert.equal(several.edges.length, 0);
 });
+
+test('a project whose only decisions are answered approvals is not said to have none recorded', async t => {
+  const { paths } = project(t, []);
+  const data = join(paths.targetRoot, '.compose', 'data');
+  rmSync(join(data, 'records.json'));
+  const asks = async (...statuses) => {
+    writeFileSync(join(data, 'vision-state.json'), JSON.stringify({ items: [], connections: [], gates: statuses.map((status, i) => ({ id: 'g' + i, status })) }));
+    return (await readEffortsSources(paths)).sources.asks;
+  };
+  assert.deepEqual(await asks('pending'), { ok: true, absent: true }, 'an approval still waiting is no history');
+  assert.deepEqual(await asks('resolved', 'pending'), { ok: true });
+});
+
+test('unreadable approval history never reports an empty decision history', async t => {
+  const { paths } = project(t, []);
+  const data = join(paths.targetRoot, '.compose', 'data');
+  rmSync(join(data, 'records.json'));
+  const file = join(data,'vision-state.json');
+  for (const bytes of ['{', '{"gates":{}}']) {
+    writeFileSync(file,bytes);
+    const status = (await readEffortsSources(paths)).sources.asks;
+    assert.equal(status.ok,false);
+    assert.match(status.why,/approval history unreadable/);
+    assert.equal(status.absent,undefined);
+  }
+});

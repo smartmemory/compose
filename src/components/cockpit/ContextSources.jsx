@@ -20,7 +20,7 @@ import { useRoomFocus } from './roomFocus.js';
 import { useNavigation } from '../../lib/navigation.jsx';
 import { useWorkspace } from '../../contexts/WorkspaceContext.jsx';
 import {
-  SOURCES, buildsMark, pickLastRun, runStatus, pickUnits, pickHub, roadmapOf, sourceGate, stateLine,
+  SOURCES, buildsMark, pickLastRun, runStatus, pickUnits, onlyUnit, unitKey, pickHub, roadmapOf, sourceGate, stateLine,
 } from './contextSources.js';
 
 const MAX_UNITS = 5;
@@ -111,7 +111,8 @@ export default function ContextSources({ featureCode, item, availability = {}, w
     if ((isRun ? runRead : unitRead).state === 'loading') return;
     if (returnTarget.featureId === featureCode) {
       if (isRun && returnTarget.id === runRead.value?.run.id) runButton.current?.focus();
-      if (!isRun) unitButtons.current.get(returnTarget.id)?.focus();
+      const unit = isRun ? null : onlyUnit(unitRead.value, returnTarget);
+      if (unit) unitButtons.current.get(unitKey(unit))?.focus();
     }
     setReturnTarget(null);
   }, [returnTarget, featureCode, runRead, unitRead]);
@@ -183,16 +184,18 @@ export default function ContextSources({ featureCode, item, availability = {}, w
         {units && (
           <>
             <ul>
-              {units.slice(0, MAX_UNITS).map((u) => (
-                <li key={`${u.lane}/${u.id}`} className="flex items-center gap-2">
+              {units.slice(0, MAX_UNITS).map((u, i) => (
+                <li key={`${unitKey(u)}${i}`} className="flex items-center gap-2">
                   <span className="font-mono">{u.id}</span>
                   <span className="text-muted-foreground">{u.column}{u.lane ? ` · ${u.lane}` : ''}</span>
-                  {nav?.openRoom && <button type="button" className={btn} ref={button => {
-                    if (button) unitButtons.current.set(u.id, button);
-                    else unitButtons.current.delete(u.id);
+                  {u.ambiguous && <span className="text-[10px] text-muted-foreground">Cannot open this unit because more than one board row fits.</span>}
+                  {nav?.openRoom && !u.ambiguous && <button type="button" className={btn} ref={button => {
+                    if (button) unitButtons.current.set(unitKey(u), button);
+                    else unitButtons.current.delete(unitKey(u));
                   }} onClick={() => {
-                    nav.rememberRoom?.('context-origin', { featureId: featureCode, kind: 'unit', id: u.id });
-                    nav.openRoom('cadence', { kind: 'unit', id: u.id });
+                    // A unit id repeats across lanes: the lane goes along, there and back.
+                    nav.rememberRoom?.('context-origin', { featureId: featureCode, kind: 'unit', id: u.id, lane: u.lane });
+                    nav.openRoom('cadence', { kind: 'unit', id: u.id, lane: u.lane });
                   }}>Open unit {u.id}</button>}
                 </li>
               ))}

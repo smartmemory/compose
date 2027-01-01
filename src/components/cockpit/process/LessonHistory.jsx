@@ -1,8 +1,10 @@
+import LearningSamples from './LearningSamples.jsx';
 import OutcomeTrend from './OutcomeTrend.jsx';
 import LessonRun from './LessonRun.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import LessonView, { RunsWithout } from './LessonView.jsx';
 import RunComparison from './RunComparison.jsx';
+import { creditedReading } from '../../../../lib/learning-credit.js';
 import { lessonsOf } from '../../../lib/lessonView.js';
 import { useWorkspace } from '../../../contexts/WorkspaceContext.jsx';
 import { isRemoteMode } from '../../../lib/wsUrl.js';
@@ -46,6 +48,7 @@ function Outcomes({ rows, of, floor }) {
         <div className="font-mono">{o.runId}</div>
         <LessonRun runId={o.runId} stepId={o.stepId}/>
         {o.reportedUse !== undefined && <p>{o.reportedUse ? `The step reported that it followed this text · ${stamp(o.reportedUse.at)}` : 'Whether the text was used is not known.'}</p>}
+        {o.uncredited && <p>The guidance changed between this offer and the last result, so that result is not credited to this text.</p>}
         {o.stepId === 'ship' && <p>Compose runs ship internally. An offer here does not reach an agent.</p>}
       </li>)}
     </ul>
@@ -103,7 +106,8 @@ export function History({ reading, lane, onChanged }) {
       <p>{issues.length ? 'No verified history in this reading.' : 'No revisions or decisions recorded for this workspace.'}</p> :
       <p>{countLabel(revisions.length,'revision')} · {countLabel(offers.length,'offer')} · {countLabel(decisions.length,'decision')}.
         An offer does not establish use or explain a later result.</p>}
-    {lessons.map(lesson => <LessonView key={lesson.clusterId} lesson={lesson} deliver={reading.deliver} lane={lane} onChanged={onChanged}>
+    {!lane && <LearningSamples learning={reading.learning} texts={revisions} onChanged={onChanged} />}
+    {lessons.map(lesson => <LessonView key={lesson.clusterId} single={lessons.length === 1} incomplete={issues.length > 0} lesson={lesson} deliver={reading.deliver} lane={lane} onChanged={onChanged}>
       {lesson.texts.map((text,i) => <TextVersion key={text.revisionId} text={text} before={lesson.texts[i + 1]} open={i === 0} offers={byRevision.get(text.revisionId) ?? []}
         group={lesson.groups.find(g => g.revisionId === text.revisionId)}/>)}
     </LessonView>)}
@@ -139,7 +143,7 @@ export function WorkspaceLessons({ id, name }) {
       if (!response.ok) throw Error();
       const result = await response.json();
       if (result.workspaceId !== id || result.schema !== 'stratum.lesson-evidence.v1') throw Error();
-      if (!controller.signal.aborted) { setReading(result); setStatus('ready'); }
+      if (!controller.signal.aborted) { setReading(creditedReading(result)); setStatus('ready'); }
     } catch {
       if (!controller.signal.aborted) { setReading(null); setStatus('failed'); }
     }

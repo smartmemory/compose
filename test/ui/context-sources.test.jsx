@@ -219,11 +219,11 @@ describe('links', () => {
     fireEvent.click(screen.getByText('Open run'));
     expect(nav.openRoom).toHaveBeenLastCalledWith('stratum', { kind: 'run', id: 'run-new' });
     fireEvent.click(screen.getByText('Open unit UNIT-A'));
-    expect(nav.openRoom).toHaveBeenLastCalledWith('cadence', { kind: 'unit', id: 'UNIT-A' });
+    expect(nav.openRoom).toHaveBeenLastCalledWith('cadence', { kind: 'unit', id: 'UNIT-A', lane: 'forge' });
     fireEvent.click(screen.getByText('Open in Wiki'));
     expect(nav.rememberRoom.mock.calls).toEqual([
       ['context-origin', { featureId: 'FEAT-A', kind: 'run', id: 'run-new' }],
-      ['context-origin', { featureId: 'FEAT-A', kind: 'unit', id: 'UNIT-A' }],
+      ['context-origin', { featureId: 'FEAT-A', kind: 'unit', id: 'UNIT-A', lane: 'forge' }],
       ['wiki-origin', { featureId: 'FEAT-A', kind: 'feature', workspace: 'wk' }],
     ]);
     expect(nav.openRoom).toHaveBeenLastCalledWith('wiki', { kind: 'feature', featureId: 'FEAT-A', workspace: 'wk' });

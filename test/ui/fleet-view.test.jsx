@@ -11,7 +11,9 @@ import { render, screen, fireEvent, waitFor, act, configure } from '@testing-lib
 // Async waits default to 1000 ms; a loaded full-suite run needs longer (push18 flake). Same assertions, wider wait.
 configure({ asyncUtilTimeout: 5000 });
 import { spawn } from 'node:child_process';
+import { cpSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { makeRecordSandbox } from '../helpers/record-sandbox.js';
 import { blockerReasons, proposedLine } from '../../src/components/cockpit/fleetLogic.js';
 import { requestRoomFocus } from '../../src/components/cockpit/roomFocus.js';
 import { unitLabel } from '../../src/lib/unitLabel.js';
@@ -32,13 +34,26 @@ const { default: BottomNav } = await import('../../src/mobile/components/BottomN
 const FIX = join(process.cwd(), 'test', 'fixtures', 'fleet'); // vitest runs from the repo root; jsdom's import.meta.url is not a file URL
 const realFetch = globalThis.fetch;
 
-function fixtureEnv(overrides = {}) {
+/** The server's whole environment: made-up readers and records, copied or named inside one folder this file makes. */
+function fixtureEnv(box, overrides = {}) {
+  const at = (...parts) => join(box.root, ...parts);
+  for (const dir of ['home', 'project']) mkdirSync(at(dir), { recursive: true });
+  for (const name of ['sm-status.mjs', 'sm-status.json', 'stratum.mjs', 'shadow.jsonl']) cpSync(join(FIX, name), at('readers', name));
   return {
     PATH: process.env.PATH,
+    ...(process.env.COMPOSE_CADENCE_UI_DIR && { COMPOSE_CADENCE_UI_DIR: process.env.COMPOSE_CADENCE_UI_DIR }),
+    FLEET_FIXTURE_ROOT: box.root,
+    HOME: at('home'),
+    COMPOSE_TARGET: at('project'),
     COMPOSE_FLEET_PYTHON: process.execPath,
-    COMPOSE_FLEET_SM_STATUS: join(FIX, 'sm-status.mjs'),
-    COMPOSE_FLEET_STRATUM_BIN: join(FIX, 'stratum.mjs'),
-    COMPOSE_FLEET_CADENCE_SHADOW: join(FIX, 'shadow.jsonl'),
+    COMPOSE_FLEET_SM_STATUS: at('readers', 'sm-status.mjs'),
+    COMPOSE_FLEET_STRATUM_BIN: at('readers', 'stratum.mjs'),
+    COMPOSE_FLEET_CADENCE_SHADOW: at('readers', 'shadow.jsonl'),
+    COMPOSE_FLEET_CADENCE_SNAPSHOT: at('home', 'snapshot.json'),
+    COMPOSE_FLEET_OWNER_QUEUE: at('home', 'owner_queue.py'),
+    COMPOSE_FLEET_DETACHED_DIR: at('home', 'detached'),
+    COMPOSE_FLEET_JOBS_DIR: at('home', 'jobs'),
+    COMPOSE_FLEET_WORKTREES_DIR: at('home', 'job-worktrees'),
     ...overrides,
   };
 }
@@ -47,12 +62,14 @@ function fixtureEnv(overrides = {}) {
 async function startServer(env, { cadence = true } = {}) {
   const child = spawn(process.execPath, [join(FIX, 'serve.mjs')], {
     env: { ...env, ...(cadence ? {} : { FLEET_FIXTURE_NO_CADENCE: '1' }) },
-    stdio: ['pipe', 'pipe', 'inherit'],
+    stdio: ['pipe', 'pipe', 'pipe'],
   });
+  let errors = '';
+  child.stderr.on('data', (d) => { errors += d; process.stderr.write(d); });
   const line = await new Promise((resolve, reject) => {
     let out = '';
     child.stdout.on('data', (d) => { out += d; if (out.includes('\n')) resolve(out); });
-    child.on('exit', (code) => reject(new Error(`serve.mjs exited ${code}`)));
+    child.on('close', (code) => reject(new Error(`serve.mjs exited ${code}: ${errors.trim()}`)));
   });
   const [, port, withCadence] = line.match(/PORT (\d+) CADENCE (\d)/);
   return { stop: () => { child.stdin.end(); child.kill(); }, base: `http://127.0.0.1:${port}`, cadence: withCadence === '1' };
@@ -68,10 +85,25 @@ function pointFetchAt(base, route = () => null) {
     : route(String(url)) ?? realFetch(new URL(String(url), base), opts)));
 }
 
+describe('the fixture server reads only the folder the test made', () => {
+  const box = makeRecordSandbox('fleet-refusal-');
+  afterAll(() => box.remove());
+
+  it('refuses a missing variable or a path outside the folder, and says which', async () => {
+    const without = (name) => { const env = fixtureEnv(box); delete env[name]; return env; };
+    for (const name of ['HOME', 'COMPOSE_TARGET', 'COMPOSE_FLEET_JOBS_DIR', 'COMPOSE_FLEET_SM_STATUS']) {
+      await expect(startServer(without(name))).rejects.toThrow(`${name} is not set`);
+    }
+    await expect(startServer(without('FLEET_FIXTURE_ROOT'))).rejects.toThrow('no sandbox folder is named');
+    await expect(startServer(fixtureEnv(box, { HOME: join(box.root, '..') }))).rejects.toThrow('HOME is not inside the folder the test made');
+  }, 60_000);
+});
+
 describe('Fleet UI on the real route (fixture readers)', () => {
+  const box = makeRecordSandbox('fleet-view-');
   let srv;
-  beforeAll(async () => { srv = await startServer(fixtureEnv()); });
-  afterAll(() => srv.stop());
+  beforeAll(async () => { srv = await startServer(fixtureEnv(box)); });
+  afterAll(() => { srv?.stop(); box.remove(); });
   beforeEach(() => { resetFleetPoller(); pointFetchAt(srv.base); });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -169,9 +201,10 @@ describe('Fleet UI on the real route (fixture readers)', () => {
 });
 
 describe('Fleet UI: reader warnings (COMP-COCKPIT-12-FU-1 M2)', () => {
+  const box = makeRecordSandbox('fleet-warn-');
   let srv;
-  beforeAll(async () => { srv = await startServer(fixtureEnv({ FLEET_FIXTURE_SM: 'warn' })); });
-  afterAll(() => srv.stop());
+  beforeAll(async () => { srv = await startServer(fixtureEnv(box, { FLEET_FIXTURE_SM: 'warn' })); });
+  afterAll(() => { srv?.stop(); box.remove(); });
   beforeEach(() => { resetFleetPoller(); pointFetchAt(srv.base); });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -188,11 +221,13 @@ describe('Fleet UI: reader warnings (COMP-COCKPIT-12-FU-1 M2)', () => {
 });
 
 describe('Fleet UI with every reader down', () => {
+  const box = makeRecordSandbox('fleet-down-');
   let srv;
   beforeAll(async () => {
-    srv = await startServer(fixtureEnv({ COMPOSE_FLEET_PYTHON: '/nonexistent/python3', COMPOSE_FLEET_STRATUM_BIN: '/nonexistent/stratum' }), { cadence: false });
+    const gone = (name) => join(box.root, 'nonexistent', name);
+    srv = await startServer(fixtureEnv(box, { COMPOSE_FLEET_PYTHON: gone('python3'), COMPOSE_FLEET_STRATUM_BIN: gone('stratum') }), { cadence: false });
   });
-  afterAll(() => srv.stop());
+  afterAll(() => { srv?.stop(); box.remove(); });
   beforeEach(() => { resetFleetPoller(); pointFetchAt(srv.base); });
   afterEach(() => vi.unstubAllGlobals());
 

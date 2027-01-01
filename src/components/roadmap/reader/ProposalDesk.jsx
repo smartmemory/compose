@@ -38,12 +38,12 @@ export function ProposalDesk({ workspace, route, go, data, refresh }) {
           : route.forecast === 'waves' && result.data?.selected
           ? <ProposalForecast {...{ workspace, route, go }} record={result.data} />
           : <Proposal key={JSON.stringify([workspace, path, route.target])} {...{ workspace, route, go, titles }} cut={data?.cut} record={result.data} source={source}
-          writable={data?.writableProjects} reload={refresh ?? (() => retry(n => n + 1))}
+          writable={data?.writableProjects} data={data} reload={refresh ?? (() => retry(n => n + 1))}
           onRefresh={graph => keepFresh({ workspace, cut: data?.cut, graph })} />}
   </section>;
 }
 
-function Proposal({ workspace, route, go, cut, record, source, onRefresh, titles, writable, reload }) {
+function Proposal({ workspace, route, go, cut, record, source, onRefresh, titles, writable, reload, data }) {
   const { selected, current, id, seed } = record ?? {};
   const initial = useRead(workspace, !source && cut ? '/plan?cut=' + encodeURIComponent(cut) : null);
   const [refreshed, setRefreshed] = useState(false);
@@ -170,7 +170,7 @@ function Proposal({ workspace, route, go, cut, record, source, onRefresh, titles
     {pending && <p role="status">Checking proposal…</p>}
     {editing && graph && <ProposalEditor {...{ graph, route, workspace, seed, selected, submit, locked,
       draft, update, canSave, titles, cancel }} />}
-    {!editing && <ProposalReview {...{ record, go, locked, workspace, writable, graph, reload, continueRemaining }} disabled={locked || !graph || record.aside} edit={() => edit(true)}
+    {!editing && <ProposalReview {...{ record, go, locked, workspace, writable, graph, reload, continueRemaining, data, route }} disabled={locked || !graph || record.aside} edit={() => edit(true)}
       changeState={() => send({ request: crypto.randomUUID(), id, of: current, action: record.aside ? 'reopen' : 'set-aside' })}
       decide={graph?.revision === selected.source ? review => submit(selected.content, false, review) : null}
       restore={() => submit(selected.content, true)} />}

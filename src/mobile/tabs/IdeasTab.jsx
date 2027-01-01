@@ -6,6 +6,7 @@ import IdeaSourceReview from '../../components/shared/IdeaSourceReview.jsx';
 import IdeaPromotion from '../../components/shared/IdeaPromotion.jsx';
 import IdeaCard from '../components/IdeaCard.jsx';
 import CaptureSheet from '../components/CaptureSheet.jsx';
+import { useProjectDraft } from '../../components/shared/IdeaCapture.jsx';
 import IdeaDetailSheet from '../components/IdeaDetailSheet.jsx';
 import { whyWords } from '../../lib/sourceWords.js';
 import Refusal from '../../components/shared/Refusal.jsx';
@@ -44,6 +45,8 @@ export default function IdeasTab() {
     setPriority,
   } = useIdeas();
 
+  // The first read naming the project must not rebuild a capture sheet being typed in.
+  const { turn, draft } = useProjectDraft('phone', workspace);
   const [query, setQuery] = useState({ workspace: null, text: '' });
   const search = query.workspace === workspace ? query.text : '';
   const [filter, setFilter] = useState('all');
@@ -141,7 +144,7 @@ export default function IdeasTab() {
         </div>
       )}
 
-      <CaptureSheet key={workspace} workspace={workspace}
+      <CaptureSheet key={turn} workspace={workspace} typed={draft}
         open={captureOpen && !sourceReview?.blocked}
         onClose={() => setCaptureOpen(false)}
         onSubmit={createIdea}

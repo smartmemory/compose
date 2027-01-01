@@ -1,76 +1,66 @@
+import { laneGeometry } from './laneGeometry.js';
 import { LaneEdges } from './LaneEdges.jsx';
 import React, { useState } from 'react';
 import { GitMerge } from 'lucide-react';
 import { Status } from './Feature.jsx';
 import { ownerSays, shownOf } from './model.js';
 
-// Fixed card gutters keep crossing links out of labels. An edge joins the
-// earlier card's right side to the later one's left, with its arrow at start.
-const stride = 108,
-  gutter = 30,
-  header = 44,
-  cardHeight = 90;
-function useColumnWidth(viewport, count, asRows) {
-  const [step, setStep] = useState(198);
+function useDiagramWidth(viewport, asRows) {
+  const [width, setWidth] = useState(0);
   React.useLayoutEffect(() => {
     const host = viewport.current;
     if (asRows || !host || typeof ResizeObserver === 'undefined') return;
-    const measure = () => setStep(Math.max(154, Math.min(218, Math.floor(host.clientWidth / count))));
+    const measure = () => setWidth(host.clientWidth);
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(host);
     return () => observer.disconnect();
-  }, [viewport, count, asRows]);
-  return step;
+  }, [viewport, asRows]);
+  return width;
 }
 
-function geometry(columns, step) {
-  const points = new Map();
-  columns.forEach((items, i) =>
-    items.forEach((row, j) =>
-      points.set(row.id, {
-        x: i * step + gutter / 2,
-        y: header + j * stride,
-      }),
-    ),
-  );
-  return points;
-}
-export function LaneDiagram({ path, plan, criticalOnly, selected, inspect, rows }) {
+export function LaneDiagram({ path, plan, criticalOnly, selected, inspect, rows, target }) {
   const [hover, setHover] = useState(null);
   const viewport = React.useRef(null);
   const columns = path.columns.map((items) => items.filter((r) => !criticalOnly || path.critical.has(r.id)));
   const asRows = rows || columns.length > 32 || columns.reduce((n, c) => n + c.length, 0) > 250;
-  const step = useColumnWidth(viewport, columns.length, asRows);
+  const available = useDiagramWidth(viewport, asRows);
+  const edges = path.edges.filter((e) => !criticalOnly || e.critical);
+  const diagram = !asRows && laneGeometry(columns, available, edges);
+  const vertical = diagram?.vertical;
   React.useLayoutEffect(() => {
     const host = viewport.current;
     const card = host?.querySelector('[aria-pressed=true]');
     if (!host || !card) return;
+    if ((vertical || asRows) && selected === target) {
+      host.scrollTop = 0;
+      return;
+    }
     const a = host.getBoundingClientRect(),
       b = card.getBoundingClientRect();
     if (b.left < a.left || b.right > a.right) host.scrollLeft += b.left - a.left - (a.width - b.width) / 2;
     if (b.top < a.top || b.bottom > a.bottom) host.scrollTop += b.top - a.top - (a.height - b.height) / 2;
-  }, [path, criticalOnly, selected, rows, step]);
+  }, [path, criticalOnly, selected, target, asRows, available, vertical]);
   if (asRows) return <LaneRows {...{ columns, viewport, rows, selected, inspect, path, plan }} />;
-  const points = geometry(columns, step);
-  const edges = path.edges.filter((e) => !criticalOnly || e.critical);
+  const { points, stacks, width, height, stride, cardHeight, header } = diagram;
   const pick = hover;
   const near = new Set([pick]);
   for (const e of edges) if (e.from === pick || e.to === pick) near.add(e.from).add(e.to);
   const highlight = points.has(pick);
-  const height = header + columns.reduce((max, items) => Math.max(max, items.length), 0) * stride;
-  const width = step * columns.length;
   return (
     <div ref={viewport} className="lp-scroll" tabIndex={0} aria-label="Parallel dependency lanes">
-      <div className="lp-field" style={{ width, height }}>
-        <LaneEdges {...{ width, height, edges, pick, points, highlight, step, gutter, cardHeight }} />
+      <div className="lp-field" data-vertical={vertical} style={{ width, height }}>
+        <LaneEdges {...{ diagram, edges, pick, highlight }} />
         {columns.map((items, i) => (
-          <div key={i} className="lp-stack" style={{ left: i * step, width: step }}>
-            <div className="lp-caption">
+          <div key={i} className="lp-stack" style={stacks[i]}>
+            <div className="lp-caption" style={{ height: header }}>
               Stage {i + 1} <span>{items.length}</span>
+              {vertical && items.length > 1 && !path.blocked && !items.some(row => plan.releaseHolds?.has(row.id)) && (
+                <em>In parallel</em>
+              )}
             </div>
             {items.map((row) => (
-              <LaneCard key={row.id} {...{ row, path, plan, selected, highlight, near, setHover, inspect }} />
+              <LaneCard key={row.id} {...{ row, path, plan, selected, highlight, near, setHover, inspect, stride, cardHeight }} />
             ))}
           </div>
         ))}
@@ -115,7 +105,7 @@ function StageRows({ items, i, selected, inspect, path, plan }) {
 }
 
 // A card inspects the step without switching the target.
-function LaneCard({ row, path, plan, selected, highlight, near, setHover, inspect }) {
+function LaneCard({ row, path, plan, selected, highlight, near, setHover, inspect, stride, cardHeight }) {
   const critical = path.critical.has(row.id);
   const outside = !plan.inside(row);
   const join = row.depends_on.filter((id) => plan.level.has(id)).length > 1;

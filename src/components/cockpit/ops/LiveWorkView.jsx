@@ -15,7 +15,8 @@ import { useUnitIndex, refreshUnitIndex } from '../../../lib/useUnitIndex.js';
 import { useVisionStore } from '../../vision/useVisionStore.js';
 import { useNavigation } from '../../../lib/navigation.jsx';
 import { itemFeatureCode } from '../focusedFeature.js';
-import { buildLookData, dayKey, itemsFor, quietFor, stateBreakdown, zoneCounts, savedLook, lookPatch, LOOKS, LOOK_STATES, hhmm, projectRows, projectView, projectsFrom, blockView } from './lookData.js';
+import { buildLookData, dayKey, itemsFor, quietFor, stateBreakdown, savedLook, lookPatch, LOOKS, LOOK_STATES, hhmm, projectRows, projectView, projectsFrom, blockView } from './lookData.js';
+import DayCounts from './looks/DayCounts.jsx';
 import { WorkNames } from './looks/WorkNames.jsx';
 import './looks/monitor.css';
 import ProjectsList from './looks/ProjectsList.jsx';
@@ -45,25 +46,6 @@ function Toggle({ value, options, onChange, label, testPrefix }) {
           {text}{sub && <span className="ml-1 text-[10px] text-muted-foreground">{sub}</span>}
         </button>
       ))}
-    </div>
-  );
-}
-
-function Header({ items, quiet, data }) {
-  const z = zoneCounts(items);
-  const every = [...items, ...quiet]; // link counts cover the quiet group too (its blocks carry the same marks)
-  const unlinked = every.filter((i) => i.linkState === 'unlinked').length;
-  const unknown = every.filter((i) => i.linkState === 'unknown').length;
-  const ambiguous = every.filter((i) => i.linkState === 'ambiguous').length;
-  const atLeast = data.incomplete ? 'at least ' : '';
-  return (
-    <div className="text-xs text-muted-foreground shrink-0" data-testid="look-head">
-      <b className="text-foreground">{atLeast}{items.length}</b> items · <span className="text-red-500">stuck {z.stuck}</span> · moving {z.moving} · <span className="text-green-600">landed {z.landed}</span>
-      {quiet.length > 0 && <span data-testid="look-quiet-count"> · open, no stamp today {quiet.length}</span>}
-      {' · '}<span data-testid="look-unlinked-count">{unlinked} unlinked</span>
-      {ambiguous > 0 && <span data-testid="look-ambiguous-count"> · {ambiguous} ambiguous (several roadmap records)</span>}
-      {unknown > 0 && <span data-testid="look-unknown-count"> · {unknown} not checked (roadmap lookup unavailable)</span>}
-      <span className="monitor-help"> · Hover or focus for details. Press Enter to inspect.</span>
     </div>
   );
 }
@@ -258,7 +240,7 @@ function BlockLine({ block, name, count, dayName, roadmapStatus, onClear }) {
   const when = dayName === 'Today' ? 'today' : dayName;
   const text = roadmapStatus !== 'ok'
     ? `Block ${name}: the roadmap links could not be read, so no item can be placed in it`
-    : count ? `${count} item${count === 1 ? '' : 's'} in block ${name}` : `Day has no items in block ${name} ${when}`;
+    : count ? `${count} ${dayName === 'this week' ? 'daily row' : 'item'}${count === 1 ? '' : 's'} in block ${name}` : `Day has no items in block ${name} ${when}`;
   return (
     <div className="flex flex-wrap items-center gap-2 shrink-0 text-[11px]" data-testid="day-block-filter" data-block={block}>
       <span className={roadmapStatus !== 'ok' ? 'text-amber-400' : 'text-muted-foreground'} data-testid="day-block-line">{text}</span>
@@ -547,7 +529,7 @@ export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = N
       {data && absent && absent === unitAddress && <p role="status" className="shrink-0 text-xs text-muted-foreground" data-testid="look-asked-absent">{data.incomplete
         ? `${absent} was not found. Not every lane could be read.` : `${absent} has no activity recorded on the days shown here.`}</p>}
       {data && <LaneChips items={allItems} quiet={allQuiet} lane={lane} onLane={setLane} />}
-      {data && <Header items={items} quiet={quiet} data={data} />}
+      {data && <DayCounts items={items} quiet={quiet} data={data} day={current} />}
       <Notices data={data} source={source} onRetry={onRetry} onRetryRoadmap={onRetryRoadmap} />
       <div className={`monitor-content flex-1 min-h-0 flex ${narrow ? 'flex-col' : 'flex-row'} gap-2`}>
         <ProjectsList list={projectList} selected={focus} onSelect={setProject} status={all ? all.projectsStatus : 'loading'}

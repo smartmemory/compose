@@ -20,7 +20,7 @@
  * Reuses (no logic fork):
  *   - lib/feature-json.js  — readFeature(cwd, code)
  *   - lib/roadmap-reader/enrolled-feature.js — is the code in the enrolled roadmap
- *   - lib/qa-scoping.js    — mapFilesToRoutes(filesChanged,{cwd}), classifyRoutes(routes,[])
+ *   - lib/qa-scoping.js    — mapFilesToRoutes(filesChanged,{cwd}), classifyRoutes(routes,knownRoutes)
  */
 import { readFeature as defaultReadFeature } from '../lib/feature-json.js';
 import { enrolledFeatures as defaultEnrolledFeatures, sharedName } from '../lib/roadmap-reader/enrolled-feature.js';
@@ -135,11 +135,11 @@ export function attachQaScopeRoutes(app, {
       });
     }
 
-    // Same pipeline as the CLI (bin/compose.js:2722-2724); allKnown=[] (v1: no registry).
+    // Compare only against routes declared in the same project's mapping file.
     let result, classified;
     try {
       result = mapFilesToRoutes(filesChanged, { cwd: root });
-      classified = classifyRoutes(result.affectedRoutes, []);
+      classified = classifyRoutes(result.affectedRoutes, result.knownRoutes ?? []);
     } catch (e) {
       return res.json({ found: true, featureCode, error: e?.message || 'qa-scope failed' });
     }
@@ -152,6 +152,7 @@ export function attachQaScopeRoutes(app, {
       docsOnly: result.docsOnly,
       affected: classified.affected,
       adjacent: classified.adjacent,
+      adjacentChecked: Boolean(result.knownRoutes?.length && result.affectedRoutes.length),
       unmappedFiles: result.unmappedFiles,
       emptyDiff: false,
       compared,

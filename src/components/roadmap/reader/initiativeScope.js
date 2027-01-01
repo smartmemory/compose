@@ -12,7 +12,7 @@ const issues = {
 
 function exclusion(entry, id, holds) {
   if (!id) return issues[entry?.reason] || 'Record unavailable';
-  if (entry.kind === 'running') return 'Already running';
+  if (entry.kind === 'running') return 'Already in progress';
   if (entry.kind === 'out') return entry.effective || 'Outside open work';
   if (entry.kind !== 'open') return 'Conflicting evidence';
   if (!entry.rooted) return 'Context only';

@@ -12,6 +12,7 @@ import AllRooms from './components/first/AllRooms.jsx';
 import { ItemsPanel, RoomFrame, SwitchScreen, ToolGate, menuOpen, toolState, useMenuManners } from './overview/RoomFrame.jsx';
 import { parseHash as parseRibbonHash, isRibbonHash } from './components/ribbon/rangeLogic.js';
 import { parseUrl, buildUrl, sameUrlState } from '../lib/url-state.js';
+import { clearMonitor } from '../lib/monitor-location.js';
 import { itemTrack } from './lib/itemTrack.js';
 import { itemFeatureCode, featureCodeResolves, resolveFeatureContext, filterFeatureCode, focusReducer, parseStoredFocus, FOCUS_STORAGE_KEY } from './components/cockpit/focusedFeature.js';
 import StratumView from './components/cockpit/StratumView.jsx';
@@ -27,7 +28,7 @@ import { useWikiTabState } from './components/cockpit/useWikiTab.js';
 import ColleaguePanel from './components/colleague/ColleaguePanel.jsx';
 import useMayaStatus from './components/colleague/useMayaStatus.js';
 import { useIdeaboxStore } from './components/vision/useIdeaboxStore.js';
-import { needsTriage } from './components/vision/ideaMetrics.js';
+import { ideasUnread, needsTriage } from './components/vision/ideaMetrics.js';
 import ContextPanel from './components/cockpit/ContextPanel.jsx';
 import ContextItemDetail from './components/cockpit/ContextItemDetail.jsx';
 import { projectItemSelection } from './lib/projectItemSelection.js';
@@ -68,6 +69,7 @@ import TreeView from './components/vision/TreeView.jsx';
 import useBudgetLimits from './components/vision/BudgetLimits.jsx';
 import { loopRefusal } from './components/vision/openLoopsPanelLogic.js';
 import RoadmapRoom from './components/roadmap/reader/RoadmapRoom.jsx';
+import { gatesForPhase } from './components/roadmap/reader/decisionPaths.js';
 import { primaryDocPath } from './components/vision/ContextFilesTab.jsx';
 import DocumentReader, { readsDocument } from './components/vision/DocumentReader.jsx';
 import GraphView from './components/vision/GraphView.jsx';
@@ -424,7 +426,7 @@ function CockpitView({
         <GateView
           gates={gates} items={items}
           backLabel={viewTrailLabel(gatesFrom)} onBack={() => onNavigate(gatesFrom)}
-          onOpenWaiting={openAlertsTray}
+          onOpenWaiting={() => openAlertsTray({ includeEarlier: true })}
           focusedGateId={focusedGateId} onFocusHandled={onGateFocused}
         />
       );
@@ -605,7 +607,8 @@ function AppInner() {
     if (id !== before || pick) forgetRoadmapPick();
   }, [putSelection]);
   // A `?view=` deep link counts as a chosen view: the settings defaultView must not override it (COMP-COCKPIT-13).
-  const hadSessionView = useRef(navAtLoad.hadStored || viewFromQuery(window.location.search) !== null || hasRibbonHash(window.location.hash, parseRibbonHash));
+  // So does every page opened since: on a first visit the settings can arrive after the first pick.
+  const viewChosen = useRef(navAtLoad.hadStored || viewFromQuery(window.location.search) !== null || hasRibbonHash(window.location.hash, parseRibbonHash));
   const [activeView, setActiveView] = useState(() => {
     // COMP-AUDIT-17: on load only what is known on load (every availability is `unknown`).
     // Any valid view key is kept, an optional tool's included: its room says whether it is being checked or unavailable.
@@ -620,7 +623,7 @@ function AppInner() {
     return navAtLoad.view;
   });
   const [searchQuery, setSearchQuery] = useKeptFilter(['item panel', 'search']);
-  const untriagedIdeas = useIdeaboxStore(s => s.ideas.filter(needsTriage).length);
+  const untriagedIdeas = useIdeaboxStore(s => ideasUnread(s) === 'failed' ? null : s.ideas.filter(needsTriage).length); // null: unknown
 
   const handleContextResizePx = useCallback((px) => {
     setContextWidthPx(px);
@@ -728,7 +731,7 @@ function AppInner() {
   const [switching, setSwitching] = useState(null);
   const [switchEpoch, setSwitchEpoch] = useState(0);
   const switchToken = useRef(0);
-  const clearProjectPlace = useCallback(() => {
+  const clearProjectPlace = useCallback((rememberMonitor = false) => {
     putSelection(null); // the address may already name a place in the next project
     setContextSelection((c) => (c?.type === 'design-doc' ? c : null)); // the Design room's own document panel stays
     setSelectedPhase(null);
@@ -741,13 +744,19 @@ function AppInner() {
     setUnitPanel(null);
     const params = new URLSearchParams(window.location.search);
     for (const name of ['unit', 'node', 'open', 'block']) params.delete(name);
+    // Drop this project's activity on a deliberate switch. A pasted link
+    // can already name the destination, in which case keep its selection.
+    const leavingMonitor = composeWorkspace?.id && params.get('monitorWorkspace') === composeWorkspace.id;
+    if (leavingMonitor) clearMonitor(params);
     // Do not carry a record or its filters into a newly chosen workspace.
     for (const key of [...params.keys()]) if (/^rm(_|Tools$|$)/.test(key)) params.delete(key);
     const q = params.toString().replace(/%3A/gi, ':');
-    window.history.replaceState(window.history.state, '', window.location.pathname + (q ? '?' + q : '') + window.location.hash);
-  }, [setSelectedPhase, putSelection]);
+    const next = window.location.pathname + (q ? '?' + q : '') + window.location.hash;
+    if (rememberMonitor && leavingMonitor) window.history.pushState(null, '', next);
+    else window.history.replaceState(window.history.state, '', next);
+  }, [setSelectedPhase, putSelection, composeWorkspace?.id]);
 
-  const handleProjectSwitch = useCallback(async (newPath, roadmapPlace) => {
+  const handleProjectSwitch = useCallback(async (newPath, roadmapPlace, monitorReturn = false) => {
     const token = ++switchToken.current;
     setPaletteOpen(false);
     const refuse = (why) => {
@@ -756,12 +765,12 @@ function AppInner() {
       setSwitchNotice({ name: newPath, why, at: Date.now() });
       return false;
     };
-    setSwitching({ name: projectNameOf(newPath), path: newPath, roadmapPlace, phase: 'asking', failed: null });
+    setSwitching({ name: projectNameOf(newPath), path: newPath, roadmapPlace, monitorReturn, phase: 'asking', failed: null });
     try {
       const r = await wsFetch('/api/project/switch', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(roadmapPlace ? { workspaceId: newPath } : { path: newPath }),
+        body: JSON.stringify(roadmapPlace || monitorReturn ? { workspaceId: newPath } : { path: newPath }),
       });
       const data = await r.json();
       if (!data.ok) {
@@ -771,7 +780,11 @@ function AppInner() {
       if (token !== switchToken.current) return true;
       projectChanged.current = true;
       setSwitchNotice(null);
-      clearProjectPlace();
+      clearProjectPlace(!roadmapPlace && !monitorReturn && data.targetRoot !== composeWorkspace?.root);
+      if (monitorReturn) {
+        const record = new URLSearchParams(window.location.search).get('monitorRecord');
+        if (record) window.history.replaceState({ ...window.history.state, monitorResume: { workspace: newPath, record } }, '');
+      }
       if (roadmapPlace) {
         // The switch is explicit. Leave all other workspace-specific filters behind.
         const url = new URL(window.location.href);
@@ -804,7 +817,7 @@ function AppInner() {
       console.warn(`[compose] project switch failed: ${error?.name ?? 'error'}`);
       return refuse('the request failed (' + (error?.name ?? 'error') + ')');
     }
-  }, [refreshWorkspace, clearProjectPlace]);
+  }, [refreshWorkspace, clearProjectPlace, composeWorkspace?.root]);
 
   // The switch is over when the workspace answers and the loaded records are its own (the store names whose they are).
   const recordsOf = useRef(null);
@@ -849,8 +862,10 @@ function AppInner() {
       console.warn(`[compose] ignoring navigation to unknown view "${requested}"`);
       return;
     }
+    viewChosen.current = true;
     setActiveView(view);
   }, []);
+  const pickedPage = useCallback(() => { viewChosen.current = true; }, []); // a page within the first screen
 
   // COMP-COCKPIT-PROJECT-MODEL-1: opening a project graph (Projects home, the left bar, a Day/Process lane chip) lands on
   // the Roadmap graph. `at` changes on every open, so the same link twice still navigates.
@@ -932,7 +947,7 @@ function AppInner() {
   // ── Apply settings defaultView on first WS connect ──────────────────────
   const defaultViewApplied = useRef(false);
   useEffect(() => {
-    if (defaultViewApplied.current || hadSessionView.current) return;
+    if (defaultViewApplied.current || viewChosen.current) return;
     if (settings?.ui?.defaultView) {
       // COMP-AUDIT-17: applied only if reachable by clicks in the visible tabs and not known-absent; else Home.
       const { view, fellBackFrom } = resolveDefaultView(settings.ui.defaultView, VIEW_KEYS);
@@ -989,15 +1004,10 @@ function AppInner() {
     return items.filter(i => i.phase === selectedPhase);
   }, [items, selectedPhase]);
 
-  const phaseFilteredItemIds = useMemo(
-    () => new Set(phaseFilteredItems.map(i => i.id)),
-    [phaseFilteredItems],
+  const phaseFilteredGates = useMemo(
+    () => gatesForPhase(items, gates, selectedPhase),
+    [items, gates, selectedPhase],
   );
-
-  const phaseFilteredGates = useMemo(() => {
-    if (!selectedPhase) return gates;
-    return gates.filter(g => phaseFilteredItemIds.has(g.itemId));
-  }, [gates, phaseFilteredItemIds, selectedPhase]);
 
   const filteredConnections = useMemo(() => {
     if (!selectedPhase && !selectedTrack && !searchQuery) return connections;
@@ -1033,7 +1043,10 @@ function AppInner() {
   // side panel stays closed; an open one follows.
   const handleRoadmapPick = useCallback((row, matches) => {
     const item = row ? items.find((i) => { const code = itemFeatureCode(i); return !!code && matches(code); }) : null;
-    putSelection(item?.id ?? null, row && !item ? { id: row.id, code: row.code || row.id, title: row.title || '', matches } : null);
+    // The shell and sub-apps get one code. A short name shared by multiple
+    // projects cannot identify this record, even if its full ID is selected.
+    const code = row?.code && matches(row.code) ? row.code : row?.id;
+    putSelection(item?.id ?? null, row && !item ? { id: row.id, code, title: row.title || '', matches } : null);
     if (item && !contextOpen) keepPanelClosed.current = true;
     onContextSelect(item ? { type: 'item', id: item.id } : null);
   }, [items, contextOpen, putSelection, onContextSelect]);
@@ -1129,6 +1142,7 @@ function AppInner() {
       if (!view) return;
       const saved = returningTo(event.state, composeWorkspace?.id, view, pane);
       if (saved) requestRoomFocus(saved.room, saved.focus);
+      viewChosen.current = true;
       setActiveView(view);
       if (view === 'sessions') setSessionsPane(pane ?? 'sessions');
       else if (view === 'wiki' && pane) setWikiPane(pane);
@@ -1416,14 +1430,14 @@ function AppInner() {
   // A14-F2: with no Wiki a document of the project opens in the shell's own reader, over the room the person is in.
   const [localDoc, setLocalDoc] = useState(null);
   const navigateToWiki = useCallback((path, options) => {
-    if (!canNavigate('file', typeof path === 'string' && path ? path : 'wiki')) {
+    if (!canNavigate('file', typeof path === 'string' && path ? path : 'wiki') || (wikiTab.availability === 'unknown' && readsDocument(path))) { // V2.1 050: before the Wiki answers, read here
       if (readsDocument(path)) { setLocalDoc({ path: path.replace(/#.*$/, ''), hostId: composeWorkspace?.id }); return; }
       notify(wikiUnavailableMessage(typeof path === 'string' ? path : null), 'warn'); // COMP-UI-LINKS-4: a refused doc request always says why
       return;
     }
     setWikiDoc(typeof path === 'string' && path ? { path, hostId: composeWorkspace?.id, ledgerCitation: options?.ledgerCitation === true } : null);
     handleViewChange('wiki');
-  }, [handleViewChange, canNavigate, composeWorkspace?.id]);
+  }, [handleViewChange, canNavigate, wikiTab.availability, composeWorkspace?.id]);
   // COMP-UI-LINKS-4: a doc asked for while the Wiki was still being checked, when the check comes back `no`, says so once before
   // it is dropped (COMP-OVERVIEW-2: the room stays and says the Wiki is unavailable). Leaving the Wiki drops it silently.
   useEffect(() => {
@@ -1573,6 +1587,8 @@ function AppInner() {
     onCreateFeature: canCreateFeature ? handleCreateFeature : null,
     checkingBrowser: ownBrowser === null,
     availability, workspaceId: composeWorkspace?.id,
+    wikiWorkspace: wikiTab.available ? wikiTab.workspace : null,
+    openMonitorProject: id => handleProjectSwitch(id, null, true),
     lastByRoom: lastByRoom.current,
     readingKey: switching ? null : JSON.stringify([composeWorkspace?.id, composeWorkspace?.root, switchEpoch]),
     onSearch: () => setPaletteOpen((v) => !v),
@@ -1585,6 +1601,7 @@ function AppInner() {
     ),
     status: switching ? null : <StatusControl workspace={JSON.stringify([composeWorkspace?.id, composeWorkspace?.root])} />,
     alerts: switching || allRoomsOpen ? null : <NotifyChip onOpenFleet={handleOpenFleet} onNavigate={handleViewChange} dayActive={activeView === 'day'} />,
+    alertsQuiet: switching || allRoomsOpen ? null : <NotifyChip name="Alerts" onOpenFleet={handleOpenFleet} onNavigate={handleViewChange} dayActive={false} />,
     alertsTray: <NotifyChip chipless onOpenFleet={handleOpenFleet} onNavigate={handleViewChange} dayActive={false} />,
     controls: (
       <HeaderControls
@@ -1712,14 +1729,14 @@ function AppInner() {
                 />}
                 {/* COMP-UI-DROP-FIRST-1 item 3 (audit #27): the decision timeline strip is gone; it was never given events, so it never drew. */}
                 <div className="relative flex-1 min-h-0 flex flex-col">
-                  {switching && <SwitchScreen name={switching.name} failed={switching.failed} onRetry={() => handleProjectSwitch(switching.path, switching.roadmapPlace)} />}
+                  {switching && <SwitchScreen name={switching.name} failed={switching.failed} onRetry={() => handleProjectSwitch(switching.path, switching.roadmapPlace, switching.monitorReturn)} />}
                   {/* Keep sibling positions stable when the first visit to Monitor adds its retained page. */}
                   <div className="contents">
                     {overviewSeen.current && (
                       <Activity mode={showFirst ? 'visible' : 'hidden'}>
                         <PanelErrorBoundary zone="overview">
                           {/* COMP-OVERVIEW-1: the one home. `onOpenRoom` is the day-chart jump of the unfold's fourth layer. */}
-                          <FirstScreen onOpenRoom={openRoom} onNavigate={handleViewChange} onOpenRooms={openAllRooms} shell={showFirst ? overviewShell : null} hidden={!showFirst} />
+                          <FirstScreen onOpenRoom={openRoom} onNavigate={handleViewChange} onOpenRooms={openAllRooms} onPick={pickedPage} shell={showFirst ? overviewShell : null} hidden={!showFirst} />
                         </PanelErrorBoundary>
                       </Activity>
                     )}

@@ -97,10 +97,11 @@ function Work({ item, startOpen }) {
 }
 
 // ---------------------------------------------------------------- 3. the panel
+/** Only Compose's own work record was read (lib/review-view.js). Another record can know of a landing, so this never speaks for it. */
 function emptyWords({ recorded }, featureCode) {
-  if (!recorded) return 'This project keeps no record of reviews and landings, so what is under review and what landed is unknown.';
+  if (!recorded) return 'Compose has no work record of its own for this project, so which versions are under review is unknown here. A landing recorded elsewhere stands on Monitor and Day.';
   return featureCode
-    ? `No work is recorded for ${featureCode}, so its reviews and landings are unknown.`
+    ? `Compose's own work record has nothing for ${featureCode}, so its reviews are unknown here. A landing recorded elsewhere stands on Monitor and Day.`
     : 'No version is recorded as handed in for review.';
 }
 

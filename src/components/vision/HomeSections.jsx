@@ -171,14 +171,14 @@ export default function HomeSections({
         </Section>
       )}
 
-      {untriagedIdeas > 0 && (
+      {(untriagedIdeas === null || untriagedIdeas > 0) && (
         <Section id="ideas" title="Ideas">
           <Row
             testId="home-ideas-link"
             icon={<Lightbulb className="w-3 h-3 shrink-0 text-amber-400" />}
             onClick={() => onNavigate?.('ideabox')}
           >
-            {untriagedIdeas} untriaged
+            {untriagedIdeas === null ? 'The ideas could not be read' : `${untriagedIdeas} untriaged`}
           </Row>
         </Section>
       )}

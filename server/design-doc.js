@@ -24,8 +24,13 @@ export function savedDesignPath(root, session) {
   const file = featureDesignPath(root, session.featureCode);
   const name = relForDisplay(root, file);
   if (session.documentFile !== undefined && session.documentFile !== name) return null;
-  try { return sameDesignText(readProjectFile(root, name, true), session.document) ? name : null; }
-  catch { return null; }
+  return isCurrentDesign(root, name, session.document) ? name : null;
+}
+
+/** Whether the project's file holds exactly this design now. */
+export function isCurrentDesign(root, name, document) {
+  try { return sameDesignText(readProjectFile(root, name, true), document); }
+  catch { return false; }
 }
 
 /** A name beside `file` that is not taken: design-earlier-1.md, design-earlier-2.md, … */

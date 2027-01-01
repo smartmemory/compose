@@ -2,7 +2,7 @@ import { withCheckouts } from './attempt-checkouts.js';
 import { heldInitiative } from './initiative-paths-routes.js';
 import { sourceRevision, withOwnership } from '../lib/roadmap-reader/membership.js';
 // Local, workspace-bound reads only. The client must present its original cut for follow-up reads.
-import { writableProjects, completionReview } from '../lib/roadmap-service.js';
+import { roadmapPermissions, completionReview } from '../lib/roadmap-service.js';
 import { exportRelationships } from '../lib/roadmap-reader/relationships.js';
 import { documentAt } from '../lib/roadmap-reader/snapshot.js';
 
@@ -279,7 +279,7 @@ export function attachReader(app, {
           owned.features = withShown(owned.features, itemStatusOf(root, snapshot.data.project));
           const says = (row) => (owners.has(row.id) ? { ...row, ownerSays: owners.get(row.id) } : row);
           if (owners.size) Object.assign(owned, { features: owned.features.map(says), references: owned.references?.map(says) });
-          return res.json({ ...owned, writableProjects: writableProjects(root, snapshot.data),
+          return res.json({ ...owned, ...roadmapPermissions(root, snapshot.data),
             completionReview: completionReview(root, snapshot.data) });
         }
         const entry = cuts.get(req.query.cut);

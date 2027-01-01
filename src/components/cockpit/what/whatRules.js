@@ -129,6 +129,8 @@ export const lastVisitKey = (project) => `${LAST_VISIT_KEY}:${project}`;
 // Day counts all lanes. Projects only counts the lanes owned by this folder.
 // Scope both the timestamp and same-second receipts, retaining Day's original key.
 export const projectVisit = root => root ? 'projects:' + root : null;
+// Monitor shows its own changes: opening it must not use up what Day has not shown yet.
+export const monitorVisit = root => root ? 'monitor:' + root : null;
 
 /** The stored mark of one project; null when absent or storage throws. One far ahead of the clock is no mark: it would hide every landing until then. */
 export function readLastVisit(project, storage) {

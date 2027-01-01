@@ -23,6 +23,7 @@ import { opsRootOf } from '../lib/ops-settings.js';
 import { capture } from '../lib/roadmap-reader/snapshot.js';
 import { itemStatusOf } from '../lib/item-statuses.js';
 import { staleRoadmapRows } from '../lib/roadmap-stale.js';
+import { roadmapDifferences } from '../lib/roadmap-differences.js';
 import { withShown } from '../lib/shown-status.js';
 import { taskAt, requestKey } from '../lib/decision-place.js';
 import { buildEfforts } from '../lib/efforts.js';
@@ -127,6 +128,16 @@ export async function verifyDecisionTask(body, workspace, env = process.env, war
     current.step === task.step && taskAt(doc, task, workspace.id));
 }
 
+/** A comparison that failed is said to be unknown, never "they agree". */
+function differencesOf(root, warn) {
+  try {
+    return roadmapDifferences(root);
+  } catch (error) {
+    warn('[efforts] WARNING the roadmap file and the records could not be compared: ' + error.message);
+    return { unavailable: true };
+  }
+}
+
 /** Returns true when mounted, false when skipped (remote mode). \`deps\` are for tests. */
 export function attachEffortsRoutes(app, { remote = false, env = process.env, deps = {} } = {}) {
   if (remote) return false;
@@ -171,25 +182,29 @@ export function attachEffortsRoutes(app, { remote = false, env = process.env, de
       // Project records are neither live efforts nor candidates for model summaries.
       if (!hasOpsSetup(env, env.HOME || homedir()) && !doc.efforts.some(e => e.kind !== 'ask')) {
         try {
-          const { data } = capture(scope.targetRoot, { allowEmpty: true });
-          const doubled = [...new Set(data.skipped.filter(row => row.reason === 'duplicate-id').map(row => row.id))];
-          // The starter roadmap includes example table rows without feature IDs.
-          const lost = data.skipped.filter(row => !['unnamed-table-row', 'duplicate-id'].includes(row.reason));
+          const { data } = capture(scope.targetRoot, { allowEmpty: true, showAbsent: true });
           const differences = staleRoadmapRows(scope.targetRoot);
+          const conflicts = new Set(differences.filter(row => row.reason === 'conflict').map(row => row.code));
+          const doubled = [...new Set(data.skipped.filter(row => row.reason === 'duplicate-id' && !conflicts.has(row.id)).map(row => row.id))];
+          // The starter roadmap includes example table rows without feature IDs.
+          // A listed project without its folder is no damaged record: it has a list and a line of its own.
+          const gone = (data.portfolio?.projects ?? []).filter(one => one.absent), away = new Set(gone.map(one => one.id));
+          const lost = data.skipped.filter(row => !['unnamed-table-row', 'duplicate-id'].includes(row.reason) && !away.has(row.id));
           const stale = differences.filter(row => !row.reason);
           const rowIssues = differences.filter(row => row.reason && !doubled.includes(row.code));
           for (const { id: code, status, headingStatus } of data.features) {
-            if (headingStatus && !doubled.includes(code) && !rowIssues.some(issue => issue.code === code && issue.reason === 'heading'))
+            if (headingStatus && !doubled.includes(code) && !rowIssues.some(issue => issue.code === code && ['conflict', 'written', 'heading'].includes(issue.reason)))
               rowIssues.push({ code, reason: 'heading', row: headingStatus, record: status });
           }
           // A rejected line of text is not evidence of a damaged feature file.
           const damaged = new Set(data.features.filter(row => row.invalidRecord && row.files?.['feature.json']).map(row => row.id));
           const unread = [...new Set([...lost.filter(row => !row.line).map(row => row.id).filter(Boolean), ...damaged])];
-          const tableConflicts = data.features.map(row => row.tableConflict).filter(Boolean);
+          const tableConflicts = data.features.map(row => row.tableConflict).filter(issue => issue && !conflicts.has(issue.code));
           const missingStatus = [...new Set(lost.filter(row => row.reason === 'no-status-line').map(row => row.id).filter(Boolean))];
           doc.projectWork = {
             ...(doubled.length && { doubled }),
             ...(unread.length && { unread }),
+            ...(gone.length && { absent: gone.map(one => one.name) }),
             ...(tableConflicts.length && { tableConflicts }),
             ...(missingStatus.length && { missingStatus }),
             ...(stale.length && { stale }),
@@ -208,6 +223,10 @@ export function attachEffortsRoutes(app, { remote = false, env = process.env, de
           }[error.message];
           doc.projectWork = { items: [], skipped: 0, unavailable: reason || 'Check the roadmap files, history and folder permissions.' };
         }
+      } else {
+        // Monitor is about live work here. The disagreement is still the project's, so one line names it.
+        const differs = differencesOf(scope.targetRoot, warn);
+        if (differs) doc.roadmapDiffers = differs;
       }
       // A13-F10: Overview shows the machine's waves under every project; a search of one project must not offer another's.
       if (hasOpsSetup(env, env.HOME || homedir()) && !folderOfProject(scope.opsRoot, scope.targetRoot)) doc.workElsewhere = true;

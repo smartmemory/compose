@@ -11,10 +11,12 @@ import { wsFetch } from '../wsFetch.js';
 
 const BASE = '/api/wiki';
 
-async function request(path, body) {
+async function request(path, body, projectId) {
+  const headers = { accept: 'application/json' };
+  if (projectId) headers['X-Compose-Workspace-Id'] = projectId;
   const res = await wsFetch(`${BASE}${path}`, body === undefined
-    ? { headers: { accept: 'application/json' } }
-    : { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(body) });
+    ? { headers }
+    : { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const json = await res.json().catch(() => undefined);
   if (res.ok && json !== undefined) return json;
   const err = new Error(json?.message ?? `${path}: HTTP ${res.status}`);
@@ -23,10 +25,10 @@ async function request(path, body) {
   throw err;
 }
 
-export function createWikiDataClient({ onDenied } = {}) {
+export function createWikiDataClient({ onDenied, projectId } = {}) {
   async function call(path, body) {
     try {
-      return await request(path, body);
+      return await request(path, body, projectId);
     } catch (error) {
       if (error.status === 401 || error.status === 403 || error.code === 'wiki_disabled') onDenied?.();
       throw error;

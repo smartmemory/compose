@@ -89,7 +89,7 @@ it('normalizes the decision on the receipt, but still rejects a different answer
   }
 });
 // GraphView's own popover handler: `resolveGate(id, outcome, comment, decisionOpts(ref))` (GraphView.jsx, GatePopover onResolve).
-const Graph = () => <DialogProvider><GatePopover featureCode="FC-1" gates={store().gates} items={items} badgePositions={[{ featureCode: 'FC-1', x: 0, y: 0 }]}
+const Graph = () => <DialogProvider><GatePopover featureCode="FC-1" gates={store().gates} items={items} badgePositions={[{ featureCode: 'FC-1', x: 0, y: 0, nodeId: items.find(i => (i.lifecycle?.featureCode ?? i.featureCode) === 'FC-1')?.id }]}
   onResolve={(id, o, c, ref) => store().resolveGate(id, o, c, decisionOpts(ref))} onClose={() => {}} /></DialogProvider>;
 const Panel = () => <GateBannerActions gate={G} onResolveGate={store().resolveGate} />;
 const nav = () => ({

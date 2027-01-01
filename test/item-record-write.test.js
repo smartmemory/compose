@@ -42,7 +42,7 @@ const OTHER = { ...LEVEL, code: 'ED-3', description: 'Show the total' };
 const contract = new SchemaValidator(fileURLToPath(new URL('../contracts/feature-json.schema.json', import.meta.url)));
 const sound = (record) => assert.deepEqual(contract.validate('roadmapItem', record).errors, []);
 
-async function project({ enrolled = false, record = RECORD, more = [], config, roadmap = TEXT } = {}) {
+async function project({ enrolled = false, record = RECORD, more = [], config, roadmap = TEXT, oldNotes } = {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'item-write-')));
   made.push(root);
   mkdirSync(join(root, 'docs/features/ED-2'), { recursive: true });
@@ -54,9 +54,17 @@ async function project({ enrolled = false, record = RECORD, more = [], config, r
     mkdirSync(join(root, 'docs/features', other.code));
     writeFileSync(join(root, 'docs/features', other.code, 'feature.json'), JSON.stringify(other));
   }
-  const store = new VisionStore(join(root, '.compose/data'));
+  let store = new VisionStore(join(root, '.compose/data'));
   if (record) seedFeatures(scanFeatures(join(root, 'docs/features')), store);
   else store.createItem({ type: 'feature', title: 'Compare two prices', featureCode: 'ED-2' });
+  if (oldNotes !== undefined) {
+    const file = join(root, '.compose/data/vision-state.json');
+    const state = JSON.parse(readFileSync(file, 'utf8'));
+    assert.equal(state.items.length, 1);
+    Object.assign(state.items[0], { description: oldNotes, ownDescription: true });
+    writeFileSync(file, JSON.stringify(state));
+    store = new VisionStore(join(root, '.compose/data'));
+  }
   if (enrolled) {
     const review = { decisions: { sourceRevision: capture(root).data.revision, links: [] }, work: [] };
     enroll(root, review, prepareEnrollment(root, review).receipt.digest);
@@ -486,6 +494,55 @@ describe('an item whose record has a level (C6-D-1)', () => {
     assert.deepEqual([at.names()['ED-2'], itemTitle(at.item()), at.onDisk().description], ['Side by side', 'Side by side', 'Two prices in one row']);
     assert.equal((await at.patch({ description: '' })).status, 200);
     sound(at.record());
+  });
+
+  test('renaming a short heading cannot replace older structured notes with the long feature text', async () => {
+    const oldNotes = { text: 'Only in my notes', links: ['Order 42'] };
+    const long = 'Compare prices. ' + 'An explanation that must stay with this feature. '.repeat(4).trim();
+    const at = await project({ record: { ...LEVEL, description: long }, oldNotes });
+    const saved = at.onDisk();
+    const feature = at.record();
+    const roadmap = readFileSync(at.text, 'utf8');
+    assert.deepEqual(saved.description, oldNotes);
+    for (const patch of [{ title: 'Price detail' }, { title: 'Price detail', description: JSON.stringify(oldNotes) }]) {
+      const answer = await at.patch(patch);
+      assert.equal(answer.status, 409);
+      assert.match(answer.body.error, /notes/i);
+      assert.deepEqual(at.onDisk(), saved);
+      assert.deepEqual(at.item().description, oldNotes);
+      assert.deepEqual(at.record(), feature);
+      assert.equal(readFileSync(at.text, 'utf8'), roadmap);
+    }
+    const ordinary = await project({ record: LEVEL, oldNotes });
+    assert.equal((await ordinary.patch({ title: 'Price detail' })).status, 200);
+    assert.deepEqual(ordinary.onDisk().description, oldNotes);
+    assert.equal(ordinary.record().description, 'Price detail');
+  });
+
+  test('a priority edit held back for older notes is not called a rename', async () => {
+    const oldNotes = { text: 'Only in my notes', links: ['Order 42'] };
+    const long = 'Compare prices. ' + 'An explanation that must stay with this feature. '.repeat(4).trim();
+    // An earlier edit left a title beside the longer text.
+    const at = await project({ record: { ...LEVEL, title: 'Compare prices', description: long }, oldNotes });
+    const saved = at.onDisk(), feature = at.record(), roadmap = readFileSync(at.text, 'utf8');
+    const unchanged = () => assert.deepEqual([at.onDisk(), at.item().description, at.record(), readFileSync(at.text, 'utf8')],
+      [saved, oldNotes, feature, roadmap]);
+
+    const answer = await at.patch({ priority: 'P0' });
+    assert.equal(answer.status, 409);
+    assert.doesNotMatch(answer.body.error, /renam/i, 'nothing was renamed');
+    assert.match(answer.body.error, /overwrite older notes/i);
+    assert.match(answer.body.error, /save the notes as text first/i);
+    unchanged();
+
+    const renamed = await at.patch({ title: 'Price detail', priority: 'P0' });
+    assert.equal(renamed.status, 409);
+    assert.match(renamed.body.error, /Renaming would overwrite older notes/, 'a rename still says so');
+    unchanged();
+
+    const plain = await project({ record: { ...LEVEL, title: 'Compare prices', description: long }, oldNotes: 'My text' });
+    assert.equal((await plain.patch({ priority: 'P0' })).status, 200, 'notes that are text hold nothing back');
+    assert.equal(plain.onDisk().description, 'My text\n\n' + long);
   });
 
   test('a new name does not drop the rest of a long text: it goes to the description of the item', async () => {

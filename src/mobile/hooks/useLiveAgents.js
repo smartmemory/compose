@@ -12,13 +12,16 @@ import { createReconnectingWS } from '../../lib/wsReconnect.js';
 import { visionWsUrl } from '../../lib/wsUrl.js';
 import { RECONNECT_WITHIN_MS, useFreshness, useRetryRead } from './useFreshness.js';
 
+const RUNNING_POLL_MS = 5000;
+
 async function apiJSON(url, opts = {}) {
-  const res = await wsFetch(url, opts);
+  // Not reached: fetch itself failed (a TypeError), or the service worker says it did.
+  const res = await wsFetch(url, opts).catch((error) => { throw Object.assign(error, { unreached: error instanceof TypeError }); });
   let data = null;
   try { data = await res.json(); } catch { /* */ }
   if (!res.ok) {
     const msg = (data && data.error) || `HTTP ${res.status}`;
-    throw Object.assign(new Error(msg), { status: res.status });
+    throw Object.assign(new Error(msg), { status: res.status, unreached: res.headers?.get?.('x-compose-unreached') === '1' });
   }
   return data;
 }
@@ -29,7 +32,7 @@ export function useLiveAgents() {
   const [error, setError] = useState(null);
   const [errorStatus, setErrorStatus] = useState(null);
   const fresh = useFreshness();
-  const { opened, lost, wasRead } = fresh;
+  const { offlineRef, opened, unreached, lost, wasRead } = fresh;
   const sequence = useRef(0);
   const aliveRef = useRef(true);
 
@@ -43,12 +46,13 @@ export function useLiveAgents() {
       wasRead();
     } catch (err) {
       if (!aliveRef.current || reading !== sequence.current) return;
+      if (err.unreached) unreached(); // no answer at all: what is on screen is an earlier state
       setError(err.message);
       setErrorStatus(err.status ?? null);
     } finally {
       if (aliveRef.current && reading === sequence.current) setLoading(false);
     }
-  }, [wasRead]);
+  }, [wasRead, unreached]);
 
   useRetryRead({ failed: Boolean(error), status: errorStatus, refetch, fresh });
 
@@ -57,6 +61,14 @@ export function useLiveAgents() {
     refetch();
     return () => { aliveRef.current = false; };
   }, [refetch]);
+
+  // The live channel can take long to notice that the network is gone, so look again while an agent runs, as Builds does.
+  const running = agents.some((agent) => agent.status === 'running');
+  useEffect(() => {
+    if (!running) return undefined;
+    const timer = setInterval(() => { if (!offlineRef.current) refetch(); }, RUNNING_POLL_MS);
+    return () => clearInterval(timer);
+  }, [running, refetch, offlineRef]);
 
   // WS subscription — agent-related events broadcast on /ws/vision
   useEffect(() => {
@@ -98,5 +110,5 @@ export function useLiveAgents() {
     };
   }, [refetch, opened, lost]);
 
-  return { agents, loading, error, refetch };
+  return { agents, loading, error, offline: fresh.offline, asOf: fresh.asOf, refetch };
 }

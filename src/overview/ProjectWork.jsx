@@ -5,6 +5,7 @@ import { statusWord } from '../lib/statusWord.js';
 import { pairLinkBackTo } from '../lib/wsFetch.js';
 import { DecisionsUnread } from './DecisionsUnread.jsx';
 import { ApprovalsLink } from './Approvals.jsx';
+import { ReadingProject } from './ReadingProject.jsx';
 import './project-work.css';
 import useKeptFilter from '../lib/useKeptFilter.js';
 
@@ -23,7 +24,7 @@ function recordLink(workspace, id) {
 }
 
 export default function ProjectWork({ data, page, go, shell, workspaceId, refresh, busy, approvals }) {
-  const { items, skipped, unread = [], missingStatus = [], doubled = [], stale = [], rowIssues: structure = [], unavailable } = data.projectWork;
+  const { items, skipped, unread = [], absent = [], missingStatus = [], doubled = [], stale = [], rowIssues: structure = [], unavailable } = data.projectWork;
   const [selected, select] = useKeptFilter(['project features', 'status']);
   const [query, search] = useKeptFilter(['project features', 'search']);
   const compact = page === 'home';
@@ -42,6 +43,7 @@ export default function ProjectWork({ data, page, go, shell, workspaceId, refres
       <ApprovalsLink approvals={approvals} />
       <div className="sectionHead">
         <h2>Project features {items.length > 0 && <span className="number">{items.length}</span>}</h2>
+        {compact && <ReadingProject id={workspaceId} />}
         <a href="?view=tree">Roadmap <ArrowRight /></a>
         {shell?.onCreateFeature
           ? <button className="ghost" onClick={shell.onCreateFeature}><Plus /> New feature</button>
@@ -49,10 +51,13 @@ export default function ProjectWork({ data, page, go, shell, workspaceId, refres
           : <a href={pairLinkBackTo(window.location.pathname + window.location.search)}>Pair browser to create features <ArrowRight /></a>}
       </div>
       {unavailable && <p className="caution" role="alert">Project features unavailable. {unavailable} <button onClick={refresh}>Retry</button></p>}
+      {absent.length > 0 && <p className="caution" role="alert">{absent.join(', ')} {absent.length === 1 ? 'is listed, but its roadmap folder does' : 'are listed, but their roadmap folders do'} not exist, so nothing of {absent.length === 1 ? 'it' : 'them'} is shown here. Restore the folder, then press Refresh. <button onClick={refresh}>Refresh</button></p>}
       {doubled.length > 0 && <p className="caution" role="alert">{doubled.join(', ')} {doubled.length === 1 ? 'stands' : 'stand'} more than once on the roadmap. Only the first row counts. Keep one row in the roadmap file and delete the others. If Compose writes the file, run <code>compose roadmap generate</code>.</p>}
       {structure.length > 0 && (
         <p className="caution" role="alert">
-          {structure.slice(0, 5).map(({ code, reason, row, record }) => {
+          {structure.slice(0, 5).map(({ code, reason, row, record, statuses }) => {
+            if (reason === 'conflict') return `${code} has conflicting statuses in the roadmap (${statuses.map(statusWord).join(', ')}). Both copies have been kept. `;
+            if (reason === 'written') return `${code} says ${statusWord(row)} in the written entry and ${statusWord(record)} in the record. Check the entry. `;
             if (reason === 'heading') return `${code} says ${statusWord(row)} in the heading and ${statusWord(record)} in the record. Check the heading. `;
             if (reason === 'invalid') return `${code} has an unknown status in the roadmap file. Its record says ${statusWord(record)}. `;
             const fault = reason === 'missing' ? 'has missing rows' : reason === 'duplicate' ? 'has extra rows' : 'has different sub-item statuses';
@@ -70,7 +75,7 @@ export default function ProjectWork({ data, page, go, shell, workspaceId, refres
         Compose uses the heading when there is no feature record. Check both in the roadmap. <button onClick={refresh}>Refresh</button>
       </p>}
       {nameless > 0 && <p className="caution" role="alert">Could not read {nameless} roadmap {nameless === 1 ? 'entry' : 'entries'}. <button onClick={refresh}>Retry</button></p>}
-      {!items.length && !unavailable && (shell?.onCreateFeature
+      {!items.length && !unavailable && !absent.length && (shell?.onCreateFeature
         ? <p>Create your first feature to start tracking work on the roadmap.</p>
         : <div className="featureStart">
             <h3>Create your first feature</h3>

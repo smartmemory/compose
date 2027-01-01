@@ -62,6 +62,51 @@ test('a roadmap detour returns to the exact reading position and control without
   await second.close();
 });
 
+test('roadmap shortcuts follow the visible screen across Graph, List, History and Back', async ({ page }) => {
+  await page.goto(url('view=roadmap-map'));
+  await loaded(page);
+  const top = id => page.getByTestId('sub-tab-' + id);
+  const inner = id => reader(page).locator('[data-rm="' + id + '"]');
+  const selected = async id => {
+    await expect(top(id)).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('room-place').locator('[aria-selected=true]')).toHaveCount(1);
+  };
+  await selected('roadmap-map');
+  await inner('dependencies').click();
+  await selected('graph');
+  await inner('list').click();
+  await selected('tree');
+  await top('roadmap-map').click();
+  await selected('roadmap-map');
+
+  for (const [id, tab] of [['graph', 'dependencies'], ['tree', 'list']]) {
+    await top(id).click();
+    await expect(inner(tab)).toHaveAttribute('aria-current', 'page');
+    await selected(id);
+    await inner('history').click();
+    await expect(link(page, 'History')).toHaveAttribute('aria-current', 'location');
+    await expect(link(page, 'Roadmap')).not.toHaveAttribute('aria-current');
+    await expect(page.getByTestId('room-name')).toHaveText('History');
+    await expect(page.getByTestId('room-place').getByRole('tab')).toHaveCount(0);
+    const before = page.url();
+    await top(id).press('Enter');
+    await selected(id);
+    await expect(inner(tab)).toHaveAttribute('aria-current', 'page');
+    await page.goBack();
+    await expect(page).toHaveURL(before);
+    await expect(page.getByTestId('room-name')).toHaveText('History');
+    await expect(inner('history')).toBeFocused();
+    await page.goForward();
+    await selected(id);
+  }
+  await inner('grooming').click();
+  await expect(page.getByTestId('room-name')).toHaveText('Product planning');
+  await expect(link(page, 'Product planning')).toHaveAttribute('aria-current', 'location');
+  await link(page, 'Roadmap').click();
+  await selected('roadmap-map');
+  await expect(inner('overview')).toHaveAttribute('aria-current', 'page');
+});
+
 async function zoomToSelection(page, address = url('view=roadmap-map')) {
   await page.setViewportSize({ width: 1000, height: 630 });
   await page.goto(address);

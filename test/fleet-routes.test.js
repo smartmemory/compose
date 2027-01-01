@@ -1,43 +1,57 @@
 /**
  * COMP-COCKPIT-12: GET /api/fleet over the three readers. Real route on a loopback ephemeral port, fixture
  * readers selected by the COMPOSE_FLEET_* path overrides (test/fixtures/fleet), the real Cadence handler on
- * the sibling package's own fixture roots when the sibling exists. One row table: each row is a sequence of
+ * copies of the sibling package's own fixture roots when the sibling exists. Every record path is named and lies in a
+ * folder this file makes (helpers/record-sandbox.js). One row table: each row is a sequence of
  * requests on one app, with a controllable clock.
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { answerOwner, attachFleetRoutes, resolveFleetReaders } from '../server/fleet-routes.js';
-import { attachCadenceUiRoutes } from '../server/cadence-ui-routes.js';
-import { resolveCadenceUiDir } from '../lib/cadence-ui-link.js';
 import { pollUntil } from './helpers/poll-until.js';
+import { FLEET_RECORD_PATHS, checkPathsAreRequired, fleetRecordEnv, isolateProcess, requireSandboxPaths } from './helpers/record-sandbox.js';
 
-const FIX = fileURLToPath(new URL('./fixtures/fleet/', import.meta.url));
-const uiDir = resolveCadenceUiDir();
-const CADENCE_FIX = uiDir ? join(uiDir, 'tests', 'fixtures') : null;
-const BASE_ENV = {
-  PATH: process.env.PATH,
-  COMPOSE_FLEET_PYTHON: process.execPath,
-  COMPOSE_FLEET_SM_STATUS: join(FIX, 'sm-status.mjs'),
-  COMPOSE_FLEET_STRATUM_BIN: join(FIX, 'stratum.mjs'),
-  COMPOSE_FLEET_CADENCE_SHADOW: join(FIX, 'shadow.jsonl'),
-};
+// Where the owner-answer flow below finds the real queue program: read before HOME moves to the sandbox.
+const OWNER_QUEUE = process.env.COMPOSE_FLEET_OWNER_QUEUE || join(process.env.HOME ?? '', '.claude', 'scripts', 'owner_queue.py');
+
+const box = isolateProcess('fleet-routes-');
+const { answerOwner, attachFleetRoutes, resolveFleetReaders } = await import('../server/fleet-routes.js');
+const { attachCadenceUiRoutes } = await import('../server/cadence-ui-routes.js');
+const { resolveCadenceUiDir } = await import('../lib/cadence-ui-link.js');
+
+const uiDir = resolveCadenceUiDir(); // Cadence's code; its made-up records and its settings folder are copies of ours
+const CADENCE_FIX = join(box.root, 'cadence');
+const CADENCE_SETTINGS = join(box.root, 'cadence-settings');
+if (uiDir) {
+  cpSync(join(uiDir, 'tests', 'fixtures'), CADENCE_FIX, { recursive: true });
+  mkdirSync(CADENCE_SETTINGS);
+  writeFileSync(join(CADENCE_SETTINGS, 'config.example.json'), '{}');
+}
+const BASE_ENV = { PATH: process.env.PATH, COMPOSE_FLEET_PYTHON: process.execPath, ...fleetRecordEnv(box.root) };
+const nowhere = (name) => join(box.root, 'nonexistent', name);
+writeFileSync(join(box.root, 'cadence.json'), JSON.stringify({ ui: { extra_lanes: { forge: null } } }));
+const CADENCE_ENV = { PATH: process.env.PATH, HOME: join(box.root, 'home'), CADENCE_CONFIG: join(box.root, 'cadence.json') };
+const CADENCE_PATHS = ['HOME', 'CADENCE_CONFIG'];
 const TTL = { stratum: 10_000, sm_status: 30_000, cadence: 60_000 };
 
 async function withApp({ env, cadence = true, timeoutMs = { stratum: 5_000, sm_status: 5_000 } }, fn) {
   const app = express();
+  requireSandboxPaths(env, box.root, FLEET_RECORD_PATHS);
   if (cadence && uiDir) {
-    await attachCadenceUiRoutes(app, { uiDir, opsRoot: join(CADENCE_FIX, 'ops'), stateDir: join(CADENCE_FIX, 'state'), scriptsDir: '/none', run: async () => '{}' });
+    await attachCadenceUiRoutes(app, {
+      env: requireSandboxPaths(CADENCE_ENV, box.root, CADENCE_PATHS), home: CADENCE_ENV.HOME,
+      source: { handler: join(uiDir, 'server', 'handler.mjs'), engine: null, root: CADENCE_SETTINGS },
+      opsRoot: join(CADENCE_FIX, 'ops'), stateDir: join(CADENCE_FIX, 'state'), scriptsDir: join(box.root, 'no-scripts'), run: async () => '{}',
+    });
   }
   const clock = { t: 1_000_000 };
   const warns = [];
   const infos = [];
   attachFleetRoutes(app, {
-    env, readers: resolveFleetReaders(env), now: () => clock.t, ttlMs: TTL, timeoutMs,
+    env, readers: resolveFleetReaders(env), ownerQueueFile: null, now: () => clock.t, ttlMs: TTL, timeoutMs,
     warn: (m) => warns.push(m), info: (m) => infos.push(m),
   });
   const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
@@ -59,7 +73,7 @@ const ROWS = [
     const body = await get();
     const { stratum, sm_status: sm, cadence } = body.sources;
     ok(stratum);
-    assert.deepEqual(stratum.value, { count: 1, max: 16, jobs: [{ session: 'lane-a-main', label: 'claude:opus', pid: 4242 }] });
+    assert.deepEqual(stratum.value, { scope: 'detached-claude', count: 1, max: 16, jobs: [{ session: 'lane-a-main', label: 'claude:opus', pid: 4242 }] });
     ok(sm);
     assert.deepEqual(Object.keys(sm.value).sort(), ['ceiling', 'df', 'generated', 'jobs', 'ledger', 'queue', 'sessions', 'spend']);
     assert.equal(JSON.stringify(body).includes('must not leak'), false, 'quota panel is not passed through');
@@ -114,16 +128,16 @@ const ROWS = [
   ['unparsable output is an outage, not data', { FLEET_FIXTURE_SM: 'garbage' }, {}, async ({ get }) => {
     down((await get()).sources.sm_status, /printed no JSON/);
   }],
-  ['missing python hides only sm_status', { COMPOSE_FLEET_PYTHON: '/nonexistent/python3' }, {}, async ({ get }) => {
+  ['missing python hides only sm_status', { COMPOSE_FLEET_PYTHON: nowhere('python3') }, {}, async ({ get }) => {
     const { sources } = await get();
     down(sources.sm_status, /cannot start .*ENOENT/);
     ok(sources.stratum);
   }],
-  ['missing script hides only sm_status', { COMPOSE_FLEET_SM_STATUS: '/nonexistent/sm_status.py' }, {}, async ({ get, count }) => {
+  ['missing script hides only sm_status', { COMPOSE_FLEET_SM_STATUS: nowhere('sm_status.py') }, {}, async ({ get, count }) => {
     down((await get()).sources.sm_status, /reader missing/);
     assert.deepEqual(count(), ['stratum'], 'no spawn for a missing script');
   }],
-  ['missing stratum binary hides only stratum; jobs keep sm_status liveness', { COMPOSE_FLEET_STRATUM_BIN: '/nonexistent/stratum' }, {}, async ({ get }) => {
+  ['missing stratum binary hides only stratum; jobs keep sm_status liveness', { COMPOSE_FLEET_STRATUM_BIN: nowhere('stratum') }, {}, async ({ get }) => {
     const { sources } = await get();
     down(sources.stratum, /cannot start .*ENOENT/);
     ok(sources.sm_status);
@@ -166,7 +180,7 @@ const ROWS = [
     ok(sources.sm_status);
     assert.deepEqual(warns, ['[fleet] cadence unavailable: cadence-ui handler not mounted']);
   }],
-  ['missing shadow log keeps the belt, names the shadow error', { COMPOSE_FLEET_CADENCE_SHADOW: '/nonexistent/shadow.jsonl' }, {}, async ({ get }) => {
+  ['missing shadow log keeps the belt, names the shadow error', { COMPOSE_FLEET_CADENCE_SHADOW: nowhere('shadow.jsonl') }, {}, async ({ get }) => {
     const { cadence } = (await get()).sources;
     if (!uiDir) return down(cadence, /not mounted/);
     ok(cadence);
@@ -176,6 +190,11 @@ const ROWS = [
 ];
 
 describe('GET /api/fleet', () => {
+  it('stops with the name of a record path that is missing or outside the made folder', () => {
+    checkPathsAreRequired(BASE_ENV, box.root, FLEET_RECORD_PATHS);
+    checkPathsAreRequired(CADENCE_ENV, box.root, CADENCE_PATHS);
+  });
+
   it('serves the three readers with caching, spawn safety and outage hiding', async () => {
     for (const [name, envOverrides, opts, check] of ROWS) {
       const dir = mkdtempSync(join(tmpdir(), 'fleet-route-'));
@@ -201,7 +220,8 @@ describe('GET /api/fleet', () => {
  * so the cache invalidation on accept is observable.
  */
 describe('POST /api/fleet/owner-answer (golden flow, real owner_queue.py, scratch queue)', () => {
-  const OWNER_QUEUE = process.env.COMPOSE_FLEET_OWNER_QUEUE || join(process.env.HOME ?? '', '.claude', 'scripts', 'owner_queue.py');
+  // Finish the real writer's follow-up before each temporary home is removed.
+  const scratchWriter = { OWNER_QUEUE_AFTER_CLOSE: 'inline', OWNER_QUEUE_RECORDS: 'off', OPS_COMMIT_ON_WRITE: '0' };
   const TOKEN = 'owner-answer-test-token';
   const rec = (id, text) => ({ id, by: 'test', text, ts: 1_790_000_000, status: 'open', answer: null });
   const records = (file) => readFileSync(file, 'utf-8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
@@ -224,7 +244,7 @@ describe('POST /api/fleet/owner-answer (golden flow, real owner_queue.py, scratc
         'os.execv(sys.executable, [sys.executable, "-B", os.environ["WRITER"], *sys.argv[1:]])',
       ].join('\n'));
       const env = { PATH: process.env.PATH, HOME: dir, WRITER: OWNER_QUEUE, SM_OWNER_QUEUE: queue,
-        NEW_POST: JSON.stringify(second), OWNER_QUEUE_RECORDS: 'off', OPS_COMMIT_ON_WRITE: '0',
+        NEW_POST: JSON.stringify(second), ...scratchWriter,
         NOTIFY_SPOOL: join(dir, 'spool'), OWNER_QUEUE_OUTBOX: dir, OWNER_QUEUE_NOTIFIER: '/usr/bin/true' };
       const reply = await answerOwner({ id: first.id, version: String(first.ts), text: 'PDF' }, {
         ownerQueueFile: queue, env, readers: { python: 'python3', ownerQueue: entry }, warn: () => {},
@@ -253,11 +273,14 @@ describe('POST /api/fleet/owner-answer (golden flow, real owner_queue.py, scratc
       rec('TEST-FREE', 'TEST what should the cap be?'),
     ].map((r) => JSON.stringify(r)).join('\n') + '\n');
     const env = {
+      ...fleetRecordEnv(dir),
       PATH: process.env.PATH, HOME: dir, SM_OWNER_QUEUE: queue, SMS_COUNT: count,
       COMPOSE_FLEET_PYTHON: 'python3', COMPOSE_FLEET_SM_STATUS: sm, COMPOSE_FLEET_OWNER_QUEUE: OWNER_QUEUE,
-      COMPOSE_FLEET_STRATUM_BIN: join(FIX, 'stratum.mjs'), COMPOSE_FLEET_CADENCE_SHADOW: join(FIX, 'shadow.jsonl'), OPS_COMMIT_ON_WRITE: '0',
+      ...scratchWriter,
       NOTIFY_SPOOL: join(dir, 'spool'), OWNER_QUEUE_OUTBOX: dir, OWNER_QUEUE_NOTIFIER: '/usr/bin/true',
     };
+    // The queue program is the one path outside: it is the real one, and this flow is skipped where it is absent.
+    requireSandboxPaths(env, dir, FLEET_RECORD_PATHS.filter((name) => name !== 'COMPOSE_FLEET_OWNER_QUEUE'));
     const prevToken = process.env.COMPOSE_API_TOKEN;
     process.env.COMPOSE_API_TOKEN = TOKEN;
     const answered = [];

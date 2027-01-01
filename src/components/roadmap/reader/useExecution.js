@@ -26,16 +26,19 @@ export function useExecution(workspace, requested = 1) {
     const controller = new AbortController();
     let timer;
     async function read() {
+      let refused = false;
       try {
         const res = await wsFetch('/api/roadmap/execution', {
           headers: { 'X-Compose-Workspace-Id': workspace },
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(45000)]),
         });
+        refused = res.status === 401 || res.status === 403;
         const data = await res.json();
+        if (data?.workspace && data.workspace !== workspace) refused = true;
         if (!res.ok || data.workspace !== workspace || !Array.isArray(data.entries)) throw Error();
         if (!controller.signal.aborted) set(data);
       } catch {
-        if (!controller.signal.aborted) set({ workspace, error: true });
+        if (!controller.signal.aborted) set({ workspace, error: true, refused });
       }
       if (!controller.signal.aborted) timer = setTimeout(read, 60000);
     }
@@ -61,6 +64,7 @@ export function useExecution(workspace, requested = 1) {
   const facts = slotFacts({ ...data, slots, seats }, now);
   return {
     reading,
+    refused: current?.refused === true,
     times: data.times,
     checks,
     loading: !current,

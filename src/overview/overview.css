@@ -584,6 +584,10 @@ body:has(.ov dialog[open]) {
 .ov .seat > *:not(.ov-plain *) {
   align-self: center;
 }
+.ov .capacity:not(.ov-plain *) {
+  container: fleet-reading / inline-size;
+}
+.ov .seat .meter i:not(.ov-plain *) { min-width: 0; }
 /* COMP-OVERVIEW-1 (plan section 4): two windows per seat, each a meter and its number. */
 .ov .seat.windows:not(.ov-plain *) {
   grid-template-columns: minmax(110px, 1.3fr) 1fr 1fr;
@@ -607,6 +611,31 @@ body:has(.ov dialog[open]) {
   height: 7px;
   background: var(--track);
   mask: repeating-linear-gradient(to right, #000 0 calc(5% - 2px), transparent calc(5% - 2px) 5%);
+}
+/* On phones and in the compact column, keep both quotas side by side.
+   Twenty fixed gaps can consume a small meter's entire width. */
+@container fleet-reading (width < 480px) {
+  .ov .seat.windows.sub:not(.ov-plain *) { display: none; }
+  .ov .seat.windows:not(.ov-plain *) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 12px;
+    border-top: 1px solid var(--rule);
+    padding: 10px 0;
+    overflow-wrap: anywhere;
+  }
+  .ov .seat.windows > span:first-child:not(.ov-plain *) {
+    grid-column: 1 / -1;
+    font-weight: 600;
+  }
+  .ov .seat.windows > span:first-child small:not(.ov-plain *) {
+    display: inline;
+    font-weight: 400;
+  }
+  .ov .seat .win:not(.ov-plain *) { align-self: start; gap: 2px 6px; }
+  .ov .seat .win:not(.ov-plain *)::before { content: attr(data-period) ' left'; grid-column: 1 / -1; font-size: 12px; color: var(--muted); }
+  .ov .seat .meter:not(.ov-plain *) { mask: none; }
+  .ov .whatif .needs label.need:first-child:not(.ov-plain *) { grid-template-columns: 1fr; gap: 4px; }
+  .ov .whatif .needs .need select:not(.ov-plain *) { grid-column: 1 / -1; }
 }
 .ov .fleet:not(.ov-plain *) {
   border-top: 1px solid var(--rule);

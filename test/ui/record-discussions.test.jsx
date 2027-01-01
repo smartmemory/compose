@@ -66,7 +66,9 @@ it('asks, proposes with alternatives and accepts one with a reason, and says tha
     await shown('Nobody has asked a question or proposed a change here.');
     await ask();
     const box = document.querySelector('[data-discussion]');
-    expect(box.textContent).toMatch(/Mira \(name not verified\) · .*2026/);
+    const created = (await stored(subject))[0].entries[0].at;
+    expect(Number.isFinite(Date.parse(created))).toBe(true);
+    expect(box.textContent).toContain('Mira (name not verified) · ' + new Date(created).toLocaleString());
     expect(box.textContent).toContain('About version ' + project.commit.slice(0, 7));
     await propose();
     expect(box.textContent).toMatch(/Proposed changeOne file for each day.*Alternative 1One file.*Alternative 2No file/);

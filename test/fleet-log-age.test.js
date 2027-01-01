@@ -6,22 +6,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import express from 'express';
-import { attachFleetRoutes, resolveFleetReaders } from '../server/fleet-routes.js';
+import { FLEET_RECORD_PATHS, checkPathsAreRequired, fleetRecordEnv, isolateProcess, requireSandboxPaths } from './helpers/record-sandbox.js';
 
-const FIX = fileURLToPath(new URL('./fixtures/fleet', import.meta.url));
+const box = isolateProcess('fleet-log-age-');
+const { attachFleetRoutes, resolveFleetReaders } = await import('../server/fleet-routes.js');
 
 const NOW = Date.now();
 /** The answer of GET /api/fleet with `dir` as the folder of the launch records and of the job registry. */
 async function fleet(dir) {
-  const env = {
-    PATH: process.env.PATH, FLEET_FIXTURE_SM: 'jobs', COMPOSE_FLEET_PYTHON: process.execPath, COMPOSE_FLEET_SM_STATUS: join(FIX, 'sm-status.mjs'),
-    COMPOSE_FLEET_STRATUM_BIN: join(FIX, 'stratum.mjs'), COMPOSE_FLEET_CADENCE_SHADOW: join(FIX, 'shadow.jsonl'), COMPOSE_FLEET_DETACHED_DIR: dir, COMPOSE_FLEET_JOBS_DIR: dir,
-  };
+  const env = requireSandboxPaths({
+    ...fleetRecordEnv(dir), PATH: process.env.PATH, FLEET_FIXTURE_SM: 'jobs', COMPOSE_FLEET_PYTHON: process.execPath,
+    COMPOSE_FLEET_DETACHED_DIR: dir, COMPOSE_FLEET_JOBS_DIR: dir,
+  }, dir, FLEET_RECORD_PATHS);
   const app = express();
-  attachFleetRoutes(app, { env, readers: resolveFleetReaders(env), now: () => NOW, warn: () => {}, info: () => {} });
+  attachFleetRoutes(app, { env, readers: resolveFleetReaders(env), ownerQueueFile: null, now: () => NOW, warn: () => {}, info: () => {} });
   const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   try { return await (await fetch(`http://127.0.0.1:${server.address().port}/api/fleet`)).json(); } finally { server.close(); }
 }
@@ -33,6 +33,10 @@ function logOf(dir, name, min) {
   utimesSync(log, new Date(NOW - min * 60_000), new Date(NOW - min * 60_000));
   return log;
 }
+
+test('stops with the name of a record path that is missing or outside the made folder', () => {
+  checkPathsAreRequired(fleetRecordEnv(box.root), box.root, FLEET_RECORD_PATHS);
+});
 
 test('a job without a launch record has the age of the log that the job registry names, as on the Fleet page (A08-Ne)', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'fleet-log-'));

@@ -1,0 +1,181 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:compose:replan:1",
+  "title": "G4 proposed owner revision and attempt binding",
+  "description": "Design examples for one Compose service. Only approve is a proposed public input. Preview, revision and binding are service records. No object in this contract authorizes a start, a retry, a merge or a release. Check cross-record identities, state and authority on the server.",
+  "oneOf": [
+    { "$ref": "#/definitions/preview" },
+    { "$ref": "#/definitions/approve" },
+    { "$ref": "#/definitions/revision" },
+    { "$ref": "#/definitions/binding" }
+  ],
+  "definitions": {
+    "text": { "type": "string", "pattern": "\\S" },
+    "sha": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "request": { "type": "string", "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$" },
+    "work": { "$ref": "urn:compose:assignment:1#/definitions/work" },
+    "evidence": { "$ref": "urn:compose:assignment:1#/definitions/evidence" },
+    "references": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/definitions/evidence" } },
+    "project": {
+      "type": "object", "additionalProperties": false, "required": ["workspace", "project"],
+      "properties": {
+        "workspace": { "$ref": "urn:compose:assignment:1#/definitions/work/properties/workspace" },
+        "project": { "$ref": "urn:compose:assignment:1#/definitions/work/properties/project" }
+      }
+    },
+    "scope": {
+      "type": "object", "additionalProperties": false,
+      "required": ["owner", "target", "planId", "baseVersion", "baseDigest", "sourceRevision"],
+      "dependencies": { "proposal": ["proposalRevision"], "proposalRevision": ["proposal"] },
+      "properties": {
+        "owner": { "$ref": "#/definitions/project" },
+        "target": { "$ref": "#/definitions/work" },
+        "planId": { "$ref": "urn:compose:assignment:1#/definitions/plan/properties/planId" },
+        "baseVersion": { "type": "integer", "minimum": 0 },
+        "baseDigest": { "$ref": "#/definitions/sha" },
+        "sourceRevision": { "$ref": "#/definitions/text" },
+        "proposal": { "type": "string", "pattern": "^discussion:[a-fA-F0-9-]{36}$" },
+        "proposalRevision": { "$ref": "#/definitions/sha" }
+      }
+    },
+    "placement": {
+      "type": "object", "additionalProperties": false, "required": ["state", "wave"],
+      "properties": {
+        "state": { "enum": ["placed", "absent", "held", "blocked", "running", "complete", "unavailable"] },
+        "wave": { "type": ["integer", "null"], "minimum": 1 }
+      },
+      "if": { "properties": { "state": { "const": "placed" } } },
+      "then": { "properties": { "wave": { "type": "integer" } } },
+      "else": { "properties": { "wave": { "type": "null" } } }
+    },
+    "delta": {
+      "type": "object", "additionalProperties": false,
+      "required": ["work", "before", "after", "membership", "protections", "decision", "evidence"],
+      "properties": {
+        "work": { "$ref": "#/definitions/work" },
+        "before": { "$ref": "#/definitions/placement" },
+        "after": { "$ref": "#/definitions/placement" },
+        "membership": { "enum": ["added", "retained", "removed", "unconfirmed"] },
+        "protections": {
+          "type": "array", "uniqueItems": true,
+          "items": { "enum": ["completed-evidence", "live-claim", "human-stop", "release-hold", "pending-result"] }
+        },
+        "decision": { "enum": ["keep", "review", "none"] },
+        "evidence": { "$ref": "#/definitions/references" }
+      },
+      "oneOf": [
+        { "properties": { "membership": { "const": "added" }, "before": { "$ref": "#/definitions/absent" }, "after": { "$ref": "#/definitions/present" } } },
+        { "properties": { "membership": { "const": "retained" }, "before": { "$ref": "#/definitions/present" }, "after": { "$ref": "#/definitions/present" } } },
+        { "properties": { "membership": { "const": "removed" }, "before": { "$ref": "#/definitions/present" }, "after": { "$ref": "#/definitions/absent" } } },
+        {
+          "properties": { "membership": { "const": "unconfirmed" }, "decision": { "enum": ["review", "none"] } },
+          "anyOf": [
+            { "properties": { "before": { "$ref": "#/definitions/unavailable" } } },
+            { "properties": { "after": { "$ref": "#/definitions/unavailable" } } }
+          ]
+        }
+      ]
+    },
+    "absent": { "type": "object", "properties": { "state": { "const": "absent" } } },
+    "unavailable": { "type": "object", "properties": { "state": { "const": "unavailable" } } },
+    "present": { "type": "object", "properties": { "state": { "not": { "enum": ["absent", "unavailable"] } } } },
+    "preview": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "scope", "graph", "filings", "forecast", "constraints", "items", "digest"],
+      "properties": {
+        "kind": { "const": "preview" },
+        "scope": { "$ref": "#/definitions/scope" },
+        "graph": { "$ref": "#/definitions/evidence" },
+        "filings": { "$ref": "#/definitions/references" },
+        "forecast": { "$ref": "#/definitions/evidence" },
+        "constraints": { "$ref": "#/definitions/evidence" },
+        "items": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/definitions/delta" } },
+        "digest": { "$ref": "#/definitions/sha" }
+      }
+    },
+    "approve": {
+      "type": "object", "additionalProperties": false,
+      "required": ["operation", "scope", "request", "previewDigest", "reason"],
+      "properties": {
+        "operation": { "const": "approve-revision" },
+        "scope": { "$ref": "#/definitions/scope" },
+        "request": { "$ref": "#/definitions/request" },
+        "previewDigest": { "$ref": "#/definitions/sha" },
+        "reason": { "type": "string", "pattern": "\\S", "maxLength": 800 }
+      }
+    },
+    "revision": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "scope", "previewDigest", "version", "planDigest", "receipt", "pendingOwners"],
+      "properties": {
+        "kind": { "const": "revision" },
+        "scope": { "$ref": "#/definitions/scope" },
+        "previewDigest": { "$ref": "#/definitions/sha" },
+        "version": { "type": "integer", "minimum": 1 },
+        "planDigest": { "$ref": "#/definitions/sha" },
+        "receipt": {
+          "allOf": [
+            { "$ref": "urn:compose:assignment:1#/definitions/receipt" },
+            {
+              "type": "object",
+              "properties": {
+                "outcome": { "const": "applied" },
+                "request": { "$ref": "#/definitions/request" },
+                "idempotencyKey": { "$ref": "#/definitions/request" },
+                "version": { "type": "integer", "minimum": 1 }
+              }
+            }
+          ]
+        },
+        "pendingOwners": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/definitions/project" } }
+      }
+    },
+    "admission": {
+      "type": "object", "additionalProperties": false,
+      "required": ["reservation", "machine", "evaluatedAt", "expiresAt", "proof"],
+      "properties": {
+        "reservation": { "$ref": "#/definitions/text" },
+        "machine": { "$ref": "#/definitions/text" },
+        "evaluatedAt": { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "proof": { "$ref": "#/definitions/evidence" }
+      }
+    },
+    "wave": {
+      "type": "object", "additionalProperties": false, "required": ["wave", "step", "run", "approval"],
+      "properties": {
+        "wave": { "$ref": "#/definitions/text" },
+        "step": { "$ref": "#/definitions/text" },
+        "run": { "$ref": "#/definitions/text" },
+        "approval": { "$ref": "#/definitions/sha" }
+      }
+    },
+    "binding": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "subject", "target", "revisionEvent", "plan", "planHash", "workflowRevision",
+        "step", "request", "attempt", "participant", "unit", "lane", "wave", "executorInputs", "brief", "allowEvent", "prerequisites", "admission"],
+      "properties": {
+        "kind": { "const": "attempt-binding" },
+        "subject": { "$ref": "#/definitions/work" },
+        "target": { "$ref": "#/definitions/work" },
+        "revisionEvent": { "$ref": "#/definitions/text" },
+        "plan": { "$ref": "urn:compose:assignment:1#/definitions/plan" },
+        "planHash": { "$ref": "#/definitions/sha" },
+        "workflowRevision": { "$ref": "#/definitions/text" },
+        "step": { "$ref": "urn:compose:assignment:1#/definitions/executionStep" },
+        "request": { "$ref": "#/definitions/request" },
+        "retryOf": { "$ref": "#/definitions/request" },
+        "attempt": { "$ref": "urn:compose:assignment:1#/definitions/attempt" },
+        "participant": { "$ref": "#/definitions/text" },
+        "unit": { "$ref": "#/definitions/text" },
+        "lane": { "$ref": "#/definitions/text" },
+        "wave": { "oneOf": [{ "type": "null" }, { "$ref": "#/definitions/wave" }] },
+        "executorInputs": { "$ref": "#/definitions/evidence" },
+        "brief": { "$ref": "#/definitions/evidence" },
+        "allowEvent": { "$ref": "#/definitions/text" },
+        "prerequisites": { "$ref": "#/definitions/references" },
+        "admission": { "$ref": "#/definitions/admission" }
+      }
+    }
+  }
+}

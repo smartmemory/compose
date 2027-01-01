@@ -72,22 +72,29 @@ for (const decision of ['person', 'project', 'failed']) {
       }
       await page.goto(ui.base + '/?view=build-history');
       const row = page.getByTestId('build-folder').filter({ hasText: 'RESULT-1' });
-      const retry = row.getByRole('button', { name: 'Retry integration of RESULT-1' });
+      const retry = row.getByRole('button', { name: 'Review merge of RESULT-1' });
+      const dialog = page.getByRole('dialog');
       await expect(retry).toBeEnabled({ timeout: 30000 });
       expect(head(sb.ws)).toBe(work.base);
       if (decision === 'failed') {
         await expect(row).toContainText('Tests failed');
-        await expect(row.getByRole('button', { name: /^Approve/ })).toHaveCount(0);
+        await expect(row.getByRole('button', { name: /^Approve|without tests/ })).toHaveCount(0);
         await retry.click();
-        await expect(row.getByRole('alert')).toContainText('Tests failed', { timeout: 30000 });
-        await expect(row.getByRole('button', { name: /^Approve/ })).toHaveCount(0);
+        await dialog.getByRole('button', { name: 'Merge reviewed copy' }).click();
+        await expect(dialog.getByRole('alert')).toContainText('Tests failed', { timeout: 30000 });
+        await dialog.getByRole('button', { name: 'Close' }).click();
+        await expect(row.getByRole('button', { name: /^Approve|without tests/ })).toHaveCount(0);
         expect(head(sb.ws)).toBe(work.base);
         return;
       }
       await expect(row).toContainText('no tests ran');
       if (decision === 'person') {
-        await row.getByRole('button', { name: 'Approve ' + short + ' and merge without tests RESULT-1' }).click();
-      } else await retry.click();
+        await row.getByRole('button', { name: 'Review merge without tests RESULT-1' }).click();
+        await dialog.getByRole('button', { name: 'Approve ' + short + ' and merge without tests' }).click();
+      } else {
+        await retry.click();
+        await dialog.getByRole('button', { name: 'Merge reviewed copy' }).click();
+      }
       await expect(page.getByTestId('build-folders-said')).toContainText(decision === 'person'
         ? 'approved for this revision only' : 'allowed by the project', { timeout: 30000 });
       expect(head(sb.ws)).toBe(work.seal.commit);

@@ -21,6 +21,7 @@ import { buildStateView } from '../lib/build-stop.js';
 import { withBuildFacts } from '../lib/build-facts.js';
 import { clearUnfinished } from './unfinished-files.js';
 import { withPlace } from '../lib/item-place.js';
+import { resolveRoadmapPath } from '../lib/project-paths.js';
 
 /** Methods that must not initialize a workspace for writing. */
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -230,6 +231,8 @@ export class WorkspaceRuntime {
         fileWatcher.onRecordChanged = () => this.takeInRecords(context);
         // A pending gate says whether its document changed since it was opened, so open pages get the gates again (A08-Nc).
         fileWatcher.onDocChanged = (file) => {
+          // The roadmap text can hold the status words: an edit of it is an edit of the records.
+          if (file === resolveRoadmapPath(binding.targetRoot)) this.takeInRecords(context);
           const about = (g) => g.status === 'pending' && g.artifact && path.resolve(binding.targetRoot, g.artifact) === file;
           if ([...store.gates.values()].some(about)) visionServer.scheduleBroadcast();
         };

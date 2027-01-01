@@ -8,12 +8,15 @@ import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import express from 'express';
-import { attachFleetRoutes, resolveFleetReaders } from '../server/fleet-routes.js';
+import { FLEET_RECORD_PATHS, checkPathsAreRequired, fleetRecordEnv, isolateProcess, requireSandboxPaths } from './helpers/record-sandbox.js';
 import { fleetPills, runningNow } from '../src/components/cockpit/fleetLogic.js';
 import { whatCounts, whatState } from '../src/components/cockpit/what/whatRules.js';
 import { withQuiet, workingNow } from '../src/components/ribbon/now/nowLists.js';
 import { laneWorker, sessionsSource } from '../src/components/ribbon/lane/laneLogic.js';
 import { asOfText } from '../src/components/cockpit/cost/costLogic.js';
+
+const box = isolateProcess('old-reading-box-');
+const { attachFleetRoutes, resolveFleetReaders } = await import('../server/fleet-routes.js');
 
 const MIN = 60_000;
 const now = Date.now();
@@ -78,13 +81,20 @@ describe('an old fleet reading', () => {
 });
 
 describe('GET /api/fleet', () => {
+  it('stops with the name of a record path that is missing or outside the made folder', () => {
+    checkPathsAreRequired(fleetRecordEnv(box.root), box.root, FLEET_RECORD_PATHS);
+  });
+
   for (const [name, ago, stale] of [['of three days ago', THREE_DAYS, true], ['of now', 0, false]]) {
     it('a reading ' + name + ': stale is ' + stale + ', on every request', async () => {
       const dir = mkdtempSync(join(tmpdir(), 'old-reading-'));
       const sm = join(dir, 'sm.mjs');
       writeFileSync(sm, 'console.log(' + JSON.stringify(JSON.stringify({ generated: iso(ago), sources: panels(iso(ago)) })) + ')');
       chmodSync(sm, 0o755);
-      const env = { PATH: process.env.PATH, HOME: dir, COMPOSE_FLEET_PYTHON: process.execPath, COMPOSE_FLEET_SM_STATUS: sm, COMPOSE_FLEET_STRATUM_BIN: join(dir, 'none'), COMPOSE_FLEET_CADENCE_SHADOW: join(dir, 'none.jsonl') };
+      const env = requireSandboxPaths({
+        ...fleetRecordEnv(dir), PATH: process.env.PATH, HOME: dir, COMPOSE_FLEET_PYTHON: process.execPath, COMPOSE_FLEET_SM_STATUS: sm,
+        COMPOSE_FLEET_STRATUM_BIN: join(dir, 'none'), COMPOSE_FLEET_CADENCE_SHADOW: join(dir, 'none.jsonl'),
+      }, dir, FLEET_RECORD_PATHS);
       const app = express();
       attachFleetRoutes(app, { env, readers: resolveFleetReaders(env), warn: () => {}, info: () => {} });
       const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });

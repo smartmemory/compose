@@ -9,6 +9,7 @@ import { execFileSync } from 'node:child_process';
 import express from 'express';
 import { attachReader } from '../server/roadmap-reader.js';
 import { dependencyPlan, catalog } from '../src/components/roadmap/reader/model.js';
+import { compareLinks } from '../src/components/roadmap/reader/trackerLinks.js';
 
 test('039/045/041/050/118 · one scoped read, evidence and dated revisions without a running fleet', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'compose-reader-'));
@@ -104,6 +105,18 @@ test('042/013/005 · ties, joins, cycles and unresolved prerequisites', () => {
   const partial = plan({ D: ['X'] });
   assert.deepEqual(partial.missing, ['X']);
   assert.equal(partial.steps, null);
+});
+
+test('a link that only the roadmap or only the tracker has is named, and a code of two projects is not guessed', () => {
+  const rows = [['app:A-1', []], ['app:B-1', ['app:A-1']], ['app:C-1', ['app:B-1']], ['app:BASE-1', []], ['data:BASE-1', ['app:A-1']]]
+    .map(([id, depends_on]) => ({ id, code: id.split(':')[1], depends_on }));
+  const items = ['A-1', 'B-1', 'C-1', 'BASE-1'].map(featureCode => ({ id: 't-' + featureCode, featureCode }));
+  const link = (from, to, type = 'blocks') => ({ type, fromId: 't-' + from, toId: 't-' + to });
+  assert.deepEqual(compareLinks(rows, items, [link('A-1', 'B-1'), link('B-1', 'C-1', 'informs'), link('A-1', 'C-1'), link('A-1', 'BASE-1')]), {
+    both: [['app:A-1', 'app:B-1']],
+    roadmap: [['app:B-1', 'app:C-1'], ['app:A-1', 'data:BASE-1']],
+    tracker: [['app:A-1', 'app:C-1'], ['app:A-1', 'BASE-1']],
+  });
 });
 
 test('record-owned status, conflicting prerequisites and outside files stay distinct', async (t) => {

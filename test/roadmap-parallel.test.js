@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { laneGeometry, verticalLinks } from '../src/components/roadmap/reader/laneGeometry.js';
 import { catalog } from '../src/components/roadmap/reader/model.js';
 import { parallelPlan, traceLanes } from '../src/components/roadmap/reader/parallel.js';
 
@@ -121,4 +122,30 @@ test('commitment filters preserve external dependencies and independent one-step
   );
   assert.equal(backlog.tied, true);
   assert.equal(backlog.outside, 0);
+});
+
+test('a compact path keeps every stage and arrow within the available width, including a short parallel input', () => {
+  const path = traceLanes(parallelPlan(index, 'group'), 'ship');
+  const wide = laneGeometry(path.columns, 920, path.edges);
+  assert.equal(wide.vertical, false);
+  assert.equal(wide.points.get('foundation').x, wide.points.get('c').x);
+  assert.ok(wide.points.get('a').x > wide.points.get('foundation').x);
+  const narrow = laneGeometry(path.columns, 252, path.edges);
+  assert.equal(narrow.vertical, true);
+  assert.equal(narrow.width, 252);
+  assert.deepEqual([...narrow.points.keys()], [...wide.points.keys()]);
+  const links = verticalLinks(path.edges, narrow.points, narrow.cardHeight);
+  assert.deepEqual(new Set(links.map(link => link.edge)), new Set(path.edges));
+  const rails = new Set();
+  for (const { edge, d } of links) {
+    const from = narrow.points.get(edge.from), to = narrow.points.get(edge.to);
+    assert.ok(from.y + narrow.cardHeight < to.y);
+    assert.ok(to.y + narrow.cardHeight < narrow.height);
+    assert.ok(d.startsWith('M' + from.x + ' ') && d.endsWith('H' + to.x));
+    const turn = Number(d.match(/ H(\d+)/)[1]);
+    assert.ok(turn > 4 && turn < from.x);
+    rails.add(turn);
+  }
+  assert.equal(rails.size, path.edges.length);
+  assert.ok(narrow.stacks.every(stack => stack.left + stack.width <= narrow.width));
 });

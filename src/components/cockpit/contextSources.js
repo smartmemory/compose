@@ -90,12 +90,25 @@ export function unitCarriesFeature(unit, code) {
 
 /**
  * The belt's units that carry `code`, in belt order. Contract: `Belt.units` (`cadence/ui/src/data-client.ts`).
+ * A unit that its lane and id do not single out on the whole belt comes back marked `ambiguous`: the Board would pick a row itself.
  * @returns {object[]|null} null when the belt holds none for the code.
  */
 export function pickUnits(belt, code) {
   if (!isObj(belt) || !Array.isArray(belt.units)) throw new SourceShapeError('Cadence', 'a belt with a units list');
   const units = belt.units.filter((u) => unitCarriesFeature(u, code));
-  return units.length ? units : null;
+  return units.length ? units.map((u) => (onlyUnit(belt.units, u) ? u : { ...u, ambiguous: true })) : null;
+}
+
+/** A unit's identity on the Board: the lane and the id. */
+export const unitKey = (unit) => JSON.stringify([unit.lane ?? null, unit.id]);
+
+/**
+ * The one unit of `units` that `target` ({id, lane}) names, or null when none does or more than one could. A target without a
+ * lane names a unit only when its id stands in one row.
+ */
+export function onlyUnit(units, target) {
+  const found = (units ?? []).filter((u) => u.id === target.id && (!target.lane || u.lane === target.lane));
+  return found.length === 1 ? found[0] : null;
 }
 
 /**

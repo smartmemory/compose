@@ -36,7 +36,7 @@ All routes use the current workspace header. Writes require the desktop guard. R
 | `POST /api/research/proposals` | Supply a new UUID in `request`, the graph `source` and `content`. To edit, include the proposal `id` and previous head in `of`. To restore, add `restoredFrom` with the exact saved content. The reply identifies the saved revision. |
 | `GET /api/research/proposals/:id` | Latest content and history. Supply `revision` for an exact saved version and `against` for a comparison. Use `request` alone to recover a save. |
 
-The [request examples](../../../test/planning-proposals.test.js) use disposable workspaces. Use [per-project filing](#file-in-backlog) for a verified revision. Independent acceptance of frozen outputs and [G4 approved replanning](../COMP-V21-REPLAN/plan.md) remain open. G4 depends on [UI step 2](../COMP-V21-2/plan.md), G2 and G3. Installed and independent acceptance remain open.
+The [request examples](../../../test/planning-proposals.test.js) use disposable workspaces. Use [per-project filing](#file-in-backlog) for a verified revision. Independent acceptance of frozen outputs and [G4 approved replanning](../COMP-V21-REPLAN/plan.md) remain open. Retain the owner receipts for [revision review](../COMP-V21-REPLAN/backend.md#b-approve-one-owners-revision) (new). G4 depends on [UI step 2](../COMP-V21-2/plan.md), G2 and G3. Installed and independent acceptance remain open.
 
 ## Review a suggested link
 

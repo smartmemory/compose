@@ -266,7 +266,9 @@ export function collect(sources, now = Date.now(), state = null) {
   // A failed refresh keeps the last good fleet body on screen (fleetPoller): its rows may be stale, so the chip cannot say "All clear".
   if (sources.fleet && sources.fleetError != null && !unknown.includes(FLEET_UNREADABLE)) unknown.push(FLEET_UNREADABLE);
   const answered = results.flatMap((r) => r.answered ?? []); // `{source, scope, at}` per answering source (only the sink has any)
-  return { rows, cleared, unknown, defaults, answered };
+  const earlier = sources.sink?.earlier;
+  return { rows, cleared, unknown, defaults, answered,
+    ...(Array.isArray(earlier) && earlier.length && { earlier: earlier.map(row => row.sinceAt ? { ...row, since: ageSince(row.sinceAt, now) } : row) }) };
 }
 
 /** The row kinds that wait on the owner: the count `ownerAsks` makes (the chip, WHAT and the NOW drawer show this one number). */
@@ -293,10 +295,26 @@ function placementOf(row, workspace) {
   return ref.workspaceId === workspace.id ? 'here' : 'elsewhere';
 }
 
+// A pending approval already represented by its Stratum step only counts once.
+export function withEarlierApprovals(collected, rows) {
+  const earlier = collected.earlier?.filter(r => r.kind === 'compose-gate'
+    && placementOf(r, collected.workspace) === 'here') ?? [];
+  return earlier.length ? mergeGateRows([...rows, ...earlier]) : rows;
+}
+
+/** Dismissing, acknowledging or snoozing an alert answers nothing: such an approval or review still waits. */
+const waitsWhenCleared = (row) => GATE_KINDS.has(row.kind) || row.kind === 'review';
+export const stillWaits = (row) => !!row.cleared && waitsWhenCleared(row);
+
+/** The rows of a tray opened to see what waits: the open ones, those cleared from the alerts, and the earlier approvals. */
+export function waitingRows(collected) {
+  return withEarlierApprovals(collected, [...collected.rows, ...(collected.cleared ?? []).filter(waitsWhenCleared)]);
+}
+
 export function waitingApprovals(collected, pausedLanes = []) {
   if (!collected) return null;
   const paused = new Set(pausedLanes);
-  const pending = [...(collected.rows ?? []), ...(collected.cleared ?? [])]
+  const pending = withEarlierApprovals(collected, [...(collected.rows ?? []), ...(collected.cleared ?? [])])
     .filter(r => !(r.lane && paused.has(r.lane)));
   const missing = collected.unknown ?? [];
   const rows = [];
@@ -359,13 +377,26 @@ export function attentionList(collected) {
   return { rows, unknown };
 }
 
+/** "1 approval waiting, 2 other approvals": what still waits behind a tray with no open row; '' when nothing does. */
+function waitingWords(collected) {
+  const { rows, other, unplaced, followUps } = waitingApprovals(collected);
+  const here = rows.length + unplaced.length;
+  return [here && here + (here === 1 ? ' approval waiting' : ' approvals waiting'), other.length && otherCount(other.length),
+    followUps.length && followUpCount(followUps.length)].filter(Boolean).join(', ');
+}
+
+/** A build whose program is gone goes on only when a person says so: no alert, and not "All clear" either. */
+export const cutOffWords = (n) => n + (n === 1 ? ' interrupted build' : ' interrupted builds');
+
 /**
- * `all-clear` (every source answered, no rows) | `alerts` | `unknown` (no rows, a source is down).
+ * `all-clear` (every source answered, no rows, nothing waits) | `alerts` | `unknown` (no rows, a source is down) |
+ * `waiting` (no open row, but an approval or review whose alert was cleared still waits, or one of `cutOff` interrupted builds
+ * does; `waiting` is its words).
  * COMP-UI-DROP-FIRST-1 item 4 (audit #13, notes N1/N5): `count` is every open row, the rows the chip's own tray lists, so the
  * chip says "23 alerts" when its tray has 23 rows (it said "1 alert" over 23 rows). The owner-ask number (COUNT-ONE-1) is
  * `asks`, shown in ONE place: Day's WHAT line and the NOW drawer. `others` names the non-ask kinds beside the number.
  */
-export function chipState(collected) {
+export function chipState(collected, cutOff = 0) {
   const critical = collected.rows.filter((r) => r.severity === 'critical').length;
   const count = collected.rows.length;
   const asks = collected.rows.filter((r) => OWNER_KINDS.has(r.kind)).length;
@@ -373,12 +404,15 @@ export function chipState(collected) {
   const unavailable = collected.unknown.length;
   if (collected.rows.length > 0) return { state: 'alerts', count, asks, critical, unavailable, others };
   if (unavailable > 0) return { state: 'unknown', count: 0, asks: 0, critical: 0, unavailable, others: [] };
+  const waiting = [waitingWords(collected), cutOff > 0 && cutOffWords(cutOff)].filter(Boolean).join(', ');
+  if (waiting) return { state: 'waiting', waiting, count: 0, asks: 0, critical: 0, unavailable: 0, others: [] };
   return { state: 'all-clear', count: 0, asks: 0, critical: 0, unavailable: 0, others: [] };
 }
 
 export function chipLabel(cs) {
   if (cs.state === 'all-clear') return 'All clear';
   if (cs.state === 'unknown') return 'Alerts unknown';
+  if (cs.state === 'waiting') return cs.waiting;
   const marker = cs.others?.length ? cs.others.join(', ') : '';
   if (cs.count === 0) return `Alerts: ${marker}`;
   return `${cs.count} alert${cs.count === 1 ? '' : 's'}${marker ? ` · ${marker}` : ''}`;

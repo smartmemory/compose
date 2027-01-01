@@ -7,7 +7,7 @@ import { isRemoteMode } from '../lib/wsUrl.js';
 import { attemptState, durationOf, durationText, executionFor, jobKey, selectedWorkflow } from './taskExecution.js';
 import './task-execution.css';
 
-const when = at => new Date(at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit', timeZoneName: 'short' });
+const when = at => new Date(at).toLocaleString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit', timeZoneName: 'short' });
 
 export function TaskExecution({ task, effort, workspace }) {
   const scope = selectedWorkflow(task, effort);
@@ -54,7 +54,7 @@ function Reading({ scope, workspace, pinned, pin }) {
       {scope.recorded ? 'No single job matches the recorded result.' : 'No result is recorded yet.'} Choose a job to inspect.
     </p>}
     {!!rows.length && <Attempts {...{ rows, picked, pin }} />}
-    {picked && <Job row={picked} linked={jobKey(picked) === chosen} />}
+    {picked && <JobEvidence row={picked} linked={jobKey(picked) === chosen} />}
   </>;
 }
 
@@ -74,12 +74,12 @@ function Attempts({ rows, picked, pin }) {
   </div>;
 }
 
-function Job({ row, linked }) {
+export function JobEvidence({ row, linked, compact = false }) {
   const p = row.placement ?? {};
   return <div className="execution-job" role="region" aria-label="Job evidence">
-    <b>Viewing attempt {row.attempt}{row.retry ? ' · Retry ' + row.retry : ''}</b>
+    {!compact && <b>Viewing attempt {row.attempt}{row.retry ? ' · Retry ' + row.retry : ''}</b>}
     <small>{linked ? 'Recorded result' : 'Job observation'} · {when(row.at)}{!row.fresh && ' · Last known'}</small>
-    <b>{row.project} / {row.feature}</b>
+    {!compact && <b>{row.project} / {row.feature}</b>}
     <dl>
       <dt><Layers /> Lane</dt><dd>{p.lane ?? 'Not recorded'}</dd>
       <dt><Bot /> Agent</dt><dd>{[p.engine, p.model].filter(Boolean).join(' · ') || 'Not recorded'}</dd>

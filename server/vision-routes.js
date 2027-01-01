@@ -1,9 +1,10 @@
 import { gateChange, gateVersion, itemChanges, openedDocument, openedVersions, withoutTexts } from './gate-change.js';
-import { sameDesignText } from './design-doc.js';
+import { isCurrentDesign, sameDesignText } from './design-doc.js';
 import { normalizeGateOutcome } from '../lib/gate-state.js';
 import { gateFile, gateForPhone, gateReview, isGateDocument } from './gate-review.js';
 import { REPLACED_REVIEW } from '../lib/gate-supersession.js';
 import { rightToAnswer, supersession, withStanding } from './gate-standing.js';
+import { deletedFeatureCode } from '../lib/design-gate.js';
 import { canCloseQuestion, settledElsewhere } from './gate-by-run.js';
 import { gateInEngine } from '../lib/flow-state.js';
 /**
@@ -36,7 +37,7 @@ import { gateInEngine } from '../lib/flow-state.js';
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { matchFeatureItem } from '../lib/vision-writer.js';
+import { soleFeatureItem } from '../lib/vision-writer.js';
 import { folderOfItem, followRoadmap, writeFeatureGroupToDisk } from './feature-scan.js';
 import { ArtifactManager } from './artifact-manager.js';
 import { fromPhone } from './auth-middleware.js';
@@ -53,7 +54,7 @@ import { COMPLETE_WITH_PROOF, writeItemRecord, writeKill } from './item-record-w
 import { refuseKillBesideBuild } from '../lib/kill-beside-build.js';
 import { itemNow, storedRecord } from './item-now.js';
 import { itemPlaces, withPlace } from '../lib/item-place.js';
-import { itemCode, itemTitle, notHereWords, NOT_HERE_KEPT } from '../lib/item-record.js';
+import { checkedChanges, itemCode, itemTitle, notHereWords, NOT_HERE_KEPT } from '../lib/item-record.js';
 import { enrolledItems, isEnrolled } from './enrolled-items.js';
 import { DISCUSSION_REFUSED, discussionLink } from '../lib/discussion-link.js';
 import { emitDecisionEvent, buildPhaseTransitionEvent, buildIterationEvent, buildGateEvent } from './decision-event-emit.js';
@@ -226,9 +227,9 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
 
   // GET /api/vision/enrolled-items — the records of an enrolled project that are not items of this workspace
   app.get('/api/vision/enrolled-items', (_req, res) => {
-    const { items, why } = enrolledItems(projectRoot);
+    const { items, why, absent } = enrolledItems(projectRoot);
     const own = new Set([...store.items.values()].map((item) => item.lifecycle?.featureCode ?? item.featureCode).filter(Boolean));
-    res.json({ items: items.filter((item) => !own.has(item.featureCode)), ...(why && { why }) });
+    res.json({ items: items.filter((item) => !own.has(item.featureCode)), ...(why && { why }), ...(absent && { absent }) });
   });
 
   // POST /api/vision/items — create item
@@ -256,8 +257,8 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
   }
 
   /** A recordKept writer saves its own record. Otherwise save both sides before logging the transition. */
-  async function saveItem(id, updates) {
-    const before = store.items.get(id);
+  async function saveItem(id, asked) {
+    const before = store.items.get(id); let updates = checkedChanges(before, asked);
     // A build that still runs says "in progress" or "blocked" of its feature. What a person killed stays killed.
     if (updates?.recordKept && updates.status !== undefined && before?.lifecycle?.currentPhase === 'killed') updates = { ...updates, status: before.status };
     if (updates?.status === 'killed' && before && before.status !== 'killed' && !updates.recordKept) refuseKillBesideBuild(projectRoot, itemCode(before));
@@ -1312,16 +1313,31 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
     // also lack its ID. Never transfer a decision based on the feature alone.
     const matches = gate => gate.designId === id || (inferredPath && !gate.designId &&
       gate.artifact === documentFile && sameDesignText(gate.artifactSnapshot, document));
-    const existing = earlier.filter(matches).sort((a, b) => (b.round ?? 1) - (a.round ?? 1))[0];
+    // Unplaced, not guessed, when no single item records the code. The approval still waits in the alerts and history.
+    const items = [...store.items.values()];
+    const item = soleFeatureItem(items, featureCode);
+    // The code was filed again after the reviewed item was deleted: only the recorded design itself, with the text that was
+    // reviewed still in the project's file, is the same design.
+    const filedAgain = items.some(row => row.id === featureCode || row.lifecycle?.featureCode === featureCode || row.featureCode === featureCode);
+    const ofDeleted = gate => filedAgain && (!!gate.deletedItem || (!!gate.itemId && !store.items.has(gate.itemId)));
+    const verified = gate => gate.designId === id && sameDesignText(gate.artifactSnapshot, document)
+      && isCurrentDesign(projectRoot, documentFile, document);
+    const existing = earlier.filter(gate => matches(gate) && (!ofDeleted(gate) || verified(gate)))
+      .sort((a, b) => (b.round ?? 1) - (a.round ?? 1))[0];
     if (existing) {
-      if (!renewExpired || existing.resolvedAt || existing.outcome || supersession(store.getAllGates())(existing)) return existing;
+      const replaced = supersession(store.getAllGates())(existing);
+      const reuse = () => {
+        if (item && ofDeleted(existing) && !replaced && !existing.reusedFor?.includes(item.id)) {
+          store.reuseGate(existing.id, item.id);
+          scheduleBroadcast();
+        }
+        return existing;
+      };
+      if (!renewExpired || existing.resolvedAt || existing.outcome || replaced) return reuse();
       if (isComposeGateExpired(existing, Date.now(), resolveGateTimeoutMs())) store.expireGates([existing]);
-      if (existing.status !== 'expired') return existing;
+      if (existing.status !== 'expired') return reuse();
     }
     const round = earlier.reduce((last, gate) => Math.max(last, Number(gate.round) || 1), 0) + 1;
-    const items = [...store.items.values()];
-    const item = matchFeatureItem(items, featureCode) ??
-      items.find(row => !itemCode(row) && row.title === featureCode);
     return openGate({
       flowId, stepId, round, itemId: item?.id, artifact: documentFile,
       fromPhase: 'explore_design', toPhase: 'prd',
@@ -1394,9 +1410,9 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
     if (closeReason) return; // Closing a question is not a decision about the work.
 
     // COMP-OBS-GATELOG: persist audit entry + emit gate DecisionEvent (Decision 3 — emit-first-then-append).
-    // Skip when gate has no resolvable feature_code (Decision 1b).
+    // Skip when gate has no resolvable feature_code (Decision 1b). A deleted item is logged under the code it recorded.
     const gateLogItem = gate.itemId ? store.items.get(gate.itemId) : null;
-    const gateFeatureCode = gateLogItem?.lifecycle?.featureCode ?? null;
+    const gateFeatureCode = gateLogItem ? gateLogItem.lifecycle?.featureCode ?? null : deletedFeatureCode(gate);
     if (gateFeatureCode) {
       const entryId = randomUUID();
       const schemaDecision = mapResolveOutcomeToSchema(outcome);

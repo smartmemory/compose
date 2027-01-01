@@ -107,14 +107,15 @@ test('Overview: a unit the ledger names, with no verdict yet, is worked on only 
   }
 });
 
-async function initiatives({ exit = null, programs = [], sail = false, job = true } = {}) {
+async function initiatives({ exit = null, programs = [], sail = false, job = true, claim = {}, away = false } = {}) {
   const home = mkdtempSync(join(tmpdir(), 'claim-paths-')); homes.push(home);
   const { env, paths } = buildWorld(home, readWorld());
   if (sail) record(join(home, 'ops/units/SAIL-1'), 'sail-build', exit);
   else {
     if (job) record(join(home, 'ops/units/OVEN-1'), 'oven-job', exit);
+    if (away) writeFileSync(join(home, 'ops/units/OVEN-1/oven-job.job.json'), JSON.stringify({ label: 'oven-job', state: 'running', started: AT, started_ts: BEGAN + 1, pid: 4242, away: true }));
     const file = join(home, '.claude/session-state/wave-claims/MILL-WAVE-1.json');
-    const claims = JSON.parse(readFileSync(file, 'utf8')); Object.assign(claims.claims.build_oven, { at: AT, status: 'launched' }); writeFileSync(file, JSON.stringify(claims));
+    const claims = JSON.parse(readFileSync(file, 'utf8')); Object.assign(claims.claims.build_oven, { at: AT, status: 'launched', ...claim }); writeFileSync(file, JSON.stringify(claims));
   }
   return loadInitiativePaths({ paths: paths(), env, log: () => {}, programs: () => programs });
 }
@@ -142,5 +143,23 @@ test('Initiatives: the record of a job says "running" for ever, so its end is re
   for (const exit of ['stopped', '1', '0', null]) {
     const doc = await initiatives({ sail: true, exit });
     assert.ok(!doc.running.includes('SAIL-1'), 'exit ' + exit);
+  }
+});
+
+test('Initiatives: a plan step says RUNNING only when the program of its job was found', async () => {
+  const words = (doc) => { const e = doc.entries['OVEN-1']; return [e.plan.state, ...doc.stale.filter((t) => t.startsWith('OVEN-1')), ...e.start.reasons.map((r) => r.text)].join(' | '); };
+  const found = await initiatives({ programs: [own] });
+  assert.equal(found.entries['OVEN-1'].plan.state, 'RUNNING oven-job');
+  const unseen = [
+    ['only being launched, no job yet', { job: false, claim: { status: 'launching' } }],
+    ['its job runs on another computer', { away: true }],
+    ['the program list cannot be read', { programs: null }],
+    ['only an older job of the unit is alive', { programs: [own], claim: { status: 'launching', at: '2026-12-14T03:00:00Z', label: 'another-job' } }],
+  ];
+  for (const [name, given] of unseen) {
+    const doc = await initiatives(given);
+    assert.doesNotMatch(words(doc), /RUNNING/, name);
+    assert.match(doc.entries['OVEN-1'].plan.state, /^recorded as running \S+, not checked$/, name);
+    assert.ok(doc.running.includes('OVEN-1'), name + ': its files stay taken, as before');
   }
 });

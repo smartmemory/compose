@@ -2,7 +2,7 @@
  * ProjectsList.jsx — the Live work view's Projects column (COMP-DAY-PROJECTS-LIST-1, accepted sketch shot 41): "All N",
  * one row per project with its count (module rows under it when the lane names one), then "Unassigned". A click focuses the
  * view on that row; a second click or All clears. Keyboard: arrow up/down move between rows, Enter or Space picks, Esc
- * clears. Hover or focus shows the row's open and landed counts. When the Live work panel is narrow (`narrow`, measured on the
+ * clears. Hover or focus shows today's open work or historical rows, plus landings. When the Live work panel is narrow (`narrow`, measured on the
  * panel, not the viewport) the list collapses to a select.
  *
  * Rows come from `lookData.projectRows` (the one join), so a count is the number of blocks the focus shows.
@@ -23,9 +23,13 @@ export function flatRows(list) {
   return out;
 }
 
-const tipText = (row, dayName) => (row.key == null
-  ? `Every block on ${dayName}`
-  : `${row.parent ? `${row.parent} / ` : ''}${row.label} on ${dayName}: open ${row.open}, landed ${row.landed}`);
+/** Keep a module attached to its project in every time range. */
+function tipText(row, dayName) {
+  if (row.key == null) return `Every block on ${dayName}`;
+  const name = row.parent ? `${row.parent} / ${row.label}` : row.label;
+  if (dayName === 'Today') return `${name} on ${dayName}: open ${row.open}, landed ${row.landed}`;
+  return `${name} · ${dayName} · ${row.count} daily ${row.count === 1 ? 'row' : 'rows'} · ${row.landed} landed`;
+}
 
 const testKey = (k) => (k == null ? 'all' : k);
 

@@ -28,6 +28,11 @@ describe('the pipeline view', () => {
     expect(container.textContent).toMatch(/Stopped at: explore_design/);
     expect(container.textContent).not.toMatch(/Active Build|Live:|Current:/);
   });
+  it('says needs review of a finished build that Past builds lists that way', () => {
+    const { container } = render(<PipelineView activeBuild={{ ...build('complete'), completionHeld: true }} onSelectStep={() => {}} />);
+    expect(container.textContent).toMatch(/status: needs review/);
+    expect(container.textContent).not.toMatch(/status: complete/);
+  });
   it('still shows a running build as the active one', () => {
     const { container } = render(<PipelineView activeBuild={build('running')} onSelectStep={() => {}} />);
     expect(container.textContent).toMatch(/Active Build: RT-1/);

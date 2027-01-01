@@ -43,7 +43,7 @@ function Breakdown({ title, rows, groups = false }) {
   );
 }
 
-export default function IdeaboxAnalytics({ ideas, killed, matrix, roadmap }) {
+export default function IdeaboxAnalytics({ ideas, killed, matrix, roadmap, unread = null }) {
   const [open, setOpen] = useState(false);
   const metrics = useMemo(() => ideaMetrics(ideas, killed), [ideas, killed]);
   const { total, counts, withoutLink } = metrics;
@@ -60,16 +60,16 @@ export default function IdeaboxAnalytics({ ideas, killed, matrix, roadmap }) {
         <section data-visual="panel" aria-label="Idea analytics"
           className="mt-2 rounded-lg border border-border bg-card text-xs p-3 space-y-3 [overflow-wrap:anywhere]">
           <div className="flex items-center gap-2">
-            <h3 className="font-semibold flex-1">Workspace · {total} saved ideas</h3>
+            <h3 className="font-semibold flex-1">{unread ? 'Workspace' : `Workspace · ${total} saved ideas`}</h3>
             <ExpandVisual name="Idea analytics" />
           </div>
-          {matrix && (
+          {matrix && !unread && (
             <div className="space-y-1">
               <p>Current matrix · {placed} of {matrix.length} scored · {matrix.length - placed} unscored</p>
               <Bar count={placed} total={matrix.length} color="bg-emerald-400" />
             </div>
           )}
-          {!total ? <p>No saved ideas yet.</p> : <>
+          {unread ? <p>{unread === 'loading' ? 'Reading the ideas.' : 'The ideas could not be read, so nothing is counted here.'}</p> : !total ? <p>No saved ideas yet.</p> : <>
             <p className="text-muted-foreground">Workspace counts include killed ideas and ignore board filters.
               Each record counts once. Status counts describe each idea today.</p>
             <div className="grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))]">

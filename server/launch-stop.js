@@ -37,6 +37,7 @@ function records(unitsDir, unit) {
 function ownJob(receipt, unitsDir, programs) {
   const { unit } = receipt;
   if (receipt.state === 'refused') throw refuse(`The start of ${unit} was refused, so there is no job to stop.`);
+  if (receipt.bound && receipt.state !== 'accepted') throw refuse('Check this request on its original executor before stopping a job.');
   if (receipt.machine !== machineId()) throw refuse(`${unit} was started on another computer or by an older Compose. Stop it on that computer.`);
   const jobs = records(unitsDir, unit);
   if (receipt.state === 'accepted') {

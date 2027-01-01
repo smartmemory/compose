@@ -176,7 +176,7 @@ export default function NowDrawer({ kind, onClose, fleet, index, feed, feedLoadi
     line = 'review ' + (review?.length ?? '?') + ', you ' + (mine ?? '?');
     if (other.length) line += ', other approvals ' + other.length;
     if (followUps.length || reviewsUnread) line += ', Cadence ' + (reviewsUnread ? '?' : followUps.length);
-    body = <Waiting lists={waiting} now={now} onApprovals={() => { onClose(); openAlertsTray(); }} />;
+    body = <Waiting lists={waiting} now={now} onApprovals={() => { onClose(); openAlertsTray({ includeEarlier: true }); }} />;
   } else {
     title = landed === null ? 'Landed since you left' : `${landed.rows.length} landed since you left`;
     line = lastVisitAt === null ? 'No earlier visit recorded' : `Since ${sinceWords(lastVisitAt, now)}, newest first`;

@@ -13,7 +13,8 @@
  * anything we don't recognize but that suggests vision changed.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { readableItem } from '../../../lib/item-record.js';
 import { wsFetch } from '../../lib/wsFetch.js';
 import { fieldsOf, refusedForChange } from '../../lib/itemEdit.js';
 import { createReconnectingWS } from '../../lib/wsReconnect.js';
@@ -37,6 +38,7 @@ export function useRoadmapItems() {
   const sequence = useRef(0);
   const [records, setRecords] = useState([]);
   const [recordsError, setRecordsError] = useState(null);
+  const [recordsAbsent, setRecordsAbsent] = useState([]);
   const enrolledRef = useRef(false);
   const recordsSequence = useRef(0);
   const fresh = useFreshness();
@@ -46,9 +48,10 @@ export function useRoadmapItems() {
   const refetchRecords = useCallback(async () => {
     if (!enrolledRef.current) return;
     const reading = ++recordsSequence.current;
-    const { items: read, why } = await readEnrolledItems();
+    const { items: read, why, absent } = await readEnrolledItems();
     if (reading !== recordsSequence.current) return;
     if (!why) setRecords(read); // after a failure the last list stays, with the reason above it
+    if (!why) setRecordsAbsent(absent);
     setRecordsError(why);
   }, []);
 
@@ -336,11 +339,14 @@ export function useRoadmapItems() {
       const res = await wsFetch(`/api/vision/items/${id}`);
       const data = await res.json().catch(() => ({}));
       if (!res.ok) return { ok: false, error: data?.error || `HTTP ${res.status}` };
-      return { ok: true, item: data };
+      return { ok: true, item: readableItem(data) };
     } catch (err) {
       return { ok: false, error: err?.message || 'Network error' };
     }
   }, []);
 
-  return { items, records, recordsError, refetchRecords, loading, error, connected, offline, asOf, refetch, applyOptimisticEdit, createItem, deleteItem, addConnection, removeConnection, fetchItemDetail };
+  // Every reader here searches and draws text: an old description that is not text is read as text.
+  const readable = useMemo(() => items.map(readableItem), [items]);
+
+  return { items: readable, records, recordsError, recordsAbsent, refetchRecords, loading, error, connected, offline, asOf, refetch, applyOptimisticEdit, createItem, deleteItem, addConnection, removeConnection, fetchItemDetail };
 }

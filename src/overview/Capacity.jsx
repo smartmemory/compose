@@ -2,7 +2,7 @@ import ExpandVisual from '../components/ExpandVisual.jsx';
 import React, { useState } from 'react';
 import { ArrowRight, AlertCircle, Search } from 'lucide-react';
 import { matches, stamp } from './model.js';
-import { afterRelease, capacityFor, capacityLine, MORE_JOBS, roomFacts, slotEvidence, slotFacts, startBound, startWords } from './initiativeAvailability.js';
+import { afterRelease, boundWords, capacityFor, capacityReason, MORE_JOBS, roomFacts, slotEvidence, slotFacts, startBound } from './initiativeAvailability.js';
 import { seatRows } from './seats.js';
 import { figureLine } from './figures.js';
 import { notLoadedWords } from '../lib/sourceWords.js';
@@ -30,17 +30,17 @@ function Window({ w, tag, seat }) {
     w.idle ? 'Idle' : w.resetsAt && 'Resets ' + stamp(w.resetsAt), comparison].filter(Boolean).join(' · ');
   if (w.left == null) {
     return (
-      <span className="win" data-testid={'seat-' + tag} aria-label={seat + ' ' + tag + ' remaining unavailable' + (hint ? ', ' + hint : '')}>
-        <small className="muted">unavailable</small>
+      <span className="win" data-period={tag} data-testid={'seat-' + tag} aria-label={seat + ' ' + tag + ' remaining unavailable' + (hint ? ', ' + hint : '')}>
+        <small className="muted" style={{gridColumn:'1 / -1'}}>unavailable</small>
         {hint && <small className="caution" style={{gridColumn:'1 / -1'}}>{hint}</small>}
       </span>
     );
   }
   return (
-    <span className="win" data-testid={'seat-' + tag} aria-label={seat + ' ' + tag + ' remaining ' + w.left + '%' + (hint ? ', ' + hint : '')}
+    <span className="win" data-period={tag} data-testid={'seat-' + tag} aria-label={seat + ' ' + tag + ' remaining ' + w.left + '%' + (hint ? ', ' + hint : '')}
       title={hint || undefined}>
       <span className="meter">
-        <i className={low ? 'held' : 'moving'} style={{ width: w.left + '%' }} />
+        <i className={w.issue ? 'caution' : low ? 'held' : 'moving'} style={{ width: w.left + '%' }} />
       </span>
       <b className={low ? 'held' : ''}>{w.left}%</b>
       {!w.observedAt && <small className="caution" style={{gridColumn:'1 / -1'}}>Sample time unknown</small>}
@@ -53,10 +53,11 @@ function Window({ w, tag, seat }) {
 function Room({ facts, starts }) {
   if (!facts) return null;
   const { open, nextReset } = facts;
-  const seats = open.length ? open.join(', ') + (open.length > 1 ? ' have' : ' has') + ' room' : 'No seat is known to have room';
+  const quota = starts.scope ? 'quota left' : 'room';
+  const seats = open.length ? open.join(', ') + (open.length > 1 ? ' have ' : ' has ') + quota : 'No ' + facts.noun + ' is known to have ' + quota;
   return (
     <p className="muted" data-testid="overview-room">
-      {startWords(starts, MORE_JOBS)} {seats}.
+      {starts.most !== 0 && boundWords(starts, MORE_JOBS) + ' '}{seats}.
       {nextReset && ' Next reset ' + stamp(nextReset.at) + ' (' + nextReset.seat + ').'}
       {' Reserved seats and the day budget are checked when the job starts.'}
     </p>
@@ -64,6 +65,11 @@ function Room({ facts, starts }) {
 }
 
 // COMP-OVERVIEW-1 (plan section 4): 5h and 7d remaining per seat, by seat id; retired seats are not active capacity.
+const seatLabel = ({ label, vendor }) => {
+  const provider = vendor === 'claude' ? 'Claude' : vendor === 'codex' ? 'Codex' : vendor;
+  return [label, provider].filter(Boolean).join(' · ');
+};
+
 function Seats({ bars }) {
   const rows = seatRows(bars);
   if (!rows) return <p data-testid="overview-seats-unavailable">Seat data unavailable</p>;
@@ -78,7 +84,7 @@ function Seats({ bars }) {
         <div className="seat windows" key={s.key} data-testid="overview-seat" data-seat={s.title} data-status={s.status}>
           <span>
             {s.title}
-            {s.label && <small className="muted"> {s.label}</small>}
+            {(s.label || s.vendor) && <small className="muted"> {seatLabel(s)}</small>}
             {s.why && (
               <small className="caution" data-testid="overview-seat-uncertain">
                 {' '}
@@ -120,17 +126,18 @@ function AnotherJob({ data, now }) {
   const seats = seatRows(data.seats, now)?.active ?? [];
   const r = key ? afterRelease(key, { fiveH, sevenD }, data, now) : null;
   const name = seats.find((s) => s.key === key)?.title;
+  const slotReading = r && (r.slots.free == null ? 'Free slots unknown now: ' + r.slots.why + '. ' : r.slots.free + ' of ' + r.slots.max + ' slots free now. ');
   return (
     <section className="whatif" data-testid="another-job">
       <h3>Could another job start?</h3>
-      <p className="muted">Before the next reset, if a seat is released and the job needs this much of its allowance. Nothing starts here.</p>
+      <p className="muted">Pick a seat and estimate how much of each quota window the job would use before the next reset.</p>
       {!seats.length ? <p>No seat reading to answer from.</p> : (
         <div className="needs">
           <label className="need">
             <span>Seat released</span>
             <select value={key} onChange={(e) => pick(e.target.value)}>
               <option value="">Pick a seat</option>
-              {seats.map((s) => <option key={s.key} value={s.key}>{s.title}{s.label ? ' · ' + s.label : ''}</option>)}
+              {seats.map((s) => <option key={s.key} value={s.key}>{s.title}{(s.label || s.vendor) && ' · ' + seatLabel(s)}</option>)}
             </select>
           </label>
           <Need name="5 hour" value={fiveH} set={setFive} />
@@ -142,19 +149,20 @@ function AnotherJob({ data, now }) {
         {r && <>
           <p className={r.answer === 'yes' ? '' : 'caution'}>
             <span>
-            <strong>{WORD[r.answer]}.</strong>{' '}
+            <strong>{data.slotScope && r.answer === 'yes' ? 'Enough quota for this estimate' : WORD[r.answer]}.</strong>{' '}
+            {data.slotScope && slotReading}
             {r.left && 'After the job ' + name + ' would have ' + r.left.fiveH + '% of its 5 hours and ' + r.left.sevenD + '% of its 7 days left.'}
             {r.reasons.length > 0 && r.reasons.join('. ') + '.'}
             </span>
           </p>
           <p className="muted">
             {r.resets.length ? 'Next reset of ' + name + ': ' + r.resets.map((x) => x.name + ' ' + stamp(x.at)).join(', ') + '. ' : 'Next reset of ' + name + ' unknown. '}
-            {r.slots.free == null ? 'Free slots unknown now: ' + r.slots.why + '. ' : r.slots.free + ' of ' + r.slots.max + ' slots free now. '}
-            A reset gives allowance back, it adds no slot.
+            {!data.slotScope && slotReading}
+            {data.slotScope ? 'Quota resets do not free up slots.' : 'A reset gives allowance back, it adds no slot.'}
           </p>
         </>}
       </div>
-      {seats.length > 0 && <small className="muted">Shares are of the whole allowance of a seat. That the running job ends, and that a new one may start, is decided elsewhere.</small>}
+      {seats.length > 0 && <small className="muted">Estimates use each full allowance. This check never releases a seat or starts a job.</small>}
     </section>
   );
 }
@@ -186,7 +194,7 @@ export function Capacity({ data, go, compact = false, refresh, busy: refreshing 
         )}
       </div>
       <p data-testid="overview-fit" className={loading.slots || fit.state === 'free' ? 'muted' : 'caution'}>
-        <strong>One more job · </strong>{loading.slots ? 'Checking slots…' : capacityLine(fit)}
+        <strong>{fit?.scope || 'One more job'} · </strong>{loading.slots ? 'Checking slots…' : capacityReason(fit)}
         {!compact && ' Cadence evaluates eligibility separately. Starting work still requires approval.'}
       </p>
       {!loading.slots && <Room facts={facts} starts={startBound(slotFacts(data, now))} />}
@@ -204,7 +212,7 @@ export function Capacity({ data, go, compact = false, refresh, busy: refreshing 
       <div className="fleet">
         <div className="pair">
           <span>
-            Stratum slots used{!compact && !loading.slots && (future
+            {data.slotScope === 'detached-claude' ? 'Detached Claude slots used' : 'Stratum slots used'}{!compact && !loading.slots && (future
               ? <small className="when caution" data-testid="capacity-time-slots"> {slotError}</small>
               : <When t={slotTime} k="slots" />)}
           </span>
@@ -279,10 +287,10 @@ export function Capacity({ data, go, compact = false, refresh, busy: refreshing 
       {!compact && (
         <>
           <p className="muted">
-            Seat percentages are remaining quota, per window (5 hours and 7 days). Stratum counts concurrent jobs. Cadence checks eligibility
-            separately.
+            Seat percentages are remaining quota per window.{' '}
+            {data.slotScope === 'detached-claude' ? 'Stratum counts detached Claude jobs here. This count says nothing about Codex capacity.' : 'Stratum counts concurrent jobs.'}
           </p>
-          <h3>Stratum jobs by session</h3>
+          <h3>{data.slotScope === 'detached-claude' ? 'Detached Claude jobs' : 'Stratum jobs'} by session</h3>
           {agents?.length ? (
             Object.entries(
               agents.reduce((map, j) => {

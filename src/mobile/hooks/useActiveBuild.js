@@ -23,7 +23,8 @@ import { isOpenBuild, isTerminalBuildStatus } from '../../lib/pipeline-steps.js'
 import { OFFLINE_REFUSAL, RECONNECT_WITHIN_MS, useFreshness, useRetryRead } from './useFreshness.js';
 
 async function apiJSON(url, opts = {}) {
-  const res = await wsFetch(url, opts);
+  // Not reached: fetch itself failed (a TypeError), or the service worker says it did.
+  const res = await wsFetch(url, opts).catch((error) => { throw Object.assign(error, { unreached: error instanceof TypeError }); });
   let data = null;
   try { data = await res.json(); } catch { /* */ }
   if (!res.ok) {
@@ -31,6 +32,7 @@ async function apiJSON(url, opts = {}) {
     const err = new Error(msg);
     err.status = res.status;
     err.data = data;
+    err.unreached = res.headers?.get?.('x-compose-unreached') === '1';
     throw err;
   }
   return data;
@@ -48,7 +50,7 @@ export function useActiveBuild() {
   const aliveRef = useRef(true);
   const sequence = useRef(0);
   const fresh = useFreshness();
-  const { offline, asOf, offlineRef, opened, lost, wasRead } = fresh;
+  const { offline, asOf, offlineRef, opened, unreached, lost, wasRead } = fresh;
 
   const refetch = useCallback(async () => {
     const reading = ++sequence.current;
@@ -64,12 +66,14 @@ export function useActiveBuild() {
       wasRead();
     } catch (err) {
       if (!aliveRef.current || reading !== sequence.current) return;
+      // No answer at all: the build on screen is an earlier state, and stays with that word on it.
+      if (err.unreached) unreached();
       setError(err.message);
       setErrorStatus(err.status ?? null);
     } finally {
       if (aliveRef.current && reading === sequence.current) setLoading(false);
     }
-  }, [wasRead]);
+  }, [wasRead, unreached]);
   useRetryRead({ failed: Boolean(error), status: errorStatus, refetch, fresh });
 
   useEffect(() => {

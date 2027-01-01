@@ -14,8 +14,8 @@ const codes = ['TEST-1', 'TEST-2', 'TEST-3'];
 const preserved = '<!-- preserved-section: notes -->\nKeep this instruction.\n<!-- /preserved-section -->';
 
 // A chain makes an early stop observable on the next feature and its child.
-function prepare(t, named, gap, suffix) {
-  const { cwd } = writerProject(t, { layout: 'sections', offList: true });
+function prepare(t, named, gap, suffix, filed) {
+  const { cwd } = writerProject(t, { layout: 'sections', offList: true, filed });
   const parts = codes.map((code, i) => {
     const title = code + ' — Work on ' + code + suffix(code);
     save(cwd, code, { ...load(cwd, code), phase: named ? title : 'Now', depends_on: i ? [codes[i - 1]] : [] });
@@ -37,16 +37,23 @@ for (const [name, named, gap, suffix = () => ''] of [
   ['heading without a status', true, ''],
   ['parenthesized code without a status', true, '', code => ' (' + code + ')'],
   ['both in one phase', true, '\n\n' + preserved],
-]) {
-  test('three confirmed builds survive the first table: ' + name, async t => {
-    const { cwd, plan } = prepare(t, named, gap, suffix);
+]) for (const filed of [true, false]) {
+  // A record filed from the roadmap text gets a generated table beside its
+  // section. Any other section is complete and only its status word changes.
+  test('three confirmed builds survive ' + (filed ? 'the first table: ' : 'the status written in place: ') + name, async t => {
+    const { cwd, plan } = prepare(t, named, gap, suffix, filed);
     const built = new Map();
     for (const { code, sourceRevision, status } of plan.order) {
       const check = () => openPrerequisites({ cwd, code, sourceRevision, sweep: plan.sweep, built, requireOpen: true });
       const file = read(cwd, 'ROADMAP.md');
       if (built.size) {
-        assert.match(file, /\| TEST-3 \|/, 'the writer really added the table');
-        if (named) assert.ok(file.includes('## ' + code + ' — Work on ' + code + suffix(code) + ' — PLANNED'));
+        if (filed) assert.match(file, /\| TEST-3 \|/, 'the writer really added the table');
+        else {
+          assert.doesNotMatch(file, /\| TEST-\d \|/, 'no second copy of a section');
+          for (const done of built.keys()) assert.ok(file.includes('**Status:** COMPLETE\nNotes for ' + done));
+          assert.ok(file.includes('**Status:** PLANNED\nNotes for ' + code));
+        }
+        if (named && filed) assert.ok(file.includes('## ' + code + ' — Work on ' + code + suffix(code) + ' — PLANNED'));
         if (gap) assert.ok(file.includes(preserved));
       }
       assert.equal(check(), null, 'still approved: ' + code);

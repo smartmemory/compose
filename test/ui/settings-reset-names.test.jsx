@@ -5,6 +5,20 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import SettingsPanel from '../../src/components/vision/SettingsPanel.jsx';
 import { DialogProvider } from '../../src/components/ui/DialogProvider.jsx';
 
+const ask = async (settings) => {
+  const view = render(<DialogProvider><SettingsPanel settings={settings} onSettingsChange={() => {}} onReset={() => {}} /></DialogProvider>);
+  fireEvent.click(screen.getByText('Reset to Defaults'));
+  const text = (await screen.findByRole('dialog')).textContent;
+  view.unmount();
+  return text;
+};
+
+it('names the stop at the feature limit only when it is in effect', async () => {
+  const line = 'When a feature reaches its limit: Start no new step goes back to Warn and go on';
+  expect(await ask({ budget: { at_ceiling: 'stop' } })).toContain(line);
+  expect(await ask({ budget: { at_ceiling: 'warn' } })).not.toContain('reaches its limit');
+});
+
 it('names the changed policies and the other settings before anything is reset', async () => {
   const onReset = vi.fn();
   const settings = {

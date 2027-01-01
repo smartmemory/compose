@@ -1,5 +1,5 @@
 import ExpandVisual from '../ExpandVisual.jsx';
-import { isPendingGate } from '../../../lib/gate-state.js';
+import { codeNodes, markedApproval, pendingGatesOf } from './graphOpsOverlays.js';
 import { motionReduced } from '../../lib/motion.js';
 import { itemTrack } from '../../lib/itemTrack.js';
 import { itemFeatureCode } from '../cockpit/focusedFeature.js';
@@ -566,11 +566,13 @@ export function GatePopover({ featureCode, gates, items, badgePositions, onResol
   const confirmWithReason = useConfirmWithReason();
   const shown = useShownGateScope();
   const badge = badgePositions.find(b => b.featureCode === featureCode);
-  if (!badge) return null;
-  const item = items.find(i => i.lifecycle?.featureCode === featureCode || i.featureCode === featureCode || i.title === featureCode);
-  const gate = item && gates?.find(g => g.itemId === item.id && isPendingGate(g));
-  if (!gate) return null;
-  const gateLabel = gate.stepId
+  // The approval this popover was opened for. Its actions never move on to another one.
+  const [opened] = useState(() => markedApproval(featureCode, badge?.nodeId, items, gates));
+  if (!badge || (!opened.gate && !opened.why)) return null;
+  const marked = items.find(i => i.id === badge.nodeId);
+  const gate = opened.gate && marked && pendingGatesOf(marked, items, gates).find(g => g.id === opened.gate.id);
+  const why = gate ? null : opened.why ?? 'The approval this opened with is no longer waiting.';
+  const gateLabel = gate?.stepId
     ? gate.stepId.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
     : 'Gate';
 
@@ -584,15 +586,21 @@ export function GatePopover({ featureCode, gates, items, badgePositions, onResol
       }}>
         <div style={{ fontSize: 10, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }}>{gateLabel}</div>
         <div style={{ fontSize: 12, color: '#f8fafc', fontWeight: 600, marginBottom: 8 }}>{featureCode}</div>
-        <div style={{ display: 'flex', gap: 4 }}>
-          <button onClick={() => onResolve(gate.id, 'approve', undefined, captureGateRef(shown, gate.id))} style={{ flex: 1, padding: '4px 0', fontSize: 10, fontWeight: 600, borderRadius: 4, background: '#22c55e20', color: '#22c55e', border: '1px solid #22c55e40', cursor: 'pointer' }}>Approve</button>
-          <button onClick={() => onResolve(gate.id, 'revise', undefined, captureGateRef(shown, gate.id))} style={{ flex: 1, padding: '4px 0', fontSize: 10, fontWeight: 600, borderRadius: 4, background: '#f59e0b20', color: '#f59e0b', border: '1px solid #f59e0b40', cursor: 'pointer' }}>Revise</button>
-          <button onClick={async () => {
-            const ref = captureGateRef(shown, gate.id); // captured at open, not at confirm
-            const reason = await confirmWithReason({ title: 'Kill this gate?', label: 'Reason (required)', destructive: true, check: () => refusalNow(ref) });
-            if (reason) onResolve(gate.id, 'kill', reason, ref);
-          }} style={{ flex: 1, padding: '4px 0', fontSize: 10, fontWeight: 600, borderRadius: 4, background: '#ef444420', color: '#ef4444', border: '1px solid #ef444440', cursor: 'pointer' }}>Kill</button>
-        </div>
+        {why ? <div role="status" style={{ fontSize: 11, color: '#cbd5e1', lineHeight: 1.4 }}>{why}</div> : (
+          <div style={{ display: 'flex', gap: 4 }}>
+            <button onClick={() => onResolve(gate.id, 'approve', undefined, captureGateRef(shown, gate.id))} style={{ flex: 1, padding: '4px 0', fontSize: 10, fontWeight: 600, borderRadius: 4, background: '#22c55e20', color: '#22c55e', border: '1px solid #22c55e40', cursor: 'pointer' }}>Approve</button>
+            <button onClick={async () => {
+              const ref = captureGateRef(shown, gate.id); // captured at open, not at confirm
+              const reason = await confirmWithReason({ title: 'Send this work back?', label: 'What should change? (required)', check: () => refusalNow(ref) });
+              if (reason) onResolve(gate.id, 'revise', reason, ref);
+            }} style={{ flex: 1, padding: '4px 0', fontSize: 10, fontWeight: 600, borderRadius: 4, background: '#f59e0b20', color: '#f59e0b', border: '1px solid #f59e0b40', cursor: 'pointer' }}>Revise</button>
+            <button onClick={async () => {
+              const ref = captureGateRef(shown, gate.id); // captured at open, not at confirm
+              const reason = await confirmWithReason({ title: 'Kill this gate?', label: 'Reason (required)', destructive: true, check: () => refusalNow(ref) });
+              if (reason) onResolve(gate.id, 'kill', reason, ref);
+            }} style={{ flex: 1, padding: '4px 0', fontSize: 10, fontWeight: 600, borderRadius: 4, background: '#ef444420', color: '#ef4444', border: '1px solid #ef444440', cursor: 'pointer' }}>Kill</button>
+          </div>
+        )}
       </div>
     </>
   );
@@ -632,7 +640,7 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
   const [grouped, setGrouped] = useState(true);
   const [compactChoice, setCompactChoice] = useState(null);
   const [showLegend, setShowLegend] = useState(false);
-  const [gatePopoverNodeId, setGatePopoverNodeId] = useState(null);
+  const [gatePopover, setGatePopover] = useState(null); // {code, nodeId} of the clicked mark
   // Right-click "Change group..." popover state. `null` = closed.
   // When open: { x, y, itemId, currentGroup }
   const [groupPopover, setGroupPopover] = useState(null);
@@ -1047,10 +1055,7 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
     if (!buildStateMap || Object.keys(buildStateMap).length === 0) return;
     for (const [featureCode, state] of Object.entries(buildStateMap)) {
       const className = `build-${state.replace(/_/g, '-')}`;
-      const node = cy.nodes().filter(n => {
-        const d = n.data();
-        return d.slug === featureCode || d.featureCode === featureCode;
-      });
+      const node = codeNodes(cy, featureCode); // the recorded code first, as on the mark and its button
       if (node.length) node.addClass(className);
     }
   }, [buildStateMap]);
@@ -1124,10 +1129,7 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
     const badges = [];
     for (const [featureCode, state] of Object.entries(buildStateMap)) {
       if (state !== 'gate_pending' && state !== 'error' && state !== 'building') continue;
-      const node = cy.nodes().filter(n => {
-        const d = n.data();
-        return d.slug === featureCode || d.featureCode === featureCode;
-      });
+      const node = codeNodes(cy, featureCode);
       if (!node.length) continue;
       const pos = node.renderedPosition();
       const w = node.renderedOuterWidth();
@@ -1403,7 +1405,7 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
             badge={badge}
             onClick={
               badge.state === 'gate_pending'
-                ? () => setGatePopoverNodeId(gatePopoverNodeId === badge.featureCode ? null : badge.featureCode)
+                ? () => setGatePopover(gatePopover?.nodeId === badge.nodeId ? null : { code: badge.featureCode, nodeId: badge.nodeId })
                 : badge.state === 'error'
                   ? () => onSelect(badge.nodeId)
                   : undefined
@@ -1412,18 +1414,19 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
         ))}
 
         {/* COMP-UX-1c: Gate popover */}
-        {gatePopoverNodeId && (
+        {gatePopover && (
           <GatePopover
-            featureCode={gatePopoverNodeId}
+            key={gatePopover.nodeId}
+            featureCode={gatePopover.code}
             gates={gates}
             items={items}
             badgePositions={badgePositions}
             onResolve={async (gateId, outcome, comment, ref) => {
               const result = resolveGate ? await resolveGate(gateId, outcome, comment, decisionOpts(ref)) : null;
               if (result?.error) { if (!result.notified) notify(`Resolve gate failed. ${result.error}`, 'error'); }
-              else setGatePopoverNodeId(null);
+              else setGatePopover(null);
             }}
-            onClose={() => setGatePopoverNodeId(null)}
+            onClose={() => setGatePopover(null)}
           />
         )}
       </div>

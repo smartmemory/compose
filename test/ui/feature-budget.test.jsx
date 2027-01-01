@@ -16,6 +16,7 @@ const { createAttentionSink } = await import('../../src/components/cockpit/subap
 const { collect, chipState, chipLabel, rowTarget } = await import('../../src/components/cockpit/notify/notifyLogic.js');
 const { default: NotifyActions } = await import('../../src/components/cockpit/notify/NotifyActions.jsx');
 const { setWorkspaceId } = await import('../../src/lib/wsFetch.js');
+const { forgetStart } = await import('../../src/lib/startReceipts.js');
 const { default: PipelineView } = await import('../../src/components/vision/PipelineView.jsx');
 const { Feature } = await import('../../src/components/roadmap/reader/Feature.jsx');
 
@@ -30,6 +31,7 @@ const budgetOf = (money = {}, rest = {}) => ({
   ...rest,
 });
 const LIMIT = { usd: 5, setBy: 'sam', setAt: '2026-12-24T12:00:00.000Z' };
+const PAUSED = { flowId: 'run-1', status: 'limit_reached', mode: 'feature', startedAt: '2026-12-24T10:00:00.000Z' };
 
 let server;
 const reply = (status, json) => ({ ok: status < 400, status, json: async () => json, text: async () => JSON.stringify(json) });
@@ -51,7 +53,12 @@ beforeEach(() => {
   useVisionStore.setState({ snapshotWorkspace: 'ws-a', activeBuild: null, settings: null });
   vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
-afterEach(() => { cleanup(); setWorkspaceId(null); vi.restoreAllMocks(); });
+afterEach(() => {
+  cleanup();
+  for (const { request } of server.builds) forgetStart(request);
+  setWorkspaceId(null);
+  vi.restoreAllMocks();
+});
 
 const shown = (id) => screen.getByTestId(id).textContent;
 const panel = async (props = {}) => {
@@ -197,12 +204,12 @@ describe('at the limit', () => {
   });
 
   it('offers to go on only when the limit no longer holds the build', async () => {
-    useVisionStore.setState({ activeBuild: { featureCode: 'FEAT-1', status: 'limit_reached', mode: 'bug', flowId: 'run-1' } });
-    server.budget = budgetOf({ ...reached, atCeiling: 'stop' });
+    const attempt = { ...PAUSED, mode: 'bug' };
+    server.budget = budgetOf({ ...reached, atCeiling: 'stop' }, { attempt });
     await panel();
     expect(screen.queryByText('Go on with the build')).toBeNull();
     cleanup();
-    server.budget = budgetOf({ ceiling: { ...LIMIT, usd: 20 }, revision: 2, atCeiling: 'stop' });
+    server.budget = budgetOf({ ceiling: { ...LIMIT, usd: 20 }, revision: 2, atCeiling: 'stop' }, { attempt });
     await panel();
     fireEvent.click(screen.getByText('Go on with the build'));
     await waitFor(() => expect(server.builds).toHaveLength(1));
@@ -212,6 +219,82 @@ describe('at the limit', () => {
     server.start = reply(409, { error: 'FEAT-1 is being built already.' });
     fireEvent.click(screen.getByText('Go on with the build'));
     expect((await screen.findByRole('alert')).textContent).toBe('FEAT-1 is being built already.');
+  });
+});
+
+describe('the run a limit was seen with', () => {
+  const raised = { ceiling: { ...LIMIT, usd: 20 }, revision: 2, atCeiling: 'stop' };
+  const reread = () => act(() => { window.dispatchEvent(new CustomEvent('compose:feature-budget', { detail: { featureCode: 'FEAT-1' } })); });
+
+  it('a run that changes while typing holds the save until the person took the new one', async () => {
+    server.budget = budgetOf(raised, { attempt: PAUSED });
+    server.answer = () => reply(200, server.budget);
+    await panel();
+    fireEvent.click(screen.getByText('Change limit'));
+    fireEvent.change(screen.getByLabelText('Limit in dollars'), { target: { value: '30' } });
+    server.budget = budgetOf(raised, { attempt: { ...PAUSED, flowId: 'run-2' } });
+    reread();
+    fireEvent.click(await screen.findByText('Use current build'));
+    expect(server.writes).toEqual([]);
+    expect(screen.getByLabelText('Limit in dollars').value).toBe('30');
+    fireEvent.click(screen.getByText('Save limit'));
+    await waitFor(() => expect(server.writes).toHaveLength(1));
+    expect(server.writes[0][1]).toMatchObject({ usd: 30, revision: 2, expectedAttempt: { flowId: 'run-2' } });
+  });
+
+  it('a refused edit shows the run of now and sends nothing by itself', async () => {
+    server.budget = budgetOf(raised, { attempt: PAUSED });
+    const now = budgetOf(raised, { attempt: { ...PAUSED, flowId: 'run-2' } });
+    server.answer = () => reply(409, { error: 'The build changed.', code: 'BudgetAttemptChanged', budget: now });
+    await panel();
+    fireEvent.click(screen.getByText('Remove limit'));
+    expect((await screen.findByRole('alert')).textContent).toBe('The build changed.');
+    expect(shown('budget-progress')).toContain('run-2');
+    expect(shown('budget-limit')).toBe('$20.00');
+    expect(server.writes).toEqual([['DELETE', { featureCode: 'FEAT-1', revision: 2, expectedAttempt: PAUSED }]]);
+  });
+
+  it('the same run can go on again after it paused a second time', async () => {
+    server.budget = budgetOf(raised, { attempt: PAUSED });
+    await panel();
+    for (const count of [1, 2]) {
+      await waitFor(() => expect(screen.getByText('Go on with the build').disabled).toBe(false));
+      fireEvent.click(screen.getByText('Go on with the build'));
+      await waitFor(() => expect(server.builds).toHaveLength(count));
+      expect(server.builds.at(-1).expectedFlowId).toBe('run-1');
+    }
+  });
+
+  it('a changed limit cannot resolve an unanswered continuation, even after the panel is reopened', async () => {
+    server.budget = budgetOf(raised, { attempt: PAUSED });
+    server.start = { ok: false, status: 502, json: async () => { throw new SyntaxError('cut off'); } };
+    await panel();
+    fireEvent.click(screen.getByText('Go on with the build'));
+    await screen.findByRole('alert');
+    await waitFor(() => expect(screen.queryByText('Go on with the build')).toBeNull());
+    server.budget = budgetOf({ ...raised, revision: 3, ceiling: { ...LIMIT, usd: 30 } }, { attempt: PAUSED });
+    reread();
+    await waitFor(() => expect(shown('budget-limit')).toBe('$30.00'));
+    expect(screen.queryByText('Go on with the build')).toBeNull();
+    cleanup();
+    await panel();
+    expect(screen.queryByText('Go on with the build')).toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain('Earlier starts');
+    act(() => forgetStart(server.builds[0].request));
+    expect(await screen.findByText('Go on with the build')).toBeTruthy();
+    expect(server.builds).toHaveLength(1);
+  });
+
+  it('names no run that the page only guesses, and none without an id', async () => {
+    useVisionStore.setState({ activeBuild: { ...PAUSED, featureCode: 'FEAT-1' } });
+    server.budget = budgetOf(raised, { attempt: null });
+    await panel();
+    expect(screen.queryByText('Go on with the build')).toBeNull();
+    cleanup();
+    server.budget = budgetOf(raised, { attempt: { ...PAUSED, flowId: null } });
+    await panel();
+    expect(screen.queryByText('Go on with the build')).toBeNull();
+    expect(screen.getByText(/cannot be identified/)).toBeTruthy();
   });
 });
 

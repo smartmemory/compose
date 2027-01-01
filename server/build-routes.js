@@ -247,8 +247,8 @@ export function attachBuildRoutes(app, deps = {}) {
     if (typeof featureCode !== 'string' || !featureCode.trim()) return res.status(400).json({ error: 'featureCode required' });
     if (!['feature', 'bug'].includes(mode)) return res.status(400).json({ error: "mode must be 'feature' or 'bug'" });
     const may = mayStart({ featureCode, mode, evidence: req.query.evidence === '1' }, getTargetRoot());
-    res.json(may.ok ? { state: 'ready', title: may.title, plan: may.plan, planWarning: may.planWarning,
-      sourceRevision: may.sourceRevision, prerequisites: may.prerequisites } : { state: 'held', why: may.error });
+    res.json(may.ok ? { state: 'ready', title: may.title, plan: may.plan, planExcerpt: may.planExcerpt, planWarning: may.planWarning,
+      sourceRevision: may.sourceRevision, prerequisites: may.prerequisites } : { state: 'held', why: may.error, hold: may.hold, waitsFor: may.waitsFor });
   });
 
   // What "Build all" would build, in order, and what it leaves out. Read-only. The start is sent exactly the list shown.

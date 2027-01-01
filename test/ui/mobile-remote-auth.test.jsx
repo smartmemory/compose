@@ -280,6 +280,14 @@ describe('wsFetch auth mode', () => {
     }));
     const res = await wsMod.wsFetch('/api/foo');
     expect(res.status).toBe(401);
+
+    // The person pairs in another tab. This page, and what is typed on it, goes on with that pairing.
+    localStorage.setItem(apiMod.ACCESS_KEY, 'paired-elsewhere');
+    localStorage.setItem(apiMod.REFRESH_KEY, 'r');
+    localStorage.setItem(apiMod.EXPIRY_KEY, String(Date.now() + 600_000));
+    window.dispatchEvent(new StorageEvent('storage', { key: apiMod.EXPIRY_KEY, newValue: localStorage.getItem(apiMod.EXPIRY_KEY) }));
+    await wsMod.wsFetch('/api/foo');
+    expect(globalThis.fetch.mock.calls.at(-1)[1].headers.Authorization).toBe('Bearer paired-elsewhere');
   });
 
   it('401 TokenExpired + successful refresh: retries once with fresh Bearer and returns 200', async () => {

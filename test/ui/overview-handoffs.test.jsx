@@ -1,5 +1,9 @@
 // COMP-WORK-RECOVERY-1 · Render the workspace reading through Monitor and its actual drawer.
 import React from 'react';
+import { once } from 'node:events';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import express from 'express';
 import { expect, it } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { OverviewView } from '../../src/overview/Overview.jsx';
@@ -152,4 +156,177 @@ it('keeps the last evidence of the worker after an inspection and names the work
   const value = (name) => screen.getByRole('dialog').querySelectorAll('dt').values().find((dt) => dt.textContent === name)?.nextSibling.textContent;
   expect(value('Last evidence')).toBe('check.md');
   expect(value('Worker')).toBe('w3');
+});
+
+it('finds by person and task across the whole workspace and returns to the same row after a refresh', () => {
+  const active = { ...item, participant: 'Amal', permission: 'execute', state: 'active', history: [
+    ...item.history.slice(0, 2),
+    { actor: 'Amal', op: 'accept', attempt, at: asOf },
+    { actor: 'Amal', op: 'progress', attempt, at: asOf, evidence: 'finding-1.md' },
+    { actor: 'Amal', op: 'progress', attempt, at: asOf, evidence: 'finding-2.md' },
+    { actor: 'Compose', op: 'inspect', attempt, at: asOf, evidence: 'work-journal:32' },
+  ] };
+  const other = { ...item, subject: { ...subject, work: 'E-2' }, title: 'Review a second project' };
+  const { rerender } = render(view(reading(other, active)));
+  const opener = screen.getByRole('button', { name: '2 handoffs' });
+  fireEvent.click(opener);
+  const picker = within(screen.getByRole('dialog', { name: 'Handoffs' }));
+  const search = picker.getByRole('searchbox');
+  expect(document.activeElement).toBe(search);
+  fireEvent.change(search, { target: { value: 'Amal   FIELD' } });
+  expect(picker.getByRole('status').textContent).toContain('1 of 2');
+  const selected = picker.getByRole('button', { name: /Review field mappings/ });
+  fireEvent.click(selected);
+  const trail = screen.getByRole('group', { name: 'Handoff events' });
+  expect(trail.textContent).toContain('Alex');
+  expect(trail.textContent).toContain('Amal');
+  expect(trail.textContent).not.toMatch(/Compose|Pat/);
+  const reference = screen.getByText(/Only the reference/).parentNode;
+  expect(reference.textContent).toContain('finding-2.md');
+  expect(reference.textContent).not.toMatch(/old.md|finding-1|journal/);
+  rerender(view({ ...reading(active, other), stale: true }));
+  expect(screen.getByRole('button', { name: 'Last known · 2 handoffs' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(document.activeElement).toBe(selected);
+  expect(search.value).toBe('Amal   FIELD');
+  fireEvent.change(search, { target: { value: 'missing task' } });
+  expect(picker.getByText('No matching handoffs.')).toBeTruthy();
+  fireEvent.click(picker.getByLabelText('Close'));
+  expect(document.activeElement).toBe(opener);
+});
+
+it('does not show a successor or infer acceptance after the current assignment disappears', () => {
+  const { rerender } = render(view(reading(item)));
+  fireEvent.click(screen.getByRole('button', { name: '1 handoff' }));
+  expect(screen.getByRole('group', { name: 'Handoff events' }).textContent).not.toContain('Accepted');
+  rerender(view(reading({ ...item, title: 'New title', attempt: { ...attempt, revision: 3 } })));
+  const detail = screen.getByRole('dialog');
+  expect(detail.textContent).toContain('no longer current');
+  expect(detail.textContent).not.toMatch(/check.md|New title/);
+  rerender(view({ ...reading(), stale: true }));
+  expect(screen.getByText('Handoffs unavailable')).toBeTruthy();
+});
+
+// Exercise the real journal and local GET. No wake, dispatch or external remote.
+const load = createRequire(join(process.cwd(), 'package.json'));
+const { workspace, author, refusal, result } = load('./test/helpers/work-execution-fixture.js');
+const { attachWorkControlRoutes } = load('./server/work-control-routes.js');
+
+async function monitoredWorkspace(t) {
+  const w = workspace({ after: fn => t.onTestFinished(fn) });
+  const app = express();
+  const close = attachWorkControlRoutes(app, { root: w.root, intervalMs: 0 });
+  const server = app.listen(Number(process.env.COMPOSE_HANDOFF_TEST_PORT ?? 0), '127.0.0.1');
+  t.onTestFinished(async () => {
+    close();
+    if (server.listening) await new Promise(resolve => server.close(resolve));
+  });
+  await once(server, 'listening');
+  async function read() {
+    const before = w.journal();
+    const response = await fetch('http://127.0.0.1:' + server.address().port + '/api/work-control', {
+      headers: { Connection: 'close' },
+    });
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(w.journal()).toBe(before);
+    const wire = JSON.stringify(body);
+    expect(wire).not.toMatch(/private-stop|s-lead|s-obs|tool-log\.txt|out-unconfirmed\.txt/);
+    expect(wire).not.toContain(w.root);
+    return handoffReading(body, w.name);
+  }
+  return { w, read };
+}
+
+it('shows an applicable workspace stop before Start and refreshes the same assignment after clearance', async t => {
+  const { w, read } = await monitoredWorkspace(t);
+  w.seed('ship-1');
+  w.seed('ship-2');
+  const workStop = w.stop('lead', { work: w.subject('ship-1') }, 'before-request');
+  const initial = await read();
+  expect(initial.items[0].executionHolds.humanStops).toBe(1);
+  expect(initial.items[1]).not.toHaveProperty('executionHolds');
+  w.clear('lead', workStop, 'resume');
+  const request = w.request('ship-1', 'merge', 'first');
+  w.request('ship-2', 'merge', 'sibling', { action: { lane: 'fast' } });
+  const version = w.version('ship-1');
+  const stop = w.stop('lead', { workspace: w.name, lane: 'example', step: 'merge', repositories: ['core'] },
+    'scope', { reason: 'private-stop /private/notes.txt' });
+  expect(w.as('lead').status('ship-1').view).toMatchObject({ nextAction: 'Start', state: 'accepted', version });
+  const snapshot = await read();
+  expect(snapshot.items[0]).toMatchObject({ nextAction: 'Wait for human clearance', state: 'accepted', version });
+  expect(snapshot.items[0].executionHolds).toEqual({ humanStops: 1, toolRefusals: 0, unconfirmed: 0 });
+  expect(JSON.stringify(snapshot)).not.toContain(request.issuedAttempt.attempt);
+  expect(snapshot.items[1]).not.toHaveProperty('executionHolds');
+  const { rerender } = render(view(snapshot));
+  const panel = within(screen.getByRole('region', { name: 'Work handoffs' }));
+  const row = panel.getByRole('button', { name: /ship-1/ });
+  expect(row.textContent).toContain('Human stop');
+  expect(row.textContent).not.toContain('Start');
+  expect(panel.getByRole('button', { name: /ship-2/ }).textContent).toContain('Start');
+  fireEvent.click(screen.getByRole('button', { name: '2 handoffs' }));
+  const lookup = within(screen.getByRole('dialog', { name: 'Handoffs' }));
+  fireEvent.change(lookup.getByRole('searchbox'), { target: { value: 'human stop accepted' } });
+  expect(lookup.getByRole('status').textContent).toContain('1 of 2');
+  fireEvent.click(lookup.getByRole('button', { name: /ship-1/ }));
+  const detail = () => within(screen.getByRole('dialog', { name: 'Work handoff' })).getByRole('article').textContent;
+  expect(detail()).toContain('Human stop');
+  expect(detail()).toContain('Assignment · Accepted');
+  expect(detail()).toContain('Wait for human clearance');
+  expect(detail()).not.toContain('Start');
+  w.clear('lead', stop, 'release');
+  const cleared = await read();
+  expect(cleared.items[0]).toMatchObject({ version, nextAction: 'Start', attempt: snapshot.items[0].attempt });
+  expect(cleared.items[0]).not.toHaveProperty('executionHolds');
+  rerender(view(cleared));
+  expect(detail()).toContain('Start');
+  expect(detail()).not.toContain('Human stop');
+});
+
+it('distinguishes changed targets, human stops, original outcomes, tool refusals and assignment blocks', async t => {
+  const { w, read } = await monitoredWorkspace(t);
+  w.seed('ship-1');
+  w.request('ship-1', 'merge', 'core');
+  w.stop('lead', { workspace: w.name, step: 'merge', repositories: ['core'] }, 'core-stop');
+  expect((await read()).items[0].executionHolds.humanStops).toBe(1);
+  w.request('ship-1', 'merge', 'web', { targets: { web: w.repos.webHead } });
+  expect((await read()).items[0]).not.toHaveProperty('executionHolds');
+  const first = w.request('ship-1', 'test', 'first');
+  const refused = w.follow('observer', 'ship-1', first, 'refuse', refusal(w, first));
+  const observe = status => w.follow('observer', 'ship-1', first, status, {
+    op: 'observe_outcome', requestEvent: first.receipt.event, repository: 'core', result: result(w, status),
+  });
+  observe('unconfirmed');
+  w.request('ship-1', 'test', 'another', { action: { lane: 'fast' } });
+  w.block('ship-1', 'Needs separate review');
+  const broad = w.stop('lead', { workspace: w.name }, 'broad');
+  const narrow = w.stop('lead', { work: w.subject('ship-1') }, 'narrow');
+  const { rerender } = render(view(await read()));
+  fireEvent.click(screen.getByRole('button', { name: '1 handoff' }));
+  const detail = () => screen.getByRole('dialog', { name: 'Work handoff' }).textContent;
+  expect(detail()).toContain('2 human stops · Execution unconfirmed · Tool refusal');
+  expect(detail()).toContain('Assignment · Held');
+  expect(detail()).toContain('Needs separate review');
+  w.clear('lead', narrow, 'release-work');
+  rerender(view(await read()));
+  expect(detail()).toContain('Human stop · Execution unconfirmed · Tool refusal');
+  w.clear('lead', broad, 'release-workspace');
+  rerender(view(await read()));
+  expect(detail()).not.toContain('Human stop');
+  expect(detail()).toContain('Check the original execution result');
+  w.stop('lead', { workspace: w.name, lane: 'example', step: 'test' }, 'original-lane');
+  rerender(view(await read()));
+  expect(detail()).toContain('Human stop · Execution unconfirmed · Tool refusal');
+  observe('succeeded');
+  rerender(view(await read()));
+  expect(detail()).not.toContain('Human stop');
+  expect(detail()).not.toContain('Execution unconfirmed');
+  expect(detail()).toContain('Review the tool refusal');
+  author(w, 'J1');
+  w.follow('lead', 'ship-1', first, 'release-tool', {
+    op: 'clear_refusal', refusalEvent: refused.receipt.event, reason: 'Independent review',
+  });
+  const final = (await read()).items[0];
+  expect(final).not.toHaveProperty('executionHolds');
+  expect(final).toMatchObject({ state: 'held', reason: 'Needs separate review', nextAction: 'owner' });
 });

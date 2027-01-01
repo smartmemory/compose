@@ -43,7 +43,7 @@ function ActivityBody({ index, visit, search, filter, visible, live, freeze, dat
     close={() => returnToMap(visit)} />;
   return <>
     <div className="activity-health">
-      <span><Radio /> {visit.workspace} · {live ? 'Live' : 'Replay'} · Read {stamp(data.readAt)}</span>
+      <span><Radio /> Workspace · {visit.workspace} · {live ? 'Live' : 'Replay'} · Read {stamp(data.readAt)}</span>
       {data.status === 'stale' && <span className="held">Last launch reading is stale</span>}
       {data.coverage !== 'complete' && <span><TriangleAlert /> Partial coverage{data.unverified > 0 &&
         ' · ' + data.unverified.toLocaleString() + ' unverified observations excluded'}</span>}

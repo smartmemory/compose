@@ -14,6 +14,7 @@ import {
   actionClassOf, keyOf, clearMeta, snoozePresets, isCleared, securityAck, answeredOf, answerHolds, CLEARED_WORD, hhmm,
 } from './notifyState.js';
 import { writeState, answerOwner } from './useNotifyState.js';
+import { useResolveDraft } from './resolveDrafts.js';
 import GateControls from './GateControls.jsx';
 import { gateKeyOf, composeGateRef } from './gatePublishers.js';
 
@@ -101,9 +102,9 @@ function phaseLine(a) {
   return null;
 }
 
-function AskControls({ row, notify, state }) {
+function AskControls({ row, notify, state, draft }) {
   const id = row.id;
-  const [text, setText] = React.useState('');
+  const { text } = draft;
   const a = notify.answers?.get(id);
   const answered = answeredOf(state, `ask:${id}`, { version: row.version, age: row.since });
   if ((a?.phase === 'accepted' && answerHolds(a, { version: row.version, age: row.since })) || answered) {
@@ -143,7 +144,7 @@ function AskControls({ row, notify, state }) {
           maxLength={1000}
           value={text}
           disabled={sending}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => draft.edit({ text: e.target.value })}
           className="min-w-0 flex-1 rounded border border-border bg-background px-1.5 py-0.5 text-[12px]"
         />
         <button
@@ -151,7 +152,11 @@ function AskControls({ row, notify, state }) {
           className={btn}
           data-testid="notify-send"
           disabled={sending || !text.trim()}
-          onClick={() => answerOwner(id, { version: row.version, text: text.trim() }, { answerText: `OWNER (via cockpit): ${text.trim()}` })}
+          onClick={async () => {
+            const words = text.trim();
+            const reply = await answerOwner(id, { version: row.version, text: words }, { answerText: `OWNER (via cockpit): ${words}` });
+            if (reply?.phase === 'accepted') draft.sent(words);
+          }}
         >
           Send
         </button>
@@ -162,10 +167,10 @@ function AskControls({ row, notify, state }) {
   );
 }
 
-function SecurityControls({ row, notify, state, now, resolveOpen, setResolveOpen }) {
+function SecurityControls({ row, notify, state, now, draft }) {
   const id = row.id;
   const key = keyOf(row);
-  const [text, setText] = React.useState('');
+  const { open: resolveOpen, text } = draft;
   const a = notify.answers?.get(id);
   const resolved = answeredOf(state, key, { version: row.version, age: row.since });
   const acked = securityAck(state, key, row);
@@ -180,8 +185,8 @@ function SecurityControls({ row, notify, state, now, resolveOpen, setResolveOpen
       <div className="flex flex-wrap items-center gap-1.5">
         {acked
           ? <span className={note} data-testid="notify-acked">acknowledged {hhmm(acked.at)}</span>
-          : <button type="button" className={btn} data-action="ack" data-testid="notify-ack" onClick={() => writeState(key, 'ack', { meta: clearMeta(row, now) })}>Acknowledge</button>}
-        <button type="button" className={btn} data-action="resolve" data-testid="security-resolve" aria-expanded={resolveOpen} onClick={() => setResolveOpen(!resolveOpen)}>Resolved…</button>
+          : <button type="button" className={btn} data-action="ack" data-testid="notify-ack" aria-disabled={!!notify.saving?.has(key)} onClick={() => writeState(key, 'ack', { meta: clearMeta(row, now) })}>{notify.saving?.has(key) ? 'Saving…' : 'Acknowledge'}</button>}
+        <button type="button" className={btn} data-action="resolve" data-testid="security-resolve" aria-expanded={resolveOpen} onClick={() => draft.edit({ open: !resolveOpen })}>Resolved…</button>
         <OpenInChat id={id} />
       </div>
       {resolveOpen && (
@@ -197,7 +202,7 @@ function SecurityControls({ row, notify, state, now, resolveOpen, setResolveOpen
               value={text}
               disabled={sending}
               placeholder="rotated the Slack token"
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => draft.edit({ text: e.target.value })}
               className="min-w-0 flex-1 rounded border border-border bg-background px-1.5 py-0.5 text-[12px]"
             />
           </label>
@@ -207,11 +212,15 @@ function SecurityControls({ row, notify, state, now, resolveOpen, setResolveOpen
               className={btn}
               data-testid="security-resolve-confirm"
               disabled={sending || !text.trim()}
-              onClick={() => answerOwner(id, { version: row.version, resolve: true, text: text.trim() }, { answerText: `OWNER (via cockpit): resolved: ${text.trim()}` })}
+              onClick={async () => {
+                const words = text.trim();
+                const reply = await answerOwner(id, { version: row.version, resolve: true, text: words }, { answerText: `OWNER (via cockpit): resolved: ${words}` });
+                if (reply?.phase === 'accepted') draft.sent(words);
+              }}
             >
               Confirm
             </button>
-            <button type="button" className={btn} data-testid="security-resolve-cancel" onClick={() => { setResolveOpen(false); setText(''); }}>Cancel</button>
+            <button type="button" className={btn} data-testid="security-resolve-cancel" onClick={draft.cancel}>Cancel</button>
           </div>
           <div className={note}>This closes the alert. It does not rotate anything for you.</div>
         </div>
@@ -223,21 +232,24 @@ function SecurityControls({ row, notify, state, now, resolveOpen, setResolveOpen
 }
 
 /** The actions block for one row. `children` are the parent's own trailing controls (jump, Open, Copy id). */
-export default function NotifyActions({ row, notify, now = Date.now(), children }) {
-  const [resolveOpen, setResolveOpen] = React.useState(false);
+export default function NotifyActions({ row, notify, now = Date.now(), draftScope, waits = false, children }) {
   const cls = actionClassOf(row);
+  // A question's reply box and a security row's "Resolved…" form. With a `draftScope` the words outlive the row (resolveDrafts.js).
+  const draftKey = cls === 'security' ? keyOf(row) : cls === 'ask' ? `ask:${row.id}` : null;
+  const draft = useResolveDraft(draftScope, draftKey);
   const state = notify?.state ?? null;
   const n = notify ?? { errors: new Map(), answers: new Map(), seats: null };
   let body;
-  if (cls === 'ask') body = <AskControls row={row} notify={n} state={state} />;
-  else if (cls === 'security') body = <SecurityControls row={row} notify={n} state={state} now={now} resolveOpen={resolveOpen} setResolveOpen={setResolveOpen} />;
+  if (cls === 'ask') body = <AskControls row={row} notify={n} state={state} draft={draft} />;
+  else if (cls === 'security') body = <SecurityControls row={row} notify={n} state={state} now={now} draft={draft} />;
   // The limit of a feature: the warning stays while its cause stays, so there is nothing to clear here.
   else if (row?.kind === 'feature-limit') body = <div className={note}>This stays until the limit is raised or removed.</div>;
   else body = <ClearControls row={row} state={state} notify={n} now={now} />;
-  // COMP-UI-GATES-IN-DRAWER-1 (#62): an open Compose gate row is resolved here, above its clear controls.
+  // COMP-UI-GATES-IN-DRAWER-1 (#62): an open Compose gate row is resolved here, above its clear controls. `waits`: the list
+  // was opened to see what waits, so a row whose alert was cleared is answered here too.
   // Fix r2 (one door): the row's own scoped reference (composeGateRef), else the same pair read back from its key.
   const ref = row?.kind === 'compose-gate' ? (row.gateRef ?? composeGateRef(gateKeyOf(row.key)?.scope, row.gateId)) : null;
-  const gate = ref && !row.cleared ? <GateControls gateId={ref.gateId} scope={ref.workspaceId} /> : null;
+  const gate = ref && (waits || !row.cleared) ? <GateControls gateId={ref.gateId} scope={ref.workspaceId} /> : null;
   return (
     <div className="mt-1 flex flex-col gap-1" data-testid="notify-actions" data-class={cls}>
       {gate}

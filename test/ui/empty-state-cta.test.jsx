@@ -44,7 +44,7 @@ describe('DashboardView empty-state CTA (COCKPIT-5)', () => {
   });
 
   it('a build at an approval is shown as waiting, not as "No feature in progress" (A07 X3)', () => {
-    const items = [{ id: 'x', type: 'feature', title: 'SHOP', status: 'planned' }];
+    const items = [{ id: 'x', type: 'feature', title: 'SHOP', status: 'planned', lifecycle: { featureCode: 'SHOP' } }];
     const activeBuild = { featureCode: 'SHOP', mode: 'new', status: 'running', currentStepId: 'review_gate', stepNum: 3, totalSteps: 6 };
     render(<DashboardView items={items} gates={[{ id: 'g', itemId: 'x', status: 'pending' }]} activeBuild={activeBuild} featureCode={null} />);
     expect(screen.queryByText('No feature in progress.')).toBeNull();

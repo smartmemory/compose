@@ -3,6 +3,12 @@
 .ov .initiatives:not(.ov-plain *) {
   min-width: 0;
 }
+.ov .dependency-sources:not(.ov-plain *) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
 .ov .choice:not(.ov-plain *) {
   display: inline-flex;
   gap: 2px;
@@ -275,6 +281,15 @@
   text-align: left;
   white-space: normal;
   overflow: hidden;
+}
+.ov .stepMarks:not(.ov-plain *) {
+  display: grid;
+  gap: 4px;
+  color: var(--text);
+}
+.ov .graphHolds:not(.ov-plain *) svg {
+  display: inline-block;
+  vertical-align: text-bottom;
 }
 .ov .stepNode strong:not(.ov-plain *),
 .ov .stepNode small:not(.ov-plain *) {

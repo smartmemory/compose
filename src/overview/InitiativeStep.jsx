@@ -7,9 +7,9 @@
  * 3. The drawer content
  */
 import React from 'react';
-import { stamp } from './model.js';
+import { localStamps, stamp } from './model.js';
 import { StartState } from './InitiativeViews.jsx';
-import { isEntry, laterWords, pairsOf, timingWords, VERDICTS } from './initiativePick.js';
+import { HOLD_WORDS, isEntry, JOB_WORDS, laterWords, pairsOf, timingWords, VERDICTS } from './initiativePick.js';
 
 /** The drawer layer this content answers to (its heading too). */
 export const INITIATIVE_STEP = 'Initiative step';
@@ -28,7 +28,7 @@ function linksOf(reading, code) {
 }
 
 const at = (iso) => (iso ? stamp(iso) : 'time unknown');
-const statusOf = (reading, code) => (isEntry(reading, code) ? reading.entries[code].state : 'no record');
+const statusOf = (reading, code) => (isEntry(reading, code) ? localStamps(reading.entries[code].state) : 'no record');
 
 // ---- 2. Parts ---------------------------------------------------------------------------------------------------------
 function Linked({ reading, code, origin, show }) {
@@ -47,7 +47,10 @@ function Why({ entry, current, held }) {
   return (
     <section data-testid="initiative-step-why">
       <StartState entry={entry} current={current} />
-      {answer === 'running' && <p>Under way{entry.job ? ': ' + entry.job.what + ' (job ' + entry.job.job + ', started ' + at(entry.job.started) + ')' : ''}.</p>}
+      {answer === 'running' && <p>In progress.</p>}
+      {entry.job && <p data-testid="initiative-step-job">{JOB_WORDS[entry.job.check]}: {entry.job.what} (job {entry.job.job}, started {at(entry.job.started)}).</p>}
+      {(entry.holds ?? []).map((h) => <p key={h.from + h.text} data-testid="initiative-step-hold">{HOLD_WORDS[h.from]}: {h.text}</p>)}
+      {entry.holdGap && <p data-testid="initiative-step-hold-gap">Hold status unavailable: {entry.holdGap}</p>}
       {answer === 'not_open' && <p>Not open: {entry.state}.</p>}
       {answer === 'candidate' && (
         <p>{held ? 'This is a held reading. Return to live to check whether this step can start.' : current ? 'Its recorded dependencies, files and people do not hold it. Free capacity is a separate answer on the page.' : 'This reading is out of date, so no start claim is made. Refresh first.'}</p>

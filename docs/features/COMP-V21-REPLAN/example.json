@@ -1,0 +1,133 @@
+[
+  {
+    "kind": "preview",
+    "scope": {
+      "owner": {"workspace":"test-suite","project":"shop"},
+      "target": {"workspace":"test-suite","project":"shop","work":"SHIP-1"},
+      "planId": "shop/launch",
+      "baseVersion": 7,
+      "baseDigest": "3cfacdc6c8cd33d1829dc0099b7e28e8632a7da5c64a2b0c205b5dfd21c0d06d",
+      "sourceRevision": "shop-source-44"
+    },
+    "graph": {"locator":"example/source-44","sha256":"e38794ca8ad0a3790c7ef8725956a9d6b0b99b45842427dfd5c43935fff73d89"},
+    "filings": [],
+    "forecast": {"locator":"example/forecast-7","sha256":"b0abb0dc701dfc91107de41dabf8957e15251cb5f31596fc3b0a4483668d1846"},
+    "constraints": {"locator":"example/constraints-8","sha256":"9c2f4b5245f27c6beeca10d7f8d8cd00409068cde6553bbe00c796a4f83d8e58"},
+    "items": [
+      {
+        "work": {"workspace":"test-suite","project":"shop","work":"API-1"},
+        "before": {"state":"running","wave":null},
+        "after": {"state":"running","wave":null},
+        "membership": "retained",
+        "protections": ["live-claim"],
+        "decision": "keep",
+        "evidence": [{"locator":"example/attempt-api","sha256":"27f92a5b4df2891d86a377627da0f37504c44545371db0569b007ba2a71e6b26"}]
+      },
+      {
+        "work": {"workspace":"test-suite","project":"shop","work":"BASE-1"},
+        "before": {"state":"complete","wave":null},
+        "after": {"state":"complete","wave":null},
+        "membership": "retained",
+        "protections": ["completed-evidence"],
+        "decision": "keep",
+        "evidence": [{"locator":"example/accepted-base","sha256":"c7df07814b4181f3bf5fdac9ef65d25ce88a9c4e37f913fc3a228901f6f7454b"}]
+      },
+      {
+        "work": {"workspace":"test-suite","project":"shop","work":"DOCS-1"},
+        "before": {"state":"placed","wave":1},
+        "after": {"state":"placed","wave":1},
+        "membership": "retained",
+        "protections": [],
+        "decision": "keep",
+        "evidence": [{"locator":"example/approved-docs","sha256":"dde9e602301b38a019332559e3e95ad4339dd9397b0a34040513ede93ec508e3"}]
+      },
+      {
+        "work": {"workspace":"test-suite","project":"shop","work":"EXPORT-1"},
+        "before": {"state":"placed","wave":1},
+        "after": {"state":"held","wave":null},
+        "membership": "retained",
+        "protections": ["human-stop"],
+        "decision": "review",
+        "evidence": [{"locator":"example/stop-export","sha256":"321a59aff4200a0de055dbff520cca02773b2764e2ca9fb36543078e0b7fba97"}]
+      },
+      {
+        "work": {"workspace":"test-suite","project":"shop","work":"SHIP-1"},
+        "before": {"state":"placed","wave":2},
+        "after": {"state":"blocked","wave":null},
+        "membership": "retained",
+        "protections": [],
+        "decision": "review",
+        "evidence": [{"locator":"example/wait-export","sha256":"b28e92be2ddbc46fd37f3bf8239c85ef1f2f08e427cd710737fec34a021f6fe9"}]
+      }
+    ],
+    "digest": "03b45258ac5f5bb623ee89dabdafb9fa1f465ee35a7b8d6aafd706198357f952"
+  },
+  {
+    "operation": "approve-revision",
+    "scope": {
+      "owner": {"workspace":"test-suite","project":"shop"},
+      "target": {"workspace":"test-suite","project":"shop","work":"SHIP-1"},
+      "planId": "shop/launch",
+      "baseVersion": 7,
+      "baseDigest": "3cfacdc6c8cd33d1829dc0099b7e28e8632a7da5c64a2b0c205b5dfd21c0d06d",
+      "sourceRevision": "shop-source-44"
+    },
+    "request": "e4e22411-0902-47a4-95da-8bff0021ce54",
+    "previewDigest": "03b45258ac5f5bb623ee89dabdafb9fa1f465ee35a7b8d6aafd706198357f952",
+    "reason": "Keep the export hold and finish the independent guide."
+  },
+  {
+    "kind": "revision",
+    "scope": {
+      "owner": {"workspace":"test-suite","project":"shop"},
+      "target": {"workspace":"test-suite","project":"shop","work":"SHIP-1"},
+      "planId": "shop/launch",
+      "baseVersion": 7,
+      "baseDigest": "3cfacdc6c8cd33d1829dc0099b7e28e8632a7da5c64a2b0c205b5dfd21c0d06d",
+      "sourceRevision": "shop-source-44"
+    },
+    "previewDigest": "03b45258ac5f5bb623ee89dabdafb9fa1f465ee35a7b8d6aafd706198357f952",
+    "version": 8,
+    "planDigest": "ef1251a325857f45d0fe9484e723700f19b7981a95ca46962c37ce2ef589e09a",
+    "pendingOwners": [],
+    "receipt": {
+      "subject": {"workspace":"test-suite","project":"shop","work":"SHIP-1"},
+      "request": "e4e22411-0902-47a4-95da-8bff0021ce54",
+      "idempotencyKey": "e4e22411-0902-47a4-95da-8bff0021ce54",
+      "operationDigest": "175b2d3479b1099b6c04b4de0aacd0488c614511e2093b504826ba30cf1ed72a",
+      "actor": "test-reviewer",
+      "at": "2027-01-01T01:00:01Z",
+      "version": 8,
+      "event": "plan-event-8",
+      "outcome": "applied",
+      "reason": "Keep the export hold and finish the independent guide."
+    }
+  },
+  {
+    "kind": "attempt-binding",
+    "subject": {"workspace":"test-suite","project":"shop","work":"DOCS-1"},
+    "target": {"workspace":"test-suite","project":"shop","work":"SHIP-1"},
+    "revisionEvent": "plan-event-8",
+    "plan": {"planId":"shop/launch","step":"docs","base_version":8},
+    "planHash": "ef1251a325857f45d0fe9484e723700f19b7981a95ca46962c37ce2ef589e09a",
+    "workflowRevision": "write-guide-3",
+    "step": "build",
+    "request": "81de4d43-9d54-46cc-b1c1-306127fff421",
+    "attempt": {"assignment":"guide-worker","revision":2,"attempt":"ed48c3c1-c495-4ad1-be15-a10dcc5098ce"},
+    "participant": "test-worker",
+    "unit": "unit-guide",
+    "lane": "docs",
+    "wave": null,
+    "executorInputs": {"locator":"example/executor-inputs","sha256":"933844e8d10bbaaa5cc2666d163ffcc440e13b27eaede2c82e69e108505450c0"},
+    "brief": {"locator":"example/guide-brief","sha256":"cf2fbcea38a45a395529d3e055b68b98afea572096d90762e8bfe06e8c78c75c"},
+    "allowEvent": "start-event-19",
+    "prerequisites": [{"locator":"example/accepted-base","sha256":"c7df07814b4181f3bf5fdac9ef65d25ce88a9c4e37f913fc3a228901f6f7454b"}],
+    "admission": {
+      "reservation": "seat-9",
+      "machine": "test-runner",
+      "evaluatedAt": "2027-01-01T01:00:10Z",
+      "expiresAt": "2027-01-01T01:01:10Z",
+      "proof": {"locator":"example/cadence-9","sha256":"5aa8f1f022e1d280195c98c94182bc53ac9c0e154031bda0126448cfa4813fc8"}
+    }
+  }
+]

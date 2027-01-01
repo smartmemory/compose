@@ -40,6 +40,22 @@ it('A02-F1: the Decisions page names what could not be read and keeps what is kn
   expect(screen.queryByTestId('overview-decisions-unread')).toBeNull();
 });
 
+it('an approval that was answered here is a decision, in the reading from before the answer too', () => {
+  const absent = read({ sources: { asks: { ok: true, absent: true } } });
+  const approvals = (rows) => ({ rows, other: [], unplaced: [], followUps: [], unread: [], followUpsUnread: [] });
+  const gate = { key: 'gate:g1', kind: 'compose-gate', gateId: 'g1', title: 'Approve the plan' };
+  const view = (rows, page, workspaceId = 'books') => <OverviewView data={absent} approvals={approvals(rows)} workspaceId={workspaceId}
+    page={page} go={noop} refresh={noop} renderPage={() => <p>answer list</p>} />;
+  const { container, rerender } = render(view([gate], 'home'));
+  rerender(view([], 'home'));
+  expect(container.textContent).toContain('No decisions waiting');
+  expect(container.textContent).not.toContain('No decisions recorded yet');
+  rerender(view([], 'review'));
+  expect(screen.queryByText('No decisions are recorded for this project yet.')).toBeNull();
+  rerender(view([], 'review', 'other'));
+  expect(screen.getByText('No decisions are recorded for this project yet.')).toBeTruthy();
+});
+
 it('A02-F1: the home of a plain project says it too', () => {
   render(<ProjectWork page="home" data={read({ sources: broken, projectWork: { items: [], skipped: 0 } })} />);
   expect(screen.getByRole('alert').textContent).toContain('Decisions could not be read');

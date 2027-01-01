@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { isTerminalBuildStatus, LIMIT_REACHED } from '../../lib/pipeline-steps.js';
 import { sameBuild, stopBuild, stopQuestion } from '../../lib/stopBuild.js';
-import { pairLinkBackTo } from '../../lib/wsFetch.js';
+import PairLink from '../shared/PairLink.jsx';
 import { useConfirm } from '../ui/DialogProvider.jsx';
 import { useVisionStore } from '../vision/useVisionStore.js';
 
@@ -59,7 +59,7 @@ function OtherBuild({ build, waiting }) {
       </div>
       {refused && (
         <p role="alert" className="mt-1 text-destructive">{refused.text}{refused.notPaired && (
-          <> <a className="underline" href={pairLinkBackTo(window.location.pathname + window.location.search)}>Pair this browser</a></>
+          <> <PairLink /></>
         )}</p>
       )}
     </li>

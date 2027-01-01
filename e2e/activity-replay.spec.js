@@ -1,80 +1,7 @@
-// Real assignment commands, real workspace-scoped service and a read-only
-// browser. No mailbox routes or job programs are configured in this fixture.
 import { expect, test } from '@playwright/test';
-import { mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
-import { makeSandbox, startServer, startCockpit, stopAll } from '../scripts/flows/flow-env.mjs';
-import { createWorkController } from '../lib/work-control.js';
-import { digest } from '../lib/work-contracts.js';
+import { writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { addLaunch } from './activity-launch.mjs';
-import { writeFlow } from '../lib/flow-location.js';
-
-function prepare(root) {
-  const workspace = 'ws', project = 'app';
-  const from = Math.floor(Date.now() / 60000) * 60000 - 360_000;
-  const at = min => new Date(from + min * 60000).toISOString();
-  const dir = join(root, '.compose/data/work-control');
-  mkdirSync(dir, { recursive: true });
-  const policy = { controller: 'compose', workspace, project, policyRevision: 'v1', maxMinutes: 60,
-    participants: { author: { routeRevision: 'a', roles: ['request', 'verify'] }, reviewer: { routeRevision: 'r', roles: ['review'] } } };
-  const config = join(root, '.compose/compose.json');
-  writeFileSync(config, JSON.stringify({ ...JSON.parse(readFileSync(config)), project: { name: project, lanes: [], modules: [] } }));
-  writeFileSync(join(dir, 'policy.json'), JSON.stringify(policy));
-  writeFileSync(join(root, 'brief.md'), 'A private brief');
-  const step = (work, min, actor, change) => {
-    const controller = createWorkController({ root, policy, actor, clock: () => new Date(at(min)) });
-    return controller.execute({
-      attempt: { assignment: 'export', revision: 1, attempt: 'attempt-' + work }, change,
-      context: { subject: { workspace, project, work }, request: 'receipt-' + work, actor,
-        baseVersion: controller.status(work).version, idempotencyKey: 'check-' + min },
-    }).receipt;
-  };
-  const offer = work => step(work, 0, 'author', {
-    op: 'offer', participant: 'reviewer', permission: 'review', returnTo: 'author', acceptBy: at(30),
-    criteria: ['A receipt'], deliverable: 'Review ' + work, input: { locator: 'brief.md', sha256: digest('A private brief') },
-    plan: null, routeRevision: 'r', policyRevision: 'v1', workflowRevision: 'w' });
-  const sent = offer('TEST-EXPORT');
-  const delivered = step('TEST-EXPORT', 1, 'compose', { op: 'delivered', transportReceipt: 'test-delivery' });
-  const accept = () => step('TEST-EXPORT', 2, 'reviewer', { op: 'accept', firstStep: 'Read the export', firstEvidenceBy: at(30) });
-  return { accept, offer, sent, delivered, visit: { workspace, from, until: from + 360000 },
-    journal: join(dir, 'events.jsonl') };
-}
-
-async function run(page, body, seed) {
-  const sb = makeSandbox('test-replay'), taken = new Set();
-  let server, dev;
-  try {
-    const fixture = prepare(sb.ws);
-    seed?.(sb.ws, fixture);
-    const queues = join(sb.ws, 'queues');
-    mkdirSync(queues, { recursive: true });
-    writeFileSync(join(queues, 'sample-units.json'), JSON.stringify({ units: {
-      'TEST-EXPORT': { state: 'review', ready_at: fixture.sent.at, title: 'Export accounts' },
-    } }));
-    const previous = process.env.COMPOSE_PROCESS_QUEUES_DIR;
-    try {
-      process.env.COMPOSE_PROCESS_QUEUES_DIR = queues;
-      server = await startServer(sb, taken);
-    } finally {
-      if (previous === undefined) delete process.env.COMPOSE_PROCESS_QUEUES_DIR;
-      else process.env.COMPOSE_PROCESS_QUEUES_DIR = previous;
-    }
-    if (process.env.COMPOSE_PACKAGED_UI !== '1') dev = await startCockpit(sb, server, taken);
-    const base = (dev || server).base;
-    const errors = [], writes = [];
-    page.on('pageerror', error => errors.push(error.message));
-    page.on('request', req => {
-      if (!['GET', 'HEAD'].includes(req.method()) &&
-          /\/api\/(work-control|agent|launch|builds|vision\/gates|fleet\/owner-answer)/.test(req.url())) writes.push(req.url());
-    });
-    page.setDefaultTimeout(12000);
-    const open = async visit => page.goto(base + '/' + writeFlow('', visit));
-    const area = page.getByRole('region', { name: 'Activity Replay' });
-    await body({ ...fixture, base, open, area });
-    expect(errors).toEqual([]);
-    expect(writes).toEqual([]);
-  } finally { stopAll(dev?.child, server?.child); sb.remove(); }
-}
+import { run } from './activity-project.mjs';
 
 test('inspect each transfer, follow its exact attempt and return to the playhead with keyboard focus', async ({ page }) => {
   await run(page, async ({ area, accept, visit, open, journal, delivered }) => {
@@ -94,11 +21,11 @@ test('inspect each transfer, follow its exact attempt and return to the playhead
     await expect(evidence).toContainText(delivered.event);
     await area.getByRole('button', { name: 'Zoom in' }).click();
     await area.getByRole('button', { name: /app.*TEST-EXPORT/ }).first().click();
-    await area.getByRole('button', { name: 'Inspect attempt 1' }).click();
+    await area.getByRole('button', { name: 'Inspect handoff revision 1' }).click();
     await expect(area.getByRole('region', { name: 'Recorded attempt' })).toContainText('attempt-TEST-EXPORT');
     await expect(area.locator('ol li')).toHaveCount(2);
     await page.goBack();
-    await expect(area.getByRole('button', { name: 'Inspect attempt 1' })).toBeFocused();
+    await expect(area.getByRole('button', { name: 'Inspect handoff revision 1' })).toBeFocused();
     await expect(area.getByRole('button', { name: 'Reset map' })).toContainText('125%');
     await expect(area.getByRole('slider')).toHaveValue('1');
     await area.getByRole('button', { name: 'Next event' }).click();
@@ -173,7 +100,7 @@ test('a copied link to an earlier transfer opens that exact attempt or says it i
     await expect(area.getByRole('slider')).toHaveValue('2', { timeout: 25000 });
     const earlier = area.getByRole('group', { name: 'Recorded events' }).getByRole('button', { name: /TEST-SECOND/ });
     await earlier.click();
-    await area.getByRole('button', { name: 'Inspect attempt 1' }).click();
+    await area.getByRole('button', { name: 'Inspect handoff revision 1' }).click();
     await expect(area).toContainText('attempt-TEST-SECOND');
     const copied = page.url();
     const fresh = await page.context().newPage();
@@ -355,7 +282,7 @@ test('Dates preserves each untouched endpoint and shows the day in both event li
     await expect(rows.getByRole('button')).toHaveCount(2, { timeout: 25000 });
     const date = await page.evaluate(ms => new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(ms), visit.from + 60_000);
     await expect.soft(rows.locator('time').first()).toContainText(date);
-    await area.getByRole('button', { name: 'Inspect attempt 1' }).click();
+    await area.getByRole('button', { name: 'Inspect handoff revision 1' }).click();
     await expect.soft(area.locator('li time').last()).toContainText(date);
     await area.getByRole('button', { name: 'Back to Activity' }).click();
     const dates = area.getByRole('button', { name: 'Dates', exact: true });

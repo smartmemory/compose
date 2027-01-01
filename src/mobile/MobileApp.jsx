@@ -7,6 +7,7 @@ import { projectOf } from '../components/popoutName.js';
 import ProjectNotice from '../components/shared/ProjectNotice.jsx';
 import PairPage from './pages/PairPage.jsx';
 import { isGatePending } from '../lib/pipeline-steps.js';
+import { gateItemFinder } from '../components/roadmap/reader/decisionPaths.js';
 import BottomNav from './components/BottomNav';
 import AgentsTab from './tabs/AgentsTab';
 import RoadmapTab from './tabs/RoadmapTab';
@@ -124,6 +125,7 @@ function MobileShell() {
     items,
     records,
     recordsError,
+    recordsAbsent,
     refetchRecords,
     loading: itemsLoading,
     error: itemsError,
@@ -142,13 +144,16 @@ function MobileShell() {
   useMonitorEvents({ active, gates, items, itemsLoading });
 
   // ── Badge computation ─────────────────────────────────────────────────────
+  // A review opened before its feature had an item carries none: each approval is placed against all items first, as on Home.
+  const itemOf = gateItemFinder(items);
+  const placedGates = gates.map((gate) => ({ ...gate, itemId: itemOf(gate)?.id ?? null }));
   const badges = {};
   if (gates.length > 0) {
     badges.agents = { count: gates.length, level: 'warn' };
   }
   if (active?.status === 'failed') {
     badges.builds = { level: 'error' };
-  } else if ([active, ...others].some((build) => isGatePending(build, gates, items))) {
+  } else if ([active, ...others].some((build) => isGatePending(build, placedGates, items))) {
     badges.builds = { level: 'warn' };
   }
 
@@ -171,6 +176,7 @@ function MobileShell() {
         items={items}
         records={records}
         recordsError={recordsError}
+        recordsAbsent={recordsAbsent}
         loading={itemsLoading}
         error={itemsError}
         offline={itemsOffline}

@@ -26,7 +26,7 @@ export function Controls({ range, workspace, live, follow, freeze, search, filte
       </div>
       <div className="activity-period" role="group" aria-label="Activity interval">
         {[[1, '1h'], [24, '24h'], [168, '7d'], [720, '30d']].map(([h, name]) =>
-          <button key={h} aria-pressed={range.until - range.from === h * 3_600_000}
+          <button key={h} title={'Last ' + name} aria-pressed={!!history.state?.flowView?.recent && range.until - range.from === h * 3_600_000}
             onClick={() => visitFlow(workspace, recent(h * 3_600_000), { live })}>{name}</button>)}
         <button aria-expanded={!!dates} onClick={() => change(dates ? null : {
           original: { from: range.from, until: range.until }, from: local(range.from), until: local(range.until),

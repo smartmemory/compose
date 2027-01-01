@@ -31,6 +31,10 @@
 .ov .handoffStatus[data-state=verified] { color: var(--done); }
 .ov .handoffStatus[data-state=retired] { color: var(--muted); }
 .ov .handoffStatus[data-state=submitted] { color: var(--next); }
+.ov .handoffDetail { overflow-wrap: anywhere; container-type: inline-size; }
+.ov .handoffDetail h2:not(.ov-plain *) { margin-block: 6px 3px; }
+.ov .handoff-next { display: flex; flex-wrap: wrap; gap: 5px 14px; align-items: baseline; margin: 12px 0 4px; }
+.ov .handoff-meta summary { color: var(--accent); }
 .ov .handoffDetail dl {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -70,7 +74,7 @@
 }
 .ov .reviewMilestones {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 72px), 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px 4px;
   margin: 16px 0;
 }
@@ -89,7 +93,7 @@
 }
 .ov .reviewIntervals {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 118px), 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   margin-bottom: 12px;
 }
@@ -101,4 +105,69 @@
   border: 1px solid var(--line);
   border-radius: 8px;
   font-variant-numeric: tabular-nums;
+}
+
+.ov .monitor-heading,
+.ov .handoff-who { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-width: 0; }
+.ov .monitor-heading :is(.handoff-shortcut, .build-shortcut, .release-shortcut):not(.ov-plain *) {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--accent);
+  padding: 6px 8px;
+  background: var(--accentBg);
+  gap: 6px;
+}
+.ov .monitor-heading :is(.handoff-shortcut, .build-shortcut, .release-shortcut) svg { width: 15px; height: 15px; }
+.ov .handoff-lookup .field { width: 100%; margin: 14px 0 6px; }
+.ov .handoff-lookup input { min-width: 0; flex: 1; }
+.ov .handoff-lookup .itemLine:not(.ov-plain *) { position: relative; padding-right: 22px; }
+.ov .handoff-lookup .itemLine > svg { position: absolute; right: 0; top: calc(50% - 8px); }
+.ov .handoff-who { margin-top: 6px; font-size: 13px; }
+.ov .handoff-events {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 112px), 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.ov .handoff-events div { border-top: 2px solid var(--accent); padding-top: 7px; overflow-wrap: anywhere; }
+.ov .handoff-events strong { display: block; font-size: 15px; margin-block: 3px; }
+.ov .handoff-events time { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.ov .handoff-reference { margin-block: 12px; font-size: 13px; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .ov .monitor-heading :is(.handoff-shortcut, .build-shortcut, .release-shortcut) { min-height: 44px; }
+}
+@container (max-width: 380px) {
+  .ov .reviewIntervals { grid-template-columns: 1fr; gap: 5px; }
+  .ov .reviewIntervals > div { display: flex; justify-content: space-between; align-items: baseline; padding: 0; border: none; }
+  .ov .reviewIntervals > div > strong { flex: none; }
+  .ov .handoff-events { grid-template-columns: 1fr; gap: 6px; }
+  .ov .handoff-events div {
+    border-top: none; border-left: 2px solid var(--accent); padding: 1px 8px;
+    display: grid; grid-template-columns: 95px 1fr; align-items: center;
+  }
+  .ov .handoff-events strong { margin: 0; font-size: 14px; }
+  .ov .handoff-events time { grid-column: 2; }
+}
+
+@container (max-width: 315px) {
+  .ov .reviewMilestones { grid-template-columns: 1fr; gap: 4px; }
+  .ov .reviewMilestones > span[data-recorded] { display: flex; align-items: center; border: none; padding: 0; gap: 8px; }
+}
+.ov .handoff-reference button:not(.ov-plain *) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  color: var(--accent);
+  padding-inline: 0;
+  font-weight: 550;
+}
+.ov .handoff-reference blockquote {
+  margin: 4px 0 8px;
+  padding: 9px 12px;
+  border-left: 2px solid var(--accent);
+  background: var(--surface);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
 }

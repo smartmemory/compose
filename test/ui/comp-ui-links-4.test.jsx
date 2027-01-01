@@ -63,9 +63,23 @@ describe('App: a refused doc request says why', () => {
     expect(window.location.search).toContain('view=tree');
   }, 30000);
 
-  it('M1: availability pending, double-click, then the check settles to no: the Wiki room says it is unavailable, and the document is open', async () => {
+  it('V2.1 050: availability pending, double-click a document: it is read here over the list, before and after the answer', async () => {
     mockFetch('pending');
     const { container } = await renderApp('?view=tree');
+    await waitFor(() => expect(row(container)).toBeTruthy());
+    await waitFor(() => expect(settleWiki).toBeTypeOf('function'));
+    fireEvent.doubleClick(row(container));
+    expect((await screen.findByTestId('document-reader')).getAttribute('aria-label')).toBe(DOC);
+    expect(window.location.search).toContain('view=tree');
+    await act(async () => { settleWiki({ available: false }); });
+    expect(screen.getByTestId('document-reader')).toBeTruthy();
+    expect(screen.queryByTestId('tool-unavailable')).toBeNull();
+    expect(window.location.search).toContain('view=tree');
+  }, 30000);
+
+  it('M1: availability pending, double-click a file the reader cannot show, then no: the Wiki room says so, with the notice', async () => {
+    mockFetch('pending');
+    const { container } = await renderApp('?view=tree', { ...ITEM, files: [PICTURE] });
     await waitFor(() => expect(row(container)).toBeTruthy());
     await waitFor(() => expect(settleWiki).toBeTypeOf('function'));
     fireEvent.doubleClick(row(container));
@@ -73,7 +87,7 @@ describe('App: a refused doc request says why', () => {
     await act(async () => { settleWiki({ available: false }); });
     expect((await screen.findByTestId('tool-unavailable')).textContent).toMatch(/unavailable|not available/i); // COMP-OVERVIEW-2 (N8): never another room in its place
     expect(window.location.search).toContain('view=wiki');
-    expect(await screen.findByTestId('document-reader')).toBeTruthy();
+    expect(await screen.findByText(MSG)).toBeTruthy();
   }, 30000);
 });
 

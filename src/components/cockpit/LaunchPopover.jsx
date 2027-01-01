@@ -92,7 +92,8 @@ export default function LaunchPopover({ activeBuild, onClose, inline = false, un
         <LaunchUnitsPanel onClose={onClose} {...(unitsApi ? { api: unitsApi } : {})} />
       </section>
       {dialog}
-      <form className="p-2 space-y-2" onSubmit={handleSubmit} aria-label="Start a Compose feature lifecycle" data-testid="launch-group-lifecycle">
+      {/* ov-plain: inside the Overview header its button and input rules would strip the marked choice and the field outlines. */}
+      <form className="ov-plain p-2 space-y-2" onSubmit={handleSubmit} aria-label="Start a Compose feature lifecycle" data-testid="launch-group-lifecycle">
         <div className="text-[11px] font-medium text-foreground">Start a Compose feature lifecycle</div>
         <div className="space-y-1">
           <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Lifecycle</div>

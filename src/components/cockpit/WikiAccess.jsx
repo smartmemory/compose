@@ -3,7 +3,7 @@ import { createWikiDataClient } from '../../lib/clients/wiki.js';
 
 // Each boundary lives for one Compose project, Wiki grant and frame origin.
 // A refusal unmounts cached results, suggestions, selected excerpts and the frame together.
-export default function WikiAccess({ workspace, client, children }) {
+export default function WikiAccess({ workspace, projectId, client, children }) {
   const [failure, setFailure] = useState(null);
   const [checking, setChecking] = useState(false);
   const generation = useRef(0);
@@ -12,7 +12,7 @@ export default function WikiAccess({ workspace, client, children }) {
     setChecking(false);
     setFailure('Wiki access is unavailable for this project.');
   }, []);
-  const data = useMemo(() => client ?? createWikiDataClient({ onDenied: denied }), [client, denied]);
+  const data = useMemo(() => client ?? createWikiDataClient({ onDenied: denied, projectId }), [client, denied, projectId]);
   const recheck = useCallback(async () => {
     if (!workspace) return;
     const attempt = ++generation.current;

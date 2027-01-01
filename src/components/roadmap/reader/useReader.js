@@ -75,6 +75,8 @@ const keys = [
   'old',
   'recent',
   'feature',
+  'planOwner',
+  'planVersion',
 ];
 export function readState(workspace) {
   const p = new URLSearchParams(location.search);
@@ -91,6 +93,8 @@ export function restorePlace(root, place) {
   if (dialog && place.dialogScroll != null) dialog.scrollTop = place.dialogScroll;
   const dependents = (dialog ?? root).querySelector('.rc-impact-list');
   if (dependents && place.impactScroll != null) dependents.scrollTop = place.impactScroll;
+  const results = root.querySelector('.lp-list');
+  if (results && place.pathScroll != null) results.scrollTop = place.pathScroll;
   if (place.key)
     [...(dialog ?? root).querySelectorAll('[data-rm]')]
       .find((el) => el.dataset.rm === place.key)
@@ -104,6 +108,7 @@ export function leavePlace(root, workspace) {
     workspace,
     tab: new URLSearchParams(location.search).get('rm_tab') ?? '',
     scroll: root.scrollTop,
+    pathScroll: root.querySelector('.lp-list')?.scrollTop,
     map: mapPosition(root),
     dialogScroll: root.querySelector('dialog[open]')?.scrollTop,
     impactScroll: root.querySelector('.rc-impact-list')?.scrollTop,

@@ -140,5 +140,10 @@ export default { ...cfg, clearScreen: false, cacheDir: ${JSON.stringify(path.joi
 }
 
 export function stopAll(...children) {
-  for (const c of children) if (c && c.exitCode === null) c.kill('SIGTERM');
+  // Initiate every shutdown synchronously. A caller removing a project on disk must
+  // wait for final writes (in particular the vision store's shutdown snapshot).
+  const live = children.filter(c => c && c.exitCode === null && c.signalCode === null);
+  const exited = live.map(c => new Promise(done => c.once('exit', done)));
+  for (const c of live) c.kill('SIGTERM');
+  return Promise.all(exited);
 }

@@ -25,6 +25,7 @@ export function resetLosses(settings) {
     policies.length ? `Phase policies of this project: ${policies.join(', ')}` : 'Phase policies: none is changed in this project',
     ...(steps.length ? [`Rules for build steps: ${steps.join(', ')}`] : []),
     ...(settings.delivery?.tests === 'no-tests' ? ['Automatic merges will require passing tests again.'] : []),
+    ...(settings.budget?.at_ceiling === 'stop' ? ['When a feature reaches its limit: Start no new step goes back to Warn and go on'] : []),
     `Iteration limits: review ${iterations.review?.maxIterations ?? 10}, coverage ${iterations.coverage?.maxIterations ?? 15}`,
     `Agent models: ${Object.entries(models).map(([key, model]) => `${settingName('models.' + key).replace('Model for ', '')} ${model}`).join(', ')}`,
     `Appearance: theme ${ui.theme || 'system'}, density ${ui.density || DISPLAY_DEFAULTS.density}, text size ${ui.textSize ?? DISPLAY_DEFAULTS.textSize}, contrast ${ui.contrast || DISPLAY_DEFAULTS.contrast}, motion ${ui.motion || DISPLAY_DEFAULTS.motion}, first view ${VIEW_LABELS[ui.defaultView] || ui.defaultView || DEFAULT_VIEW}, and saved layout choices`,

@@ -25,7 +25,7 @@ import { Separator } from '@/components/ui/separator.jsx';
 import AgentPanel from './AgentPanel.jsx';
 import { togglePhase } from './attentionQueueState.js';
 import { useIdeaboxStore } from './useIdeaboxStore.js';
-import { needsTriage } from './ideaMetrics.js';
+import { ideasUnread, needsTriage } from './ideaMetrics.js';
 import FleetProjectsSection from './FleetProjectsSection.jsx';
 
 // ---------------------------------------------------------------------------
@@ -34,12 +34,13 @@ import FleetProjectsSection from './FleetProjectsSection.jsx';
 
 function IdeasSection({ onViewChange }) {
   const ideas = useIdeaboxStore(s => s.ideas);
+  const unread = useIdeaboxStore(s => ideasUnread(s) === 'failed');
   const untriagedCount = React.useMemo(
     () => ideas.filter(needsTriage).length,
     [ideas],
   );
 
-  if (untriagedCount === 0) return null;
+  if (untriagedCount === 0 && !unread) return null;
 
   return (
     <div className="px-2 mb-2">
@@ -56,7 +57,7 @@ function IdeasSection({ onViewChange }) {
         title="View untriaged ideas"
       >
         <Lightbulb className="h-3 w-3 shrink-0 text-amber-400" />
-        <span className="flex-1 text-left">{untriagedCount} untriaged</span>
+        <span className="flex-1 text-left">{unread ? 'Could not be read' : `${untriagedCount} untriaged`}</span>
       </button>
     </div>
   );

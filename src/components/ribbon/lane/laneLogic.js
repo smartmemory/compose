@@ -118,13 +118,24 @@ export function asOfWord(asOf, now) {
   return `as of ${HAS_ZONE.test(String(asOf)) ? when(asOf, now) : clock(asOf)}`;
 }
 
-/** EXPECTED LANDING as one line: the estimate with its `as of`, "on answer", or the no-data words. */
+/** Why there is no estimate, in a few words, or null when only the source's own line can say it (shown beside the words). */
+export function noEstimateWhy(eta) {
+  if (eta?.error) return 'unreadable';
+  const raw = eta?.noData ? String(eta.raw ?? '') : '';
+  if (raw.startsWith('no estimate profile for ')) return 'no profile';
+  return /\bn\s*(?:=\s*\d\b|<\s*10\b)/.test(raw) ? 'n<10' : null; // the estimator's floor is 10 records
+}
+
+/** EXPECTED LANDING as one line: the estimate with its `as of`, "on answer", or why there is none. */
 export function expectedLanding(lane, now, asOf = now) {
   // FU-1: the ribbon's own at-now answer (`laneState`), not a second selection rule; cause owner means "on answer".
   if (laneState(lane, now, asOf)?.cause === 'owner') return { text: 'on answer', sub: 'waiting on you' };
   const eta = lane?.eta;
   if (!eta) return { text: 'no estimate', sub: null };
-  if (eta.noData) return { text: 'no estimate (n<10)', sub: eta.raw || null };
+  if (eta.noData || eta.error) {
+    const why = noEstimateWhy(eta);
+    return { text: why ? `no estimate (${why})` : 'no estimate', sub: eta.raw || eta.error || null };
+  }
   return { text: `p50 ${etaWord(eta.p50, now)} · p80 ${etaWord(eta.p80, now)}`, sub: asOfWord(eta.asOf, now) };
 }
 

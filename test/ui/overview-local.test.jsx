@@ -18,6 +18,7 @@ it('keeps local decisions, filters real statuses and opens the workspace record'
   try {
     const view = within(container);
     expect(view.getByText('Awaiting your decision (1)')).toBeTruthy();
+    expect(view.getByText('example', { selector: '.reading-project bdi' })).toBeTruthy();
     fireEvent.click(view.getByText('In progress 1'));
     expect(view.queryByText('First change')).toBeNull();
     const url = new URL(view.getByText('Second change').closest('a').href);
@@ -68,6 +69,9 @@ it('C9-G12-8: says which items differ between the roadmap file and the record, a
     const { container, unmount } = render(<ProjectWork page="home" data={{ projectWork: { items: [], skipped: 0, stale, rowIssues } }} />);
     try { return within(container).getByRole('alert').textContent; } finally { unmount(); }
   };
+  const conflicting = said([], [{ code: 'AX-2', reason: 'conflict', statuses: ['BLOCKED', 'IN_PROGRESS'], record: 'IN_PROGRESS' }]);
+  expect(conflicting).toMatch(/AX-2 has conflicting statuses.*blocked.*in progress.*kept/i);
+  expect(conflicting).not.toContain(STALE_ROWS_REPAIR);
   const missing = said([], [{ code: 'AX-1', reason: 'missing', count: 0, expected: 1 }]);
   expect(missing).toContain('AX-1 has missing rows');
   expect(missing).toContain('compose roadmap check');
@@ -94,6 +98,7 @@ it('C5-A16-E-21: names the entry that could not be read and says what helps', ()
   };
   expect(said({ skipped: 1, unread: ['ORCH-6'] })).toEqual(['The record of ORCH-6 could not be read. Repair or restore its file in the project folder, then press Retry. Retry']);
   expect(said({ skipped: 2, unread: ['ORCH-6', 'ORCH-7'] })[0]).toMatch(/^The records of ORCH-6, ORCH-7 could not be read\. Repair or restore their files/);
+  expect(said({ skipped: 0, absent: ['Gone'] })).toEqual(['Gone is listed, but its roadmap folder does not exist, so nothing of it is shown here. Restore the folder, then press Refresh. Refresh']);
   expect(said({ skipped: 2, unread: ['ORCH-6'] })[1]).toMatch(/^Could not read 1 roadmap entry\./); // one with no name
 });
 

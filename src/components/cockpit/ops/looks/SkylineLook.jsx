@@ -64,7 +64,7 @@ function Sky({ bins, startDate, width, height, ui, intervals, inspect }) {
   // fix r1 (review MEDIUM 1): never narrower than its grid, so on a narrow window the parent scrolls instead of clipping days.
   const W = Math.max(width, 34 + hours * cw);
   return (
-    <svg width={W} height={H} className="text-foreground" shapeRendering="crispEdges" data-testid="skyline-svg" aria-label="Skyline, one block per unit at its hour">
+    <svg width={W} height={H} className="text-foreground" shapeRendering="crispEdges" data-testid="skyline-svg" aria-label="Skyline, one block per unit per day at its hour">
       {intervals.map((hour, k) => (
         <rect key={k} x={30 + k * cw} y={H - 32} width={bw} height={16} rx={1.5}
           className="cursor-pointer hover:fill-sky-400 focus-visible:stroke-foreground"
@@ -88,7 +88,8 @@ function Sky({ bins, startDate, width, height, ui, intervals, inspect }) {
   );
 }
 
-function StuckStrip({ items, data, height, ui, label }) {
+function StuckStrip({ items, data, height, ui, label, past }) {
+  if (past) return <Zone title="Stuck" count="unknown" testId="skyline-stuck" className="w-[230px] shrink-0 monitor-stuck" />;
   const st = stuckSorted(items, data);
   const mx = Math.max(60, ...st.map((s) => s.age ?? 0));
   const bh = Math.max(4, Math.min(12, Math.floor((height - 30) / Math.max(st.length, 1)) - 2));
@@ -104,7 +105,7 @@ function StuckStrip({ items, data, height, ui, label }) {
   );
 }
 
-const LEGEND = [['landed', 'up'], ['running', 'up'], ['worked', 'up'], ['queued', 'down'], ['waiting', 'down'], ['unknown', 'down']];
+const LEGEND = [['landed', 'up'], ['running', 'up'], ['worked', 'up'], ['queued', 'down'], ['waiting', 'down'], ['unknown', 'down'], ['unstarted', 'down']];
 
 export default function SkylineLook({ data, day, items, ui }) {
   const ref = useRef(null);
@@ -161,7 +162,7 @@ export default function SkylineLook({ data, day, items, ui }) {
             </div>
           )}
         </div>
-        <StuckStrip items={items} data={data} height={box.h} ui={ui} label={week ? 'Stuck at some point' : 'Stuck'} />
+        <StuckStrip items={items} data={data} height={box.h} ui={ui} label={week ? 'Stuck today' : 'Stuck'} past={!week && day !== data.days.at(-1)?.date} />
       </div>
       </div>
     </div>

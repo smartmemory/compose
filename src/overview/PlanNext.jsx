@@ -9,6 +9,8 @@ import { ArrowUpRight } from 'lucide-react';
 import { AreaFilter } from './Links.jsx';
 import { outsideLine, readiness } from './readiness.js';
 
+const STATE_WORDS = { done: 'done', moving: 'in progress', you: 'needs you', wait: 'waiting' };
+
 /** The scope picker: any effort in the reading; '' leaves the chosen area (or nothing) as the scope. */
 function ScopePicker({ data, focus, area, choose, pick }) {
   const areaName = area ? data.areas?.find((a) => a.id === area)?.name : null;
@@ -41,7 +43,9 @@ export function PlanNext({ data, scope, plan, toggle, open, choose, focus, area,
     );
   }
   const r = readiness(scope, data);
-  const named = (id) => r.offer.find((o) => o.p.id === id) ?? r.not.find((o) => o.p.id === id);
+  // A drafted step can finish or start running: readiness then lists it nowhere, but it is still in the scope's reading.
+  const named = (id) => r.offer.find((o) => o.p.id === id) ?? r.not.find((o) => o.p.id === id)
+    ?? scope.efforts.flatMap((e) => e.pieces).filter((p) => p.id === id).map((p) => ({ p, why: STATE_WORDS[p.state] ?? 'state unknown' }))[0];
   return (
     <section className="shortlist" data-testid="plan-next" data-scope={scope.key}>
       <h2>

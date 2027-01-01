@@ -6,7 +6,7 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, act, fireEvent, within } from '@testing-library/react';
 
-vi.mock('../../src/lib/wsFetch.js', async (orig) => ({ ...(await orig()), wsFetch: vi.fn() }));
+vi.mock('../../src/lib/wsFetch.js', async (orig) => ({ ...(await orig()), wsFetch: vi.fn(async () => ({ ok: true, status: 200, json: async () => ({}), text: async () => '' })) })); // the alerts read the vision store, which asks for the open session as it loads
 vi.mock('../../src/lib/useUnitIndex.js', () => ({ useUnitIndex: () => ({ data: { units: [{ id: 'PR-HELD-1', lane: 'print', title: 'Print layout', titleSource: 'goal' }], glossary: {} }, error: null }) }));
 import { wsFetch } from '../../src/lib/wsFetch.js';
 import InboxDrawer from '../../src/components/cockpit/notify/InboxDrawer.jsx';

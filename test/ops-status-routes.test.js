@@ -4,7 +4,7 @@
  */
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { linkSync, mkdtempSync, mkdirSync, symlinkSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { createServer } from 'node:http';
@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const express = (await import('express')).default;
 const { attachOpsStatusRoutes, listOpsPages } = await import(`${ROOT}/server/ops-status-routes.js`);
+const { attachPageFiles } = await import(`${ROOT}/server/page-files.js`);
 
 let base, srv, absentBase, absentSrv, tmp;
 
@@ -67,6 +68,82 @@ describe('ops-status routes', () => {
   test('remote mode mounts nothing', () => {
     assert.equal(attachOpsStatusRoutes(express(), { dir: tmp, remote: true }), false);
     assert.deepEqual(listOpsPages(join(tmp, 'nope')), []);
+  });
+});
+
+// ---- BUG-COMPOSE-STATUS-PAGES-FOLLOW-LINKS-1: a link that leads out of the folder ------------------------------------
+describe('a link out of a served folder is refused', () => {
+  let box, out, dist, servers;
+  const put = (file, text) => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, text); };
+  const serve = async (attach) => {
+    const app = express();
+    attach(app);
+    const [server, url] = await listen(app);
+    servers.push(server);
+    return url;
+  };
+  const refused = async (url) => {
+    const r = await get(url);
+    const text = await r.text();
+    assert.equal(r.status, 403, url);
+    assert.match(text, /link to a place outside/, `${url}: says why`);
+    assert.ok(!text.includes('SECRET') && !text.includes('outside-dir') && !text.includes(box), `${url}: no content, no path`);
+  };
+  before(() => {
+    servers = [];
+    box = mkdtempSync(join(tmpdir(), 'ops-links-'));
+    out = join(box, 'project', 'out');
+    dist = join(box, 'project', 'dist');
+    const away = join(box, 'outside-dir');
+    for (const name of ['status.html', 'index.html', 'deep/status.html']) put(join(away, name), 'SECRET');
+    put(join(away, 'data.json'), '{"as_of":"SECRET","units":[]}');
+    put(join(out, 'real', 'status.html'), '<h1>real</h1>');
+    put(join(out, 'real', 'data.json'), '{"as_of":"now","units":[]}');
+    mkdirSync(join(out, 'single'));
+    for (const name of ['status.html', 'data.json']) symlinkSync(join(away, name), join(out, 'single', name));
+    mkdirSync(join(out, 'hard'));
+    for (const name of ['status.html', 'data.json']) linkSync(join(away, name), join(out, 'hard', name));
+    symlinkSync(away, join(out, 'folder'));
+    symlinkSync(join(away, 'gone.html'), join(out, 'real', 'dangling.html'));
+    symlinkSync('real', join(out, 'alias')); // stays inside
+    put(join(dist, 'assets', 'app.js'), 'app');
+    put(join(dist, 'icon.svg'), 'icon');
+    symlinkSync(join(away, 'index.html'), join(dist, 'index.html'));
+    symlinkSync(away, join(dist, 'assets', 'folder'));
+    symlinkSync(join(box, 'project'), join(box, 'project-link'));
+  });
+  after(() => { for (const s of servers) s.close(); rmSync(box, { recursive: true, force: true }); });
+
+  const deps = { eta: async () => null, loadUnitIndex: async () => ({ units: [], coverage: {} }) };
+
+  test('status pages and their data, also when the project itself is reached through a link', async () => {
+    for (const dir of [out, join(box, 'project-link', 'out')]) {
+      const url = await serve((app) => attachOpsStatusRoutes(app, { dir, deps }));
+      for (const path of ['single/status.html', 'single/data.json', 'hard/status.html', 'folder/status.html', 'folder/deep/status.html',
+        'real/dangling.html', '%66older/status.html']) await refused(`${url}/ops-status/${path}`);
+      for (const name of ['single', 'hard', 'folder']) await refused(`${url}/api/ops-status/${name}/data`);
+      assert.equal((await get(`${url}/ops-status/real/..%2ffolder/status.html`)).status, 404);
+      for (const name of ['real', 'alias']) {
+        assert.equal(await (await get(`${url}/ops-status/${name}/status.html`)).text(), '<h1>real</h1>');
+        assert.equal((await (await get(`${url}/api/ops-status/${name}/data`)).json()).asOf, 'now');
+      }
+      // A refused page stays in the list, so opening it says why. It is not silently gone.
+      assert.deepEqual((await (await get(`${url}/api/ops-status/index`)).json()).pages, ['alias', 'folder', 'hard', 'real', 'single']);
+    }
+  });
+
+  test('the built app', async () => {
+    for (const dir of [dist, join(box, 'project-link', 'dist')]) {
+      const url = await serve((app) => attachPageFiles(app, { distDir: dir, packaged: true }));
+      for (const path of ['/', '/index.html', '/overview', '/m', '/m/builds', '/assets/folder/status.html', '/assets/folder/']) await refused(url + path);
+      assert.equal(await (await get(`${url}/icon.svg`)).text(), 'icon');
+      assert.equal(await (await get(`${url}/assets/app.js`)).text(), 'app');
+      assert.equal((await get(`${url}/nothing.js`)).status, 404);
+    }
+    const linked = join(box, 'linked-assets');
+    mkdirSync(linked);
+    symlinkSync(join(box, 'outside-dir'), join(linked, 'assets'));
+    await refused(`${await serve((app) => attachPageFiles(app, { distDir: linked, packaged: true }))}/assets/status.html`);
   });
 });
 

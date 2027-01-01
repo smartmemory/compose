@@ -42,6 +42,18 @@ describe('Dashboard gate-kill guardrail (COCKPIT-6)', () => {
     await waitFor(() => expect(onResolveGate).toHaveBeenCalledWith('g1', 'killed', 'scope drift', { workspaceId: 'ws-1' }));
   });
 
+  it('sending the work back asks what should change, and sends it', async () => {
+    const onResolveGate = vi.fn();
+    renderDashboard(onResolveGate);
+    fireEvent.click(screen.getByText('Revise'));
+    await screen.findByText('Send this work back?');
+    expect(screen.getByTestId('dialog-confirm').disabled).toBe(true);
+    expect(onResolveGate).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByTestId('dialog-input'), { target: { value: 'name the columns' } });
+    fireEvent.click(screen.getByTestId('dialog-confirm'));
+    await waitFor(() => expect(onResolveGate).toHaveBeenCalledWith('g1', 'revised', 'name the columns', { workspaceId: 'ws-1' }));
+  });
+
   it('cancelling the kill does not resolve the gate', async () => {
     const onResolveGate = vi.fn();
     renderDashboard(onResolveGate);

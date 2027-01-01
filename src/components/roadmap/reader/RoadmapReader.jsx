@@ -21,6 +21,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Compass, History, Layers, List, Network, RefreshCw } from 'lucide-react';
 import { stamp, catalog, dependencyPlan, done, saidOf } from './model.js';
 import { useRead, useRoute } from './useReader.js';
+import { useReaderPlace } from './readerPlace.js';
 import { AtWork, Feature, ItemWords, Status } from './Feature.jsx';
 import { useVisionStore } from '../../vision/useVisionStore.js';
 import { itemCode } from '../../../../lib/item-record.js';
@@ -109,6 +110,7 @@ function Reader({ workspace, data: answer, refresh, reference, keepReference, cl
     : 'network';
   const mode = route.scale === 'features' || route.cluster ? 'dependencies' : 'overview';
   const activeTab = tab === 'graph' ? 'dependencies' : tab === 'network' ? mode : tab;
+  useReaderPlace(entry, activeTab, tabs.find(([id]) => id === activeTab)?.[2], navigate);
   const rows = useMemo(
     () => filterRecords(data.features, route),
     [data, route.group, route.status, route.recordType, route.q],

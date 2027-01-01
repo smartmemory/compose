@@ -10,7 +10,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
 
 vi.mock('../../src/components/cockpit/ops/LiveWorkView.jsx', () => ({ default: () => <div data-testid="live-work-stub">look</div> }));
-vi.mock('../../src/lib/wsFetch.js', async (orig) => ({ ...(await orig()), wsFetch: vi.fn() }));
+vi.mock('../../src/lib/wsFetch.js', async (orig) => ({ ...(await orig()), wsFetch: vi.fn(async () => ({ ok: true, status: 200, json: async () => ({}), text: async () => '' })) })); // the vision store asks for the open session as it loads
 import { wsFetch } from '../../src/lib/wsFetch.js';
 import DayView, { UPPER_KEY, EVT } from '../../src/components/ribbon/DayView.jsx';
 import { requestRoomFocus } from '../../src/components/cockpit/roomFocus.js';

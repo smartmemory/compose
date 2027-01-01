@@ -130,7 +130,9 @@ test('deleting an item does not take a decision away that was saved meanwhile', 
   assert.throws(() => store.deleteItem(itemId), (err) => answerOf(err).status === 409);
   assert.equal(gateOnDisk('one').outcome, 'approve');
   store.deleteItem(itemId);
-  assert.equal(store.gates.size, 0);
+  assert.equal(gateOnDisk('one').outcome, 'approve');
+  assert.equal(gateOnDisk('one').deletedItem.type, 'feature');
+  assert.equal(store.gates.size, 2, 'both approvals stay');
 });
 
 test('a gate that ran out in the server but was answered by a command is answered', async (t) => {

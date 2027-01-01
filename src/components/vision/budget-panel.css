@@ -1,0 +1,73 @@
+/* The same panel lives in the feature reader and the item inspector. Keep
+   scroll targets clear of the roadmap controls and the active build strip. */
+.feature-budget {
+  --budget-edge: var(--line, hsl(var(--border)));
+  --budget-ink: var(--ink, hsl(var(--foreground)));
+  --budget-quiet: var(--sub, hsl(var(--muted-foreground)));
+  --budget-color: var(--link, #2563eb);
+  --budget-held: var(--warn, #9a4a08);
+  color:var(--budget-ink);
+  font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere;
+  min-width:0;
+  padding-block:10px;
+  border-block:1px solid var(--budget-edge);
+  scroll-margin-block:14px;
+  container-type:inline-size;
+}
+.dark .feature-budget { --budget-color:var(--link,#84b7ff); --budget-held:var(--warn,#ffc582); }
+.feature-budget > h3 { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px; font-size:13px; }
+.feature-budget > h3 span { font-size:12px; color:var(--budget-quiet); font-weight:500; }
+.feature-budget .budget-progress:not(:empty) { margin-block:8px; }
+.feature-budget .budget-paused { color:var(--budget-held); font-weight:650; }
+.feature-budget .budget-meter {
+  background:var(--budget-edge);
+  height:8px;
+  border-radius:4px;
+  overflow:hidden;
+}
+.budget-meter > div { height:100%; background-color:var(--budget-color); border-radius:inherit; }
+.budget-meter[data-reached=true] > div { background-color:var(--budget-held); }
+.budget-meter[data-partial=true] > div {
+  background-image:repeating-linear-gradient(125deg,transparent 0 5px,#ffffff40 5px 8px);
+}
+.feature-budget [data-testid=budget-warning] {
+  background:color-mix(in srgb,var(--budget-held) 7%,transparent);
+  color:var(--budget-ink);
+  border-color:var(--budget-held);
+}
+.feature-budget .budget-totals { display:grid; gap:4px; }
+.feature-budget .budget-row { display:flex; min-width:0; flex-wrap:wrap; align-items:baseline; gap:1px 7px; }
+.feature-budget .budget-row dt { color:var(--budget-quiet); }
+.feature-budget .budget-row dd { color:inherit; }
+.feature-budget .budget-row dd + dd { color:var(--budget-quiet); }
+.feature-budget .budget-round-label {
+  margin-top:9px;
+  padding-top:7px;
+  border-top:1px solid var(--budget-edge);
+  color:var(--budget-quiet);
+}
+.feature-budget .budget-rounds {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:6px;
+  margin-top:5px;
+}
+.budget-rounds .budget-row { display:block; }
+.budget-rounds .budget-row dd { text-align:left; }
+.feature-budget button { white-space:normal; height:auto; min-height:32px; }
+.feature-budget button, .feature-budget input { scroll-margin-block:20px; }
+.rr .feature-budget :is(button[type=submit],button.budget-continue) {
+  background:var(--budget-color); color:var(--panel);
+}
+.rr .feature-budget :is(button[type=submit],button.budget-continue):hover:not(:disabled) {
+  background:var(--focus); color:var(--ink);
+}
+@container (width < 260px) {
+  .feature-budget .budget-rounds { grid-template-columns:1fr; gap:2px; }
+  .budget-rounds .budget-row { display:flex; }
+}
+@media (max-width:760px) {
+  .feature-budget { scroll-margin-block:8px; }
+  .feature-budget button, .feature-budget input { min-height:44px; scroll-margin-block:16px; }
+}

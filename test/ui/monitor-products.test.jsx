@@ -21,6 +21,7 @@ function Home() {
 test('first open, switching views with filters and reopening a scoped URL', () => {
   const { unmount } = render(<Home />);
   expect(screen.getByText('Portfolio').getAttribute('aria-pressed')).toBe('true');
+  expect(screen.getByText('sample', { selector: 'bdi' })).toBeTruthy();
   expect(screen.getByText('Update signs')).toBeTruthy();
   fireEvent.change(screen.getByLabelText('Product'), { target: { value: 'Atlas' } });
   fireEvent.change(screen.getByLabelText('Queue state'), { target: { value: 'review' } });
@@ -124,4 +125,21 @@ test('a label-only match waits for a first reading, but a project with no roadma
   expect(screen.queryByRole('alert')).toBeNull();
   expect(screen.getByText('2 records')).toBeTruthy();
   expect(screen.getByText('Check routes')).toBeTruthy();
+});
+
+test('a listed product without a roadmap is named and never shown as an empty product', () => {
+  const features = [{ code: 'F', product: 'atlas', project: 'map' }];
+  const product = (id, name) => ({ id, name });
+  const portfolio = { products: [product('atlas', 'Atlas'), product('forge', 'Forge'), product('river', 'River')],
+    projects: [{ id: 'map', name: 'Map', product: 'atlas' }, { id: 'sea', name: 'Sea', product: 'atlas', absent: true },
+      { id: 'forge', name: 'Forge', product: 'forge', absent: true }, { id: 'app', name: 'App', product: 'river' }] };
+  const view = chosen => <ProductMonitor workspaceId="sample" read={read} roadmap={{ status: 'ready', features, portfolio }}
+    selection={{ layout: 'portfolio', product: chosen }} />;
+  const { rerender } = render(view(''));
+  expect(screen.getByText(/Listed without a roadmap/).textContent).toBe('Listed without a roadmap: Atlas / Sea, Forge, River. Not counted as empty.');
+  rerender(view('forge'));
+  expect(screen.getByRole('status').textContent).toMatch(/^Forge is listed, but its roadmap folder does not exist\. .*unknown here, not zero/);
+  expect(screen.queryByText(/Listed without a roadmap/)).toBeNull();
+  rerender(view('river'));
+  expect(screen.getByRole('status').textContent).toMatch(/^River is listed, but its roadmap has no records yet\./);
 });

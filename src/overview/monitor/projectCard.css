@@ -1,0 +1,82 @@
+/* Cards and rows are two arrangements of the same project and timeline. */
+.ov .pm .pm-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,292px),1fr)); gap:14px }
+.ov .pm .pm-card {
+  --hue:var(--accent); min-width:0; background:var(--surface); border:1px solid var(--rule); padding:16px;
+  border-radius:14px; display:flex; flex-direction:column
+}
+@supports (grid-template-rows:subgrid) {
+  .ov .pm .pm-portfolio .pm-card { display:grid; grid-template-rows:subgrid; grid-row:span 4; row-gap:0 }
+  .ov .pm .pm-portfolio .pm-signal { grid-row:3 }
+  .ov .pm .pm-portfolio .pm-recent { grid-row:4 }
+}
+.ov .pm .pm-card:nth-child(3n+2) { --hue:var(--next) }
+.ov .pm .pm-card:nth-child(3n+3) { --hue:var(--done) }
+.ov .pm .pm-card :is(.pm-project,.pm-signal,.pm-recent,.pm-releases) { min-width:0; overflow-wrap:anywhere }
+.ov .pm .pm-id { gap:9px }
+.ov .pm .pm-id svg { width:20px; height:20px; color:var(--hue); flex:none }
+.ov .pm .pm-id h3 { font-size:18px; font-weight:600; margin:0; line-height:1.25; color:var(--text); letter-spacing:-.025em }
+.ov .pm .pm-id sup { color:var(--muted); font-size:11px; margin-left:2px }
+.ov .pm .pm-project p { color:var(--muted); margin:7px 0; font-size:13px }
+.ov .pm .pm-signals,.ov .pm .pm-recent>div { display:flex; flex-wrap:wrap; align-items:center; gap:2px 6px }
+.ov .pm .pm-card :is(.pm-signals,.pm-rate,.pm-recent>div,.pm-choice,.pm-release-links) button {
+  min-height:28px; border:1px solid transparent; background:none; padding:3px; font-size:12px; color:var(--accent); gap:2px
+}
+.ov .pm .pm-card .pm-signals { min-height:28px; margin:4px 0 10px }
+.ov .pm .pm-card .pm-signals button { color:var(--muted) }
+.ov .pm .pm-card .pm-signals button:is([data-state=held],[data-state=blocked],[data-state=fix]) {
+  color:var(--held); background:color-mix(in srgb,var(--held) 10%,transparent); padding:2px 6px
+}
+.ov .pm .pm-card .pm-signals button[data-state=review] { color:var(--next) }
+.ov .pm .pm-card button:hover { background:var(--hover); color:var(--accent) }
+.ov .pm .pm-signal { padding:7px 0; border-block:1px solid var(--rule); margin-top:auto }
+.ov .pm .pm-rate,.ov .pm .pm-recent>div { justify-content:space-between; font-size:12px }
+.ov .pm .pm-card .pm-rate button { color:var(--done); font-weight:570; white-space:nowrap }
+.ov .pm .pm-scale { display:grid; grid-template-columns:auto minmax(0,1fr); gap:5px }
+.ov .pm .pm-scale>small { min-width:3.2ch; font-size:11px; padding-top:2px }
+.ov .pm .pm-sky {
+  display:flex; height:90px; margin-block:3px; gap:0;
+  background:repeating-linear-gradient(transparent 0 21px,var(--rule) 21px 22px) top / 100% calc(100% - 19px) no-repeat
+}
+.ov .pm .pm-sky button {
+  display:flex; flex-flow:column nowrap; align-items:center; justify-content:flex-end;
+  width:0; flex:1; height:100%; border:none; background:none; border-radius:3px; padding:0; gap:3px
+}
+.ov .pm .pm-sky .pm-stack { width:78%; max-width:44px; display:flex; flex-direction:column; justify-content:end; gap:1px }
+.ov .pm .pm-stack i { display:block; min-height:2px; border-radius:2px }
+.ov .pm .pm-sky small { line-height:16px; height:16px; font-size:11px; pointer-events:none; white-space:nowrap; overflow-wrap:normal }
+.ov .pm .pm-sky:has([data-current]) button:not([data-current]) i { opacity:.45 }
+.ov .pm .pm-sky button[data-current] { background:var(--accentBg); box-shadow:inset 0 -2px var(--accent) }
+.ov .pm .pm-sky button[data-current] small { color:var(--text); font-weight:600 }
+.ov .pm .pm-recent { padding-top:8px }
+.ov .pm .pm-recent button.pm-row { min-height:30px; border:0; padding:3px 0; font-size:13px }
+.ov .pm .pm-recent>div { min-height:28px }
+.ov .pm .pm-release-links,.ov .pm .pm-releases { border-top:1px solid var(--rule); padding:8px 0 }
+.ov .pm .pm-card .pm-choice button { padding-inline:7px }
+.ov .pm .pm-card .pm-choice button[aria-pressed=true] { background:var(--accentBg); border-color:var(--accent); color:var(--text) }
+.ov .pm .pm-card .pm-choice button:last-child { margin-left:auto }
+.ov .pm .pm-choice+small { margin-top:8px }
+.ov .pm .pm-card .pm-choice select { max-width:100% }
+.ov .pm .pm-grid.pm-landscape { grid-template-columns:1fr }
+@container products (min-width:780px) {
+  .ov .pm .pm-landscape { gap:0; background:var(--surface); border:1px solid var(--rule); border-radius:13px }
+  .ov .pm .pm-landscape .pm-card {
+    display:grid; grid-template-columns:1.08fr 1fr 1.32fr; gap:4px 3%; grid-template-rows:1fr;
+    border:0; border-bottom:1px solid var(--rule); border-radius:0; padding:15px 18px; background:none; align-items:center
+  }
+  .ov .pm .pm-landscape .pm-card:last-child { border-bottom:0 }
+  .ov .pm .pm-landscape .pm-card:has(.pm-releases) { grid-template-rows:auto auto }
+  .ov .pm .pm-landscape .pm-project { grid-column:1; grid-row:1 / -1 }
+  .ov .pm .pm-landscape .pm-card .pm-signals { margin-bottom:0 }
+  .ov .pm .pm-landscape .pm-releases { grid-column:2; grid-row:1; padding:0; border:0 }
+  .ov .pm .pm-landscape .pm-recent { grid-column:2; grid-row:auto; padding:0 }
+  .ov .pm .pm-landscape .pm-signal { grid-column:3; grid-row:1 / -1; margin:0; border:0; padding:0 }
+  .ov .pm .pm-landscape .pm-sky { height:76px }
+}
+@container products (min-width:1190px) {
+  .ov .pm .pm-portfolio { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .ov .pm .pm-portfolio:has(.pm-card:only-child) { grid-template-columns:1fr }
+  .ov .pm .pm-portfolio:has(.pm-card:nth-child(2):last-child) { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+@media (pointer:coarse) {
+  .ov .pm .pm-card :is(.pm-signals,.pm-rate,.pm-recent>div,.pm-choice,.pm-release-links) button { min-height:36px }
+}

@@ -68,3 +68,9 @@ export function ideaMetrics(ideas, killed = []) {
   }
   return { counts, total: records.length, sources, groups, withoutLink };
 }
+
+/** Why the ideas cannot be counted: 'failed', 'loading', or null when they were read. A list kept from an earlier reading counts. */
+export function ideasUnread({ ideas, known, error, loading }) {
+  if (known || ideas.length) return null;
+  return error ? 'failed' : loading ? 'loading' : null;
+}

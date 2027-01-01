@@ -1,6 +1,7 @@
 import React, { useId, useState } from 'react';
 import { button, field, useSend } from '../../shared/RecordDiscussions.jsx';
 import { useIdeaboxStore } from '../useIdeaboxStore.js';
+import { useProjectDraft, emptyDraft } from '../../shared/IdeaCapture.jsx';
 import { ideaState, scored } from '../ideaMetrics.js';
 import { newMark } from '../../../lib/newMark.js';
 import { withComposeToken } from '../../../lib/compose-api.js';
@@ -55,9 +56,14 @@ function LinkIdea({ question, ideas, read }) {
   </form>;
 }
 
-/** Links an idea that was just captured. Pressing "Retry save" after a lost answer finds the idea again and links it once. */
-async function linkNew(question, idea, read) {
-  const response = await wsFetch(QUESTIONS, { method: 'POST', headers: withComposeToken({ 'Content-Type': 'application/json' }),
+/**
+ * Links an idea that was just captured. Pressing "Retry save" after a lost answer finds the idea again and links it once.
+ * The link names the project the question and the idea belong to: once the page shows another one, nothing is sent and
+ * the save stays unconfirmed, because another project can hold the same identifiers.
+ */
+async function linkNew(workspace, question, idea, read) {
+  const response = await wsFetch(QUESTIONS, { method: 'POST',
+    headers: withComposeToken({ 'Content-Type': 'application/json', 'X-Compose-Workspace-Id': workspace }),
     body: JSON.stringify({ action: 'link', mark: newMark(), id: question.id, idea }) });
   const { error } = await response.json().catch(() => ({}));
   await read();
@@ -67,7 +73,7 @@ async function linkNew(question, idea, read) {
 function LinkedIdea({ workspace, id, idea, question, drafts, ideas, read, onSelect }) {
   const { busy, error, send } = useSend(read, QUESTIONS);
   return <li className="space-y-1 rounded border border-border p-2" data-idea={id}>
-    {idea ? <button type="button" className="text-left font-medium underline" onClick={() => onSelect(id)}>{idea.title}</button> : <p>This idea cannot be found any more.</p>}
+    {idea ? <button type="button" data-open-idea={id} className="text-left font-medium underline" onClick={() => onSelect(id)}>{idea.title}</button> : <p>This idea cannot be found any more.</p>}
     {idea && <p className="text-muted-foreground">{idea.gone ? 'Killed' : ideaState(idea)} · {scored(idea) ? `${SCORE[idea.impact]}, ${SCORE[idea.effort]}` : 'not rated yet'}</p>}
     {idea && <DraftOf {...{ workspace, idea, question, drafts, ideas, read }} />}
     {question.state === 'open' && <button type="button" className={button} disabled={busy} onClick={() => send({ action: 'unlink', id: question.id, idea: id })}>Unlink</button>}
@@ -79,14 +85,18 @@ export function QuestionIdeas({ workspace, question, drafts, read, onSelect, onC
   const ideas = useIdeas();
   const addIdea = useIdeaboxStore((state) => state.addIdea);
   const [capturing, setCapturing] = useState(false);
-  const add = async (fields) => { const saved = await addIdea(fields); if (saved?.id) await linkNew(question, saved.id, read); return saved; };
+  // An unsent idea, and an unconfirmed save, of this question wait for this question in its own project.
+  const owner = `question:${question.id}`;
+  const { turn, draft } = useProjectDraft(owner, workspace);
+  const close = (keep) => { if (!keep) emptyDraft(draft); setCapturing(false); };
+  const add = async (fields) => { const saved = await addIdea(fields); if (saved?.id) await linkNew(workspace, question, saved.id, read); return saved; };
   return <section aria-label="Ideas" className="space-y-2">
     <h4 className="font-semibold">Ideas</h4>
     {!question.ideas.length && <p className="text-muted-foreground">No idea is linked yet. A question does not need one.</p>}
     <ul className="space-y-2">{question.ideas.map((id) => <LinkedIdea key={id} id={id} idea={ideas.get(id)} {...{ workspace, question, drafts, ideas, read, onSelect }} />)}</ul>
     {question.ideas.length > 1 && <button type="button" className={`${button} mr-2`} onClick={onCompare}>Compare these ideas</button>}
     {question.state === 'open' && <>
-      {capturing ? <CaptureForm workspace={workspace} onAdd={add} onClose={() => setCapturing(false)} />
+      {capturing ? <CaptureForm key={turn} workspace={workspace} owner={owner} typed={draft} onAdd={add} onClose={close} />
         : <button type="button" className={button} onClick={() => setCapturing(true)}>＋ Capture idea</button>}
       <LinkIdea {...{ question, ideas, read }} /></>}
   </section>;

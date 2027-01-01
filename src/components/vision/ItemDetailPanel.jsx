@@ -37,7 +37,7 @@ import { versionWords } from '../../../lib/work-version-words.js';
 import { shownStatus } from '../../../lib/shown-status.js';
 import { itemStatusWord, statusWord } from '../../lib/statusWord.js';
 import { notLoadedWords } from '../../lib/sourceWords.js';
-
+import { gatesOfItem } from '../roadmap/reader/decisionPaths.js';
 // COMP-PROJECT-GRAPH-DOC-PANEL-1 r2: a description is markdown. Its links are relative to the item's own repo, so they
 // show as styled text with the target on hover instead of navigating the cockpit to a path it cannot serve.
 const DESC_MD = { a: ({ href, children }) => <span className="text-accent" title={href}>{children}</span> };
@@ -344,7 +344,7 @@ export function GateBannerActions({ gate, onResolveGate }) {
 
   const [submitting, setSubmitting] = useState(false);
   const submit = async (outcome, reason, ref) => {
-    if (submitting || (outcome === 'killed' && !reason.trim())) return;
+    if (submitting || (outcome !== 'approved' && !reason.trim())) return;
     const refused = refusalNow(ref) || (ref?.gateId !== gate.id && 'The approval changed. Open it again before submitting.');
     if (refused) { setRefusal(refused); return; } // the form and its reason stay
     setRefusal(null);
@@ -365,7 +365,7 @@ export function GateBannerActions({ gate, onResolveGate }) {
     setRefusal(null);
     setOpenedRef(ref);
   };
-  const handleRevise = () => submit('revised', comment || undefined, openedRef);
+  const handleRevise = () => submit('revised', comment, openedRef);
   const handleKill = () => submit('killed', comment, openedRef);
 
   return (
@@ -406,7 +406,7 @@ export function GateBannerActions({ gate, onResolveGate }) {
         <div className="flex items-center gap-1.5">
           <input
             className="flex-1 text-xs bg-muted text-foreground px-2 py-1 rounded border border-border outline-none"
-            placeholder={expanded === 'revise' ? 'Feedback (optional)...' : 'Kill reason (required)...'}
+            placeholder={expanded === 'revise' ? 'What should change? (required)' : 'Kill reason (required)...'}
             disabled={submitting}
             value={comment}
             onChange={(e) => {
@@ -425,7 +425,7 @@ export function GateBannerActions({ gate, onResolveGate }) {
           <Button
             variant="outline" size="sm"
             className="h-6 text-[10px]"
-            disabled={submitting || (expanded === 'kill' && !comment.trim())}
+            disabled={submitting || !comment.trim()}
             onClick={expanded === 'revise' ? handleRevise : handleKill}
           >
             {expanded === 'revise' ? 'Submit' : 'Confirm Kill'}
@@ -567,7 +567,7 @@ export default function ItemDetailPanel({ item, items, connections, gates, onUpd
           <ItemRecord item={item} readOnly={readOnly} now={now} />
           {item.notHere && <p className="mt-1 text-xs text-foreground break-words" role="status" data-testid="item-not-here">{notHereWords(itemCode(item))} {NOT_HERE_KEPT}</p>}
         </div>
-        <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => onClose?.()}>
+        <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" aria-label="Close" onClick={() => onClose?.()}>
           <X className="h-3.5 w-3.5" />
         </Button>
       </div>
@@ -731,9 +731,9 @@ export default function ItemDetailPanel({ item, items, connections, gates, onUpd
           )}
 
           {/* Lifecycle section — shows context even without gates */}
-          {(item.lifecycle || (gates && gates.some(g => g.itemId === item.id))) && (() => {
+          {(item.lifecycle || gatesOfItem(item, items, gates).length > 0) && (() => {
             const lc = item.lifecycle;
-            const itemGates = gates ? gates.filter(g => g.itemId === item.id) : [];
+            const itemGates = gatesOfItem(item, items, gates);
             const pending = itemGates.filter(isPendingGate);
             const resolved = itemGates.filter(g => !isPendingGate(g));
             return (

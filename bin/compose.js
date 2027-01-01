@@ -2019,16 +2019,24 @@ if (cmd === 'roadmap') {
     // of feature.json — the roundtrip would always report false drift. The file
     // must still EXIST (checked above); we only skip the drift comparison.
     const { isNarrativeOwned } = await import('../lib/roadmap-config.js')
+    const { staleRoadmapRows, STALE_ROWS_REPAIR } = await import('../lib/roadmap-stale.js')
+    const stale = staleRoadmapRows(cwd)
+    const writtenIssues = new Set(stale.filter(issue => ['conflict', 'written'].includes(issue.reason)))
+    for (const issue of writtenIssues) {
+      if (issue.reason === 'conflict') console.log(`${issue.code}: copies in ROADMAP.md disagree (${issue.statuses.join(', ')}). Check the entries and the record before editing.`)
+      else console.log(`${issue.code}: the written entry says ${issue.row}, its record says ${issue.record}. Check the entry and the record.`)
+    }
     if (isNarrativeOwned(cwd)) {
+      if (writtenIssues.size) process.exit(1)
       console.log('narrative-owned workspace (roadmap.narrative=true) — ROADMAP.md is hand-authored; roundtrip check skipped.')
       process.exit(0)
     }
     const externalPrefixes = loadExternalPrefixes(cwd)
     const rt = checkRoundtrip(readDocument(roadmapPath), listRoadmapFeatures(cwd, resolveFeaturesPath(cwd)), { now: '0000-00-00', externalPrefixes })
     // The roundtrip judges the text the next write would make. The rows as they stand in the file are judged here.
-    const { staleRoadmapRows, STALE_ROWS_REPAIR } = await import('../lib/roadmap-stale.js')
-    const stale = staleRoadmapRows(cwd)
-    for (const { code, row, record, reason, count, expected } of stale) {
+    for (const issue of stale) {
+      if (writtenIssues.has(issue)) continue
+      const { code, row, record, reason, count, expected } = issue
       if (reason === 'missing') console.log(`${code}: missing from ROADMAP.md (${count} of ${expected} rows).`)
       else if (reason === 'duplicate') console.log(`${code}: appears more than once in ROADMAP.md (${count} rows, expected ${expected}).`)
       else if (reason === 'items') console.log(`${code}: the sub-item statuses differ from the record.`)
@@ -2036,7 +2044,7 @@ if (cmd === 'roadmap') {
       else if (reason === 'invalid') console.log(`${code}: ${row} is not a status. Its record says ${record}.`)
       else console.log(`${code}: ROADMAP.md says ${row}, its record says ${record}`)
     }
-    if (stale.some(issue => issue.reason && issue.reason !== 'heading')) {
+    if (stale.some(issue => issue.reason && issue.reason !== 'heading' && !writtenIssues.has(issue))) {
       console.log('Review the affected rows. To rebuild from the records, preserve any hand edits first and run `compose roadmap generate`.')
     }
     if (stale.some(issue => !issue.reason)) {
@@ -4083,7 +4091,7 @@ if (cmd === 'build') {
   const { root: qsCwd } = resolveCwdWithWorkspace(args)
 
   import('../lib/feature-json.js').then(async ({ readFeatureChanges }) => {
-    const { mapFilesToRoutes } = await import('../lib/qa-scoping.js')
+    const { mapFilesToRoutes, classifyRoutes } = await import('../lib/qa-scoping.js')
     const filesChanged = readFeatureChanges(qsCwd, qsCode)
     if (!filesChanged) {
       console.error(`Feature not found: ${qsCode}`)
@@ -4116,7 +4124,12 @@ if (cmd === 'build') {
       for (const f of result.unmappedFiles) console.log(`  ${f}`)
     }
 
-    if (affected.length > 0) {
+    if (affected.length > 0 && result.knownRoutes?.length) {
+      const { adjacent } = classifyRoutes(affected, result.knownRoutes)
+      console.log(`\nAdjacent routes (${adjacent.length}):`)
+      for (const route of adjacent) console.log(`  ${route}`)
+      console.log('Checked against configured routes only.')
+    } else if (affected.length > 0) {
       console.error('Adjacent routes unavailable: no route inventory for this workspace')
       process.exit(1)
     }
@@ -4278,7 +4291,7 @@ if (cmd === 'build') {
   }
 
 } else if (cmd === 'builds') {
-  // compose builds [list] [--json] | merge <id> [--approve <commit>] | discard <id> --yes
+  // See BUILDS_USAGE for listing, inspecting, merging and discarding saved builds.
   const { root } = resolveCwdWithWorkspace(args)
   const { runBuildsCommand } = await import('../lib/builds-cli.js')
   process.exitCode = await runBuildsCommand(root, args)

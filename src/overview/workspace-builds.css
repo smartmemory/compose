@@ -1,0 +1,63 @@
+/* Build evidence lives inside the current step drawer. It never launches work. */
+.ov .task-evidence .execution { margin: 0; grid-column: 1; grid-row: 1; min-width: 0; }
+.ov .task-evidence { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin: 10px 0; }
+.ov .task-evidence:has(.execution-toggle[aria-expanded=true]) { grid-template-columns: minmax(0,1fr); }
+.ov .task-evidence .find-build:not(.ov-plain *) {
+  display: flex; align-items: center; min-height: 44px; gap: 7px; font-weight: 550;
+  padding: 4px 10px; border: 1px solid var(--rule); border-radius: 10px; color: var(--accent);
+}
+.ov .find-build > svg:last-child { margin-left: auto; }
+.ov .task-evidence .find-build svg { width: 15px; height: 15px; flex-shrink: 0; }
+.ov .workspace-builds { overflow-wrap: anywhere; }
+.ov .workspace-builds .field { width: 100%; }
+.ov .workspace-builds input { flex: 1; min-width: 0; }
+.ov .workspace-builds .pair > button { width: 40px; height: 40px; justify-content: center; }
+.ov .workspace-builds .ghost { white-space: normal; padding: 10px 4px; color: var(--accent); min-height: 40px; }
+.ov .workspace-build { padding: 13px 0; border-top: 1px solid var(--rule); }
+.ov .workspace-build .build-identity { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 5px 12px; }
+.ov .workspace-build .build-identity b { font-size: 13px; font-weight: 500; text-transform: capitalize; }
+.ov .workspace-build:is([data-result=failed],[data-result=aborted]) .build-identity b,
+.ov .workspace-build li[data-outcome=failed] { color: var(--held); }
+.ov .workspace-build[data-result=complete] .build-identity b { color: var(--done); }
+.ov .workspace-build p:not(.ov-plain *) { white-space: pre-wrap; margin: 4px 0; }
+.ov .workspace-build .failed-steps { border-left: 3px solid var(--held); margin: 12px 0 6px; padding-left: 8px; }
+.ov .workspace-build details:not(.ov-plain *) { border: none; padding: 0; }
+.ov .workspace-build summary:not(.ov-plain *) { cursor: pointer; color: var(--accent); padding-block: 9px; font-size: 13px; }
+.ov .workspace-build ol { padding-left: 22px; margin: 8px 0; list-style: decimal; }
+.ov .workspace-build li { padding-block: 3px; font-size: 13px; }
+@media (max-width: 390px) {
+  .ov .task-evidence { grid-template-columns: minmax(0,1fr); }
+  .ov .workspace-build summary:not(.ov-plain *) { min-height: 44px; }
+}
+.ov .workspace-build .build-name { margin: 3px 0; }
+.ov .workspace-build .step-strip { display: flex; gap: 3px; margin: 9px 0; }
+.ov .step-strip > i { flex: 1; height: 4px; border-radius: 1px; background-color: var(--rule); }
+.ov .step-strip > i[data-outcome=done] { background-color: var(--done); }
+.ov .step-strip > i:is([data-outcome=failed],[data-outcome=killed]) { background-color: var(--held); }
+.ov .step-strip > i:is([data-outcome=revised],[data-outcome=retried]) { background-color: var(--next); }
+.ov .workspace-build .build-mention:not(.ov-plain *) {
+  display: inline;
+  white-space: normal;
+  color: var(--accent);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 4px 1px;
+}
+.ov .workspace-build .build-mention svg { margin-right: 4px; display: inline; width: 14px; height: 14px; vertical-align: -2px; }
+.ov .build-doc { overflow-wrap: anywhere; }
+.ov .build-doc form { display: flex; align-items: stretch; gap: 8px; margin: 14px 0 20px; }
+.ov .build-doc form input { min-width: 0; flex: 1; padding: 8px; border-radius: 8px; border: 1px solid var(--line); }
+.ov .build-doc form button { color: var(--accent); min-height: 42px; }
+.ov .build-doc small { display: block; }
+.ov .build-doc p { margin-block: 12px; }
+.ov .build-doc .build-doc-text { white-space: pre-wrap; line-height: 1.6; }
+.ov .workspace-build .build-duration { white-space: nowrap; }
+.ov .workspace-build .attempt-steps .attempt-price-bar { background: var(--accent); }
+.ov .workspace-build .attempt-steps li[data-outcome=failed] .attempt-price-bar { background: var(--held); }
+.ov .workspace-build .retry-reading { padding: 10px 12px; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.ov .workspace-build .retry-reading small { display: block; margin-block: 2px 8px; }
+.ov .workspace-build .retry-reading h3 { font-size: 13px; font-weight: 600; color: inherit; margin-top: 12px; }
+.ov .workspace-build .retry-reading ul { padding-left: 18px; list-style: disc; }
+.ov .workspace-build .build-newer { display: block; margin-top: 8px; font-weight: 600; }

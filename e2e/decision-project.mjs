@@ -27,7 +27,8 @@ function projectEnv(sb, queue, ops, flows, claims) {
     NOTIFY_SPOOL: join(sb.work, 'spool'), OWNER_QUEUE_OUTBOX: join(sb.work, 'outbox'),
     OPS_COMMIT_ON_WRITE: '0', OWNER_QUEUE_RECORDS: 'require', OWNER_QUEUE_RECORDS_ROOT: sb.ws,
     COMPOSE_RECORDS_ROOT: sb.ws, RECORDS_CLI: resolve('lib/records-cli.js'), RECORDS_NODE: process.execPath,
-    OWNER_QUEUE_NOTIFIER: '/usr/bin/true',
+    // Let the real writer finish its log and notices before removing this private home.
+    OWNER_QUEUE_NOTIFIER: '/usr/bin/true', OWNER_QUEUE_AFTER_CLOSE: 'inline',
   };
 }
 async function start(sb, config) {

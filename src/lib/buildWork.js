@@ -116,7 +116,7 @@ export function nextStep(work) {
   if (work.busy) return work.refused.integrate;
   if (!work.folder) return 'The folder was moved or deleted outside Compose. Put it back at this place to use it.';
   if (work.hold?.kind === 'approval') return approvalWords(work);
-  if (work.hold?.timedOut) return 'Check the saved copy. Retry integration if the tests can finish within the time limit.';
+  if (work.hold?.timedOut) return 'Check the saved copy. Merge it again if the tests can finish within the time limit.';
   if (work.hold?.kind === 'health') return 'Start the build again, or change the lowest quality score in Settings and merge this one again.';
   if (work.phase === 'paused') return 'Answer the question of this build. It then goes on in this copy.';
   if (work.phase === 'setup-failed') return 'Nothing was built. Remove the cause and start the build again, then discard this copy.';
@@ -201,14 +201,14 @@ export async function fetchWorkStart(mode) {
   return said;
 }
 
-async function ask(work, action, body, lost) {
+async function ask(work, action, body, lost, inspection) {
   let res;
   let said = null;
   try {
     res = await wsFetch('/api/build/work/' + encodeURIComponent(work.id) + '/' + action, {
       method: 'POST',
       headers: withComposeToken({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ ...body, expected: { phase: work.phase, updatedAt: work.updatedAt } }),
+      body: JSON.stringify({ ...body, expected: { phase: work.phase, updatedAt: work.updatedAt, ...inspection } }),
     });
     said = await res.json().catch(() => null);
   } catch (error) {
@@ -222,10 +222,10 @@ async function ask(work, action, body, lost) {
 }
 
 /** Merges the saved result again. No agent runs. `approve` is the combined commit the person was shown. */
-export const integrateWork = (work, approve = null) => ask(work, 'integrate', approve ? { approve } : {},
-  'Compose did not answer, so it is not known whether the work was merged. Look at its state below before you try again.');
-export const discardWork = (work) => ask(work, 'discard', { confirm: work.id },
-  'Compose did not answer, so it is not known whether the copy was deleted. Look at its state before you try again.');
+export const integrateWork = (work, approve = null, inspection) => ask(work, 'integrate', approve ? { approve } : {},
+  'Compose did not answer, so it is not known whether the work was merged. Look at its state below before you try again.', inspection);
+export const discardWork = (work, inspection) => ask(work, 'discard', { confirm: work.id },
+  'Compose did not answer, so it is not known whether the copy was deleted. Look at its state before you try again.', inspection);
 
 /** Ends the wait for a test slot. The work is kept and nothing is merged. */
 export const stopSlotWait = (work) => ask(work, 'stop-waiting', { waitingSince: work.testSlot.waitingSince },
