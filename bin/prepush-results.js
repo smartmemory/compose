@@ -1,8 +1,9 @@
 // COMP-PREPUSH-TOUCHED-TESTS-1, COMP-PREPUSH-NO-REDUNDANT-RUNS-1: which test files were green on which content, for bin/prepush-select.js.
 //
 // One folder for all clones and worktrees of this computer: ~/.compose/prepush-results/<package name>/. Each run has a file of its own.
-// Line 1 says what was tested and with what. Then one line per file that ended without a skipped or todo test, added while the run
-// goes on, so a run that is broken off leaves only what had ended. trees/ holds the list of files (name and hash) of each tested
+// Line 1 says what was tested and with what. Then one line per file that ended, green, red or with a skipped or todo test, added while
+// the run goes on. The last line says that the run was looked at to its end and when. Without it, and when something changed during
+// the run, nothing in the record is green, whatever was written and in whichever order. trees/ holds the list of files (name and hash) of each tested
 // commit: the pushing clone need not know that commit. A file older than 30 days is removed.
 // The lines come from the test runner's own report: the default export is a reporter for `node --test` and for vitest.
 import { appendFileSync, closeSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
@@ -13,6 +14,7 @@ import { Transform } from 'node:stream';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { gitSync } from '../lib/git-process.js';
 
+const VERSION = 3;
 const TARGET = 'COMPOSE_PREPUSH_RESULTS';
 const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 const sha256 = (data) => createHash('sha256').update(data).digest('hex');
@@ -26,14 +28,15 @@ function git(args) {
 }
 const parseTree = (raw) => new Map(raw.split('\0').filter(Boolean).map((line) => { const tab = line.indexOf('\t'); return [line.slice(tab + 1), line.slice(0, tab)]; }));
 
-/** What package.json says about the installed packages. The engine is left out: a record names its content (engineContent). */
+/** What package.json says about the packages and about how tests run. The engine is left out: a record names its content (engineContent). */
 function packagesOf(text) {
   const app = JSON.parse(text);
   const parts = ['type', 'imports', 'exports', 'overrides', 'dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'].map((key) => {
     if (!app[key] || typeof app[key] !== 'object') return [key, app[key] ?? null];
     return [key, Object.entries(app[key]).filter(([name]) => name !== '@smartmemory/stratum').sort(([a], [b]) => (a < b ? -1 : 1))];
   });
-  return sha256(JSON.stringify(parts)).slice(0, 12);
+  const scripts = Object.entries(app.scripts ?? {}).filter(([name]) => /^(?:pre|post)?test/.test(name)).sort(([a], [b]) => (a < b ? -1 : 1));
+  return sha256(JSON.stringify([...parts, ['scripts', scripts]])).slice(0, 12);
 }
 
 /** A commit as content: the id of its tree, every file with its hash, and the packages it asks for. */
@@ -83,61 +86,74 @@ function put(path, data) {
   try { writeFileSync(fresh, data); renameSync(fresh, path); } catch (e) { rmSync(fresh, { force: true }); throw e; }
 }
 
-/** Opens a record. `head`: commit, clean, node, engine, at, from, files (to run), and root, base or whole where they apply. */
+/** Opens a record. `head`: commit, clean, node, engine, installed, beside, at, from, files (to run), and root and base where they apply. */
 export function startRecord(head) {
   const { tree, raw, packages } = contentOf(head.commit), folder = storeFolder(), path = join(folder, Date.parse(head.at) + '-' + randomUUID() + '.jsonl');
   mkdirSync(join(folder, 'trees'), { recursive: true });
   removeOld(folder);
   // The list of files first: a record never points to one that is not there.
   try { utimesSync(treeFile(tree), new Date(), new Date()); } catch { put(treeFile(tree), gzipSync(raw)); }
-  put(path, JSON.stringify({ v: 2, ...head, tree, packages }) + '\n');
-  const fd = openSync(path, 'a'), red = new Set();
+  put(path, JSON.stringify({ v: VERSION, ...head, tree, packages }) + '\n');
+  const fd = openSync(path, 'a');
   const add = (line) => appendFileSync(fd, JSON.stringify(line) + '\n');
   return {
     path,
     // For the test runner: its own process writes. The tests do not get the variable.
     env: { ...process.env, [TARGET]: resolve(path) },
     green: (file) => add({ file, green: true }),
-    red: (file) => { red.add(file); add({ file, green: false }); },
-    reds: () => new Set([...red, ...readRecord(path).red]),
+    red: (file) => add({ file, green: false }),
+    skipped: (file) => add({ file, skipped: true }),
+    so: () => readRecord(path), // what it says up to now
     spoil: (why) => add({ spoiled: why }),
-    close: () => closeSync(fd),
+    /** `closed`: when the run ended. Nothing is written after it. */
+    close: (closed = new Date().toISOString()) => { add({ closed }); closeSync(fd); },
   };
 }
 
-/** One record. Throws on anything it does not understand. */
+/**
+ * One record. Throws on anything it does not understand. `green` only from a run that was closed and not spoiled. `red`: every file
+ * that failed or has no result, since `end`. `skipped`: a test in it did not run, which is no result, and not a red one.
+ */
 function readRecord(path) {
   const text = readFileSync(path, 'utf8');
   const must = (ok) => { if (!ok) throw new Error('damaged'); };
   must(text.endsWith('\n'));
   const [head, ...lines] = text.slice(0, -1).split('\n').map((line) => JSON.parse(line));
-  must(head?.v === 2 && isText(head.commit) && /^[0-9a-f]{40,64}$/.test(head.tree) && isText(head.from) && Number.isFinite(Date.parse(head.at)) && Array.isArray(head.files));
-  const planned = new Set(head.files), green = new Set(), red = new Set();
+  if (head?.v === 1 || head?.v === 2) return null;
+  must(head?.v === VERSION && isText(head.commit) && /^[0-9a-f]{40,64}$/.test(head.tree) && isText(head.from) && Number.isFinite(Date.parse(head.at)) && Array.isArray(head.files));
+  const planned = new Set(head.files), green = new Set(), bad = new Set(), skipped = new Set();
+  const closed = lines.at(-1)?.closed ?? null;
+  must(closed === null || Number.isFinite(Date.parse(closed)));
   let spoiled = null;
   for (const line of lines) {
     if (isText(line?.spoiled)) { spoiled = line.spoiled; continue; }
-    must(planned.has(line?.file) && typeof line.green === 'boolean');
-    (line.green ? green : red).add(line.file);
+    if (isText(line?.closed)) continue;
+    must(planned.has(line?.file) && (typeof line.green === 'boolean' || line.skipped === true));
+    (line.skipped ? skipped : line.green ? green : bad).add(line.file);
   }
-  for (const file of red) green.delete(file); // one bad word about a file is enough
-  return { head, at: Date.parse(head.at), spoiled, green, red };
+  for (const file of [...bad, ...skipped]) green.delete(file); // one bad word about a file is enough
+  const red = new Set(head.files.filter((f) => bad.has(f) || (!green.has(f) && !skipped.has(f)) || (!closed && !skipped.has(f))));
+  if (spoiled || !closed) green.clear();
+  return { head, at: Date.parse(head.at), end: closed ? Date.parse(closed) : statSync(path).mtimeMs, closed: closed !== null, spoiled, green, bad, red, skipped };
 }
 
 /**
  * Every record, the newest first, and `doubt`: a record that cannot be read may have held a red test, so no result from before its
- * last change counts.
+ * last change counts. Records of an older hook are left out: they do not say all that a result depends on.
  */
 export function readRecords() {
   const folder = storeFolder(), records = [];
-  let names, doubt = 0;
+  let names, doubt = 0, old = 0;
   try { names = readdirSync(folder).filter((name) => name.endsWith('.jsonl')); } catch (e) { if (e.code === 'ENOENT') return { records, doubt }; throw e; }
   for (const name of names) {
     const path = join(folder, name);
     let changed;
     try { changed = statSync(path).mtimeMs; } catch { continue; } // another push removed it
     if (Date.now() - changed > KEEP_MS) continue;
-    try { records.push(readRecord(path)); } catch { doubt = Math.max(doubt, changed); console.error('WARNING: ' + path + ' cannot be read. Results from before it do not count'); }
+    try { const one = readRecord(path); if (one) records.push(one); else old++; }
+    catch { doubt = Math.max(doubt, changed); console.error('WARNING: ' + path + ' cannot be read. Results from before it do not count'); }
   }
+  if (old) console.error('WARNING: ' + old + ' results of an older hook do not count: they do not name the installed packages');
   return { records: records.filter(({ at }) => Date.now() - at <= KEEP_MS).sort((a, b) => b.at - a.at), doubt };
 }
 
@@ -155,15 +171,15 @@ export default class ResultsReporter extends Transform {
     this.target = process.env[TARGET];
     delete process.env[TARGET]; // not for the tests
     this.failed = new Set(); // a failed `after` of a suite is in no count, and node 22 ends such a file with exit 0
-    this.skipped = new Set(); // a skipped or todo test is no result: such a file gets no line, and the next push runs it again
+    this.skipped = new Set(); // a skipped or todo test is no result: the next push runs such a file again
     this.skipping = false; // the same for the file that reports now: a test in an imported file carries the name of that one
     this.own = new Map(); // what the process of a file says about its tests
     this.ended = new Map(); // what the runner says when that process is gone: this one knows the exit code
   }
 
-  add(path, green) {
+  add(path, green, skipped = false) {
     const file = relative(process.cwd(), path).split(sep).join('/');
-    try { appendFileSync(this.target, JSON.stringify({ file, green }) + '\n'); }
+    try { appendFileSync(this.target, JSON.stringify(skipped && green ? { file, skipped } : { file, green }) + '\n'); }
     catch (e) { console.error('WARNING: the result of ' + file + ' was not recorded (' + e.message + '); the next push runs it again'); }
   }
 
@@ -186,8 +202,7 @@ export default class ResultsReporter extends Transform {
     }
     // Green takes both words. Without a word from the file itself (it left in the middle, or has no tests) there is no result.
     if (path && this.ended.get(path) && this.own.has(path)) {
-      const good = this.own.get(path) && !this.failed.has(path);
-      if (!good || !this.skipped.has(path)) this.add(path, good);
+      this.add(path, this.own.get(path) && !this.failed.has(path), this.skipped.has(path));
     }
     done();
   }
@@ -199,7 +214,8 @@ export default class ResultsReporter extends Transform {
     for (const m of modules) {
       const state = m.state();
       if (state === 'failed') this.add(m.moduleId, false);
-      else if (state === 'passed' && whole && ![...m.children.allTests(), ...m.children.allSuites()].some(skips)) this.add(m.moduleId, true);
+      else if (state === 'skipped') this.add(m.moduleId, true, true);
+      else if (state === 'passed' && whole) this.add(m.moduleId, true, [...m.children.allTests(), ...m.children.allSuites()].some(skips));
     }
   }
 }

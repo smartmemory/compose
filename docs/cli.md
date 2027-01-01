@@ -427,21 +427,27 @@ Multiple trailers call `record_completion` in order. A bare trailer leaves the t
 
 #### The check before a push
 
-`compose hooks install --pre-push` installs a second hook. It runs the tests that your push touches and stops the push when one is red. `COMPOSE_PREPUSH_FULL=1 git push` runs the full suite instead.
+`compose hooks install --pre-push` installs a second hook. It runs the tests that your push touches and stops the push when one is red. `COMPOSE_PREPUSH_FULL=1 git push` asks for every test file instead.
 
-A test that is known green on this content does not run again. Every run of the hook records which test files were green, on which commit, and with which Node, Stratum engine and packages. The next push leaves out a test file when one of these records has it green and nothing that changed since reaches it. The line before the run says how many tests run, how many more are known green and from which commit.
+Only the pushed commit is tested. The push is refused, with one sentence and without a test run, when a file here is not as in the commit, or when the pushed commit is not the one checked out. A push that only brings texts for people needs no test: `.md` and `.txt` files under `docs/` or at the top of the repository, and pictures under `docs/`. Data and code under `docs/`, and a text beside code, count as content.
+
+A test that is known green on this content does not run again. Every run of the hook records the result of each test file, on which commit, and with which Node, Stratum engine, installed package versions and checkouts beside this one (Cadence, Stratum and Wiki screens). The next push leaves out a test file when one of these records has it green and nothing that changed since reaches it. The line before the run says how many tests run, how many more are known green and from which commit.
 
 These run again:
 
 - the test files that changed, and the tests that import or name a changed file, also through a helper or a program
-- every test marked `tree-wide`, and every test of a kind whose setup file changed, as soon as a file other than a document differs
+- the tests that can read a changed data file: they name it, its folder, or a path that is put together in the code. An `import()` with a computed path reads its whole folder
+- the tests that use a package whose installed version changed, also through another package, and the tests that load the screens of a checkout beside this one that changed
+- every test marked `tree-wide`, and every test of a kind whose setup file or runner configuration changed, as soon as a file other than a text for people differs
 - every file that was red or did not end, and every file with a skipped or todo test: a test that did not run has no result
 
-A red result takes back every older green one of that file. A result stays with the commit it was measured on, so results of several runs add up. Nothing counts from a run with uncommitted changes, or for a push that is not the clean, checked-out commit. Another version of Node, other engine code or other packages in `package.json` make the older results unusable. When no result counts, the hook prints the reason after `none is known green`. If something changes between the choice of the tests and their start, a push that leaves tests out stops and asks you to push again.
+The list of tests says for each file why it was picked and why it is not known green.
 
-A full run (`COMPOSE_PREPUSH_FULL=1`) that ends green counts for the same content only.
+A red result takes back every older green one of that file. A result stays with the commit it was measured on, so results of several runs add up. Nothing counts from a run that was broken off, or during which a file, the commit, a package or the engine changed. Such a run is red. Another version of Node, other engine code, and other packages or test scripts in `package.json` make the older results unusable. When no result counts, the hook prints the reason after `none is known green`. If something changes between the choice of the tests and their start, the push stops and asks you to push again.
 
-The records are in `~/.compose/prepush-results/<package name>/`, shared by all clones and worktrees on this computer, and are removed after 30 days. Delete the folder to start over. `COMPOSE_PREPUSH_STORE` names another folder. `bin/prepush-select.js --take <results.json>` adds the green results of another machine. The caller has to check that run first.
+A full run leaves out what is known green and names it. It can do so when the `test` scripts of `package.json` are the ones of this repository. Any other `npm test` runs as it is, and counts for no later push, because nobody knows which files it ran.
+
+The records are in `~/.compose/prepush-results/<package name>/`, shared by all clones and worktrees on this computer, and are removed after 30 days. Delete the folder to start over. `COMPOSE_PREPUSH_STORE` names another folder. `bin/prepush-select.js --take <results.json>` adds the results of another machine, file by file. The caller has to check that run first.
 
 ## Setup
 

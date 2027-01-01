@@ -56,7 +56,7 @@ test('pre-push template runs the touched-test selector, and the full suite only 
   assert.match(tpl, /prepush-select\.js/);
   assert.match(tpl, /running \$PLAN_N test files for \$PLAN_M changed files \(touched mode\)/);
   assert.match(tpl, /running full test suite \(npm test\)/);
-  assert.match(tpl, /"\$RAN_FULL" -eq 1 \] && \[ -n "\$PLAN_FILE" \]; then\n\s+"\$COMPOSE_NODE" "\$SELECT" --whole/); // only a full run vouches for the whole content
+  assert.doesNotMatch(tpl, /--whole/); // a command of which nobody knows the files vouches for nothing
 });
 
 test('compose hooks install --pre-push installs the hook', async () => {
@@ -257,41 +257,33 @@ test('empty stdin on request of the full suite runs the gate', async () => {
   assert.notEqual(r.code, 0, 'the full suite was asked for');
 });
 
-// ── A full green run counts for its content ─────────────────────────────────
-test('a full green run is not repeated for the same content, also under another commit, and a code change runs it again', async () => {
+// ── A full run, and a push that is not what is checked out ──────────────────
+test('a full run of an unknown test command counts for no later push', async () => {
   const { root, base, head } = setupPassingTestGateFixture();
   await runHooks(['install', '--pre-push'], root);
-  const first = runHookWithStdin(root, hookRefLine(base, head));
-  assert.equal(first.code, 0, first.stderr);
-  assert.match(first.stderr, /running full test suite[^]*test suite green/);
-  assert.equal(testSuiteRunCount(root), 1);
-
-  spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '--amend', '-m', 'another message'], { cwd: root });
-  const amended = gitSha(root, 'HEAD');
-  assert.notEqual(amended, head);
-  const second = runHookWithStdin(root, hookRefLine(base, amended));
-  assert.equal(second.code, 0, second.stderr);
-  assert.match(second.stderr, new RegExp('no tests run: every test is known green: full run of ' + head.slice(0, 12) + ' on this computer, '));
-  assert.doesNotMatch(second.stderr, /test suite green/, 'nothing ran');
-  assert.equal(testSuiteRunCount(root), 1, 'the same content must not run npm test again');
-
-  commitSpecificFile(root, 'lib/next.js', 'next code change');
-  const third = runHookWithStdin(root, hookRefLine(amended, gitSha(root, 'HEAD')));
-  assert.equal(third.code, 0, third.stderr);
-  assert.match(third.stderr, /running full test suite/);
-  assert.equal(testSuiteRunCount(root), 2);
-});
-
-test('a full run with changes that are not committed vouches for nothing', async () => {
-  const { root, base, head } = setupPassingTestGateFixture();
-  await runHooks(['install', '--pre-push'], root);
-  writeFileSync(join(root, 'lib/loose.js'), '');
   for (const n of [1, 2]) {
     const r = runHookWithStdin(root, hookRefLine(base, head));
     assert.equal(r.code, 0, r.stderr);
-    assert.match(r.stderr, /WARNING: this full run is not recorded: there were changes that are not committed/);
+    assert.match(r.stderr, /full suite \(COMPOSE_PREPUSH_FULL=1, recorded for no later push[^]*running full test suite[^]*test suite green/);
     assert.equal(testSuiteRunCount(root), n);
   }
+});
+
+test('a push from a checkout with changes, or of another commit, is refused with one sentence, and no full run follows', async () => {
+  const { root, base, head } = setupPassingTestGateFixture();
+  await runHooks(['install', '--pre-push'], root);
+  const refused = (why, line) => {
+    for (const env of [undefined, TOUCHED]) {
+      const r = runHookWithStdin(root, line, env);
+      assert.equal(r.code, 1); assert.match(r.stderr, why);
+      assert.equal(testSuiteRunCount(root), 0); assert.doesNotMatch(r.stderr, /full suite|could not be chosen/);
+    }
+  };
+  writeFileSync(join(root, 'lib/loose.js'), '');
+  refused(/this push is refused, because lib\/loose\.js is not as in the commit/, hookRefLine(base, head));
+  rmSync(join(root, 'lib/loose.js'));
+  commitSpecificFile(root, 'lib/next.js', 'next');
+  refused(/this push is refused, because \w{12} is not the commit that is checked out here/, hookRefLine(base, head));
 });
 
 // ── Judgment drift gate (COMP-CANON-GUARD S5 Task 6) ───────────────────────

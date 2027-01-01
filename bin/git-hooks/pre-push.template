@@ -147,15 +147,23 @@ elif [ -f package.json ]; then
       # COMPOSE_PREPUSH_FULL=1, or .compose/compose.json verify.prePush is "full".
       # When the selection fails the push stops and says why. The full suite is for the
       # nightly run and the release. COMP-PREPUSH-NO-REDUNDANT-RUNS-1: a test that is known
-      # green on this content does not run again, whoever ran it and however long ago.
+      # green on this content does not run again, whoever ran it and however long ago, in a
+      # full check as well. Changed files here, or another commit than the one checked out: refused.
       RAN_FULL=1
       GATE_CMD=(npm test)
       SELECT="$(dirname "$COMPOSE_BIN")/prepush-select.js"
       PLAN_FILE="$(mktemp "${TMPDIR:-/tmp}/prepush-plan.XXXXXX" 2>/dev/null)" || PLAN_FILE=""
-      # shellcheck disable=SC2086
-      if [ ! -f "$SELECT" ] || [ -z "$PLAN_FILE" ] || ! PLAN_LINE=$("$COMPOSE_NODE" "$SELECT" --plan "$PLAN_FILE" $RANGES 2>"$PLAN_FILE.err"); then
+      PLAN_EXIT=1
+      if [ -f "$SELECT" ] && [ -n "$PLAN_FILE" ]; then
+        # shellcheck disable=SC2086
+        PLAN_LINE=$("$COMPOSE_NODE" "$SELECT" --plan "$PLAN_FILE" $RANGES 2>"$PLAN_FILE.err")
+        PLAN_EXIT=$?
+      fi
+      if [ "$PLAN_EXIT" -ne 0 ]; then
         [ -n "$PLAN_FILE" ] && cat "$PLAN_FILE.err" >&2 2>/dev/null && rm -f "$PLAN_FILE" "$PLAN_FILE.err"
         PLAN_FILE=""
+        # 4: the files here are not the pushed commit. No test says anything about it, a full run neither.
+        [ "$PLAN_EXIT" -eq 4 ] && exit 1
         if [ "${COMPOSE_PREPUSH_FULL:-}" != "1" ]; then
           echo "pre-push: the tests for this push could not be chosen — push aborted. COMPOSE_PREPUSH_FULL=1 git push runs every test instead." >&2
           exit 1
@@ -176,6 +184,11 @@ EOF
             { echo "pre-push: touched mode plan:"; cat "$PLAN_FILE"; } >> "$LOG" 2>&1
             RAN_FULL=0
             GATE_CMD=("$COMPOSE_NODE" "$SELECT" --run "$PLAN_FILE") ;;
+          every)
+            echo "pre-push: full check ($PLAN_WHY), running $PLAN_N test files" >&2
+            { echo "pre-push: full check plan:"; cat "$PLAN_FILE"; } >> "$LOG" 2>&1
+            RAN_FULL=0
+            GATE_CMD=("$COMPOSE_NODE" "$SELECT" --run "$PLAN_FILE") ;;
           full) echo "pre-push: full suite ($PLAN_WHY)." >&2 ;;
           *)
             echo "pre-push: the tests for this push could not be chosen (no plan) — push aborted. COMPOSE_PREPUSH_FULL=1 git push runs every test instead." >&2
@@ -188,10 +201,6 @@ EOF
       [ "$RAN_FULL" -eq 1 ] && echo "pre-push: setup checks, then running full test suite (npm test)…" >&2
       PATH="$(dirname "$COMPOSE_NODE"):$PATH" "$COMPOSE_NODE" "$COMPOSE_BIN" preflight --gate --log "$LOG" -- "${GATE_CMD[@]}"
       TEST_EXIT=$?
-      fi
-      # A full green run vouches for this content, for every clone on this computer.
-      if [ "$TEST_EXIT" -eq 0 ] && [ "$RAN_FULL" -eq 1 ] && [ -n "$PLAN_FILE" ]; then
-        "$COMPOSE_NODE" "$SELECT" --whole "$PLAN_FILE" >&2
       fi
       [ -n "$PLAN_FILE" ] && rm -f "$PLAN_FILE"
       case "$TEST_EXIT" in
