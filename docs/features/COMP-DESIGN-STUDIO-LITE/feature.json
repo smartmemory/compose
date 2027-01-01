@@ -1,0 +1,34 @@
+{
+  "code": "COMP-DESIGN-STUDIO-LITE",
+  "description": "V2.2 · [Design Studio Lite](docs/features/COMP-DESIGN-STUDIO-LITE/plan.md) · Review interactive mockups and hand off accepted revisions",
+  "status": "PLANNED",
+  "phase": "COMP-ROOM: Compose room redesigns",
+  "created": "2027-01-01",
+  "updated": "2027-01-01",
+  "position": 22,
+  "parent": "COMP-UX-DOGFOOD-1",
+  "tags": [
+    "ux",
+    "v2.2",
+    "design"
+  ],
+  "impact": "high",
+  "links": [
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-V21-6"
+    },
+    {
+      "kind": "related",
+      "to_code": "COMP-UX-DOGFOOD-1"
+    },
+    {
+      "kind": "related",
+      "to_code": "COMP-V21-PORTFOLIO"
+    },
+    {
+      "kind": "related",
+      "to_code": "COMP-V21-3"
+    }
+  ]
+}

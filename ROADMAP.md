@@ -1966,6 +1966,7 @@ Source: ops `units/COMP-UI-WIRING-AUDIT-1/report-wiring.md` (row numbers `W<n>`)
 | 19 | COMP-LIST-FRESHNESS-1 | Lists of efforts, decisions, owner questions, approvals and builds say which state they show, as items and the roadmap already do: revision, read time, coverage, error or stale mark, cursor. One shared contract, no second event log. Without it a program that reads them cannot tell whether it missed something (case B-OBS). Follow-up of COMP-ROOM-ACCEPTANCE. Accepted by the owner on 2026-12-26 for the version after 2.0 | PLANNED |
 | 20 | COMP-SESSION-AUDIT | V2.2 · [Audit agent session monitoring during real use](docs/features/COMP-SESSION-AUDIT/plan.md) | PLANNED |
 | 21 | COMP-UX-DOGFOOD-1 | V2.2 · [Improve existing workflows through everyday use, simplification and first-use validation](docs/features/COMP-UX-DOGFOOD-1/plan.md) | PLANNED |
+| 22 | COMP-DESIGN-STUDIO-LITE | V2.2 · [Design Studio Lite](docs/features/COMP-DESIGN-STUDIO-LITE/plan.md) · Review interactive mockups and hand off accepted revisions | PLANNED |
 
 ---
 

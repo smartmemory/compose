@@ -4,6 +4,8 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 ## [Unreleased]
 
+- Planning · [Design Studio Lite](docs/features/COMP-DESIGN-STUDIO-LITE/plan.md) opens V2.2 with a review of release readiness and the universal work inspector. V2.1 scope stays unchanged.
+
 - The [release sequence](docs/features/COMP-ROOM-ACCEPTANCE/v2.2.md) prioritizes V2.1 delivery and focused fixes, then V2.2 usability improvements. Product knowledge and test management move to V2.3. The agent workspace, guided handoffs and delegation are proposed for V2.4 through V2.6.
 
 - Monitor offers Retry when it cannot load roadmap links. A selected product keeps its count hidden until the links are available. Projects without a roadmap still show their queue.

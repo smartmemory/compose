@@ -2,7 +2,10 @@
 
 [Roadmap](../../../ROADMAP.md) · [Record](feature.json) · [Release sequence](../COMP-ROOM-ACCEPTANCE/v2.2.md) · [Session monitoring](../COMP-SESSION-AUDIT/plan.md)
 
-**PLANNED · Follows the installed V2.1 release.** Improve the tasks people already do. Work in small changes and compare each one with the previous experience. A new capability goes to the backlog. Design Studio remains a candidate for later consideration.
+**PLANNED · Follows the installed V2.1 release.** The owner approved [Design Studio Lite](../COMP-DESIGN-STUDIO-LITE/plan.md) as the first V2.2 increment on January 1, 2027. This supersedes the blanket deferral of Design Studio. Full authoring stays in the backlog.
+
+- [ ] Use Lite first to review Portfolio → project release → universal work inspector → return. Reopen a note on the earlier snapshot after the handoff advances.
+- [ ] Use that same review loop for subsequent usability work. Preserve the installed baseline, the accepted design revision and what changed in the implementation. Keep small corrections moving without a new mandatory approval step.
 
 ## Start with everyday work
 
