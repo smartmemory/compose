@@ -2,7 +2,7 @@
 
 [Roadmap](../../../ROADMAP.md) · [Record](feature.json) · [Run after V2.1 acceptance](../COMP-V21-6/plan.md) · [Journey register](../COMP-ROOM-ACCEPTANCE/v21-parity.csv)
 
-**PLANNED** · Follow-up after the V2.1 work. This audit does not block the release.
+**PLANNED** · Part of [V2.2 usability](../COMP-UX-DOGFOOD-1/plan.md). Start with real usage after V2.1 ships. This audit does not block V2.1. Record future workspace behavior as deferred when it is unavailable.
 
 ## Task 1 · Can I tell what each agent is doing and when I need to act?
 

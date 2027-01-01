@@ -8,7 +8,7 @@ The [January 1 release boundaries](release-scope.md) govern the original design 
 
 ## What to build and in what order
 
-**January 1 update.** [Roadmap planning](roadmap-2a.md) adds four functional records to the operational workspace. [Activity Replay](../COMP-V21-REPLAY/plan.md) is an additional monitoring feature alongside 2A, with installed verification in 6A. [Decisions](../COMP-V21-DECISIONS/plan.md) starts after 1 and retains the decision history that V2.2A will use. G1 can start with 1. G2 and G3 depend on G1 and can proceed together. UI step 2 starts after 1. G4 joins 2, G2 and G3 before 3 begins. Keep UI step 2A assigned to Monitor. The table below retains the original interaction IDs.
+**January 1 update.** [Roadmap planning](roadmap-2a.md) adds four functional records to the operational workspace. [Activity Replay](../COMP-V21-REPLAY/plan.md) is an additional monitoring feature alongside 2A, with installed verification in 6A. [Decisions](../COMP-V21-DECISIONS/plan.md) starts after 1 and retains the decision history that V2.3A will use. G1 can start with 1. G2 and G3 depend on G1 and can proceed together. UI step 2 starts after 1. G4 joins 2, G2 and G3 before 3 begins. Keep UI step 2A assigned to Monitor. The table below retains the original interaction IDs.
 
 | Plan | Work in sequence | First proof before expanding |
 | --- | --- | --- |

@@ -2,7 +2,7 @@
 
 [Roadmap](../../../ROADMAP.md) · [Record](feature.json) · [Release sequence](../COMP-ROOM-ACCEPTANCE/v2.1.md#release-sequence)
 
-**Release assignment · January 1, 2027.** V2.1 covers existing entry, return and unavailable services. The [historical extensions and full Wiki exercise](../COMP-ROOM-ACCEPTANCE/release-scope.md#history) below belong to V2.2A.
+**Release assignment · January 1, 2027.** V2.1 covers existing entry, return and unavailable services. The [historical extensions and full Wiki exercise](../COMP-ROOM-ACCEPTANCE/release-scope.md#history) below belong to V2.3A.
 
 **PLANNED** · Starts after [delivery evidence](../COMP-V21-3/plan.md) and [Decisions](../COMP-V21-DECISIONS/plan.md).
 

@@ -4,9 +4,7 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 ## [Unreleased]
 
-- [Release scope](docs/features/COMP-ROOM-ACCEPTANCE/release-scope.md) now prioritizes the operational workspace in V2.1. A UX review follows before V2.2 work begins.
-
-- The [V2.2 roadmap](docs/features/COMP-ROOM-ACCEPTANCE/v2.2.md) includes product knowledge and vision, plus test visibility and management. The proposed V2.3 through V2.5 releases cover the agent workspace, handoffs and delegated planning.
+- The [release sequence](docs/features/COMP-ROOM-ACCEPTANCE/v2.2.md) prioritizes V2.1 delivery and focused fixes, then V2.2 usability improvements. Product knowledge and test management move to V2.3. The agent workspace, guided handoffs and delegation are proposed for V2.4 through V2.6.
 
 - Monitor offers Retry when it cannot load roadmap links. A selected product keeps its count hidden until the links are available. Projects without a roadmap still show their queue.
 

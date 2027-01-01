@@ -36,7 +36,7 @@ flowchart RL
 | [G3 · COMP-V21-WAVES](../COMP-V21-WAVES/plan.md) | G1 validated graph and examples | Explain a delayed start under two capacity scenarios using the same links. |
 | [G4 · COMP-V21-REPLAN](../COMP-V21-REPLAN/plan.md) | G2, G3 and [2](../COMP-V21-2/plan.md) | Approve a selected target, change a prerequisite, compare revisions and safely retry. |
 
-The [six stages](v21-build.md#delivery-checkpoints) include Portfolio, Decisions and Activity Replay. Installed acceptance covers all three. V2.2 adds decision context, historical evidence and comparison with forecasts.
+The [six stages](v21-build.md#delivery-checkpoints) include Portfolio, Decisions and Activity Replay. Installed acceptance covers all three. V2.3 adds decision context, historical evidence and comparison with forecasts.
 
 ## Extend existing responsibilities
 

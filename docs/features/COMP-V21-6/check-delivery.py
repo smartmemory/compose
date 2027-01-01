@@ -35,10 +35,10 @@ def release_graph():
         # Retain the original ID and prerequisites when moving decision context.
         if code == "COMP-V21-4":
             require(
-                "v2.2" in item["tags"] and "v2.1" not in item["tags"]
+                "v2.3" in item["tags"] and not {"v2.1", "v2.2"}.intersection(item["tags"])
                 and item["parent"] == "COMP-PRODUCT-KNOWLEDGE"
                 and set(needs) == {"COMP-V21-3", "COMP-V21-DECISIONS"},
-                "Check the V2.2 decision context assignment",
+                "Check the V2.3 decision context assignment",
             )
             moved.add(code)
             continue

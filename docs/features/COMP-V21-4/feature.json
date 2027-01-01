@@ -1,6 +1,6 @@
 {
   "code": "COMP-V21-4",
-  "description": "[V2.2 · Decision context and handoff preview](docs/features/COMP-V21-4/plan.md)",
+  "description": "[V2.3 · Decision context and handoff preview](docs/features/COMP-V21-4/plan.md)",
   "status": "PLANNED",
   "phase": "COMP-PRODUCT-KNOWLEDGE: Product knowledge and vision",
   "position": 3,
@@ -8,7 +8,7 @@
   "updated": "2027-01-01",
   "tags": [
     "ux",
-    "v2.2"
+    "v2.3"
   ],
   "links": [
     {

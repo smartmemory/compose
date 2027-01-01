@@ -1,13 +1,21 @@
 {
   "code": "COMP-SESSION-AUDIT",
-  "description": "[Audit agent session monitoring after V2.1](docs/features/COMP-SESSION-AUDIT/plan.md)",
+  "description": "V2.2 · [Audit agent session monitoring during real use](docs/features/COMP-SESSION-AUDIT/plan.md)",
   "status": "PLANNED",
   "phase": "COMP-ROOM: Compose room redesigns",
   "position": 20,
   "created": "2026-12-29",
-  "updated": "2026-12-29",
-  "tags": ["audit", "monitoring", "sessions"],
+  "updated": "2027-01-01",
+  "tags": [
+    "audit",
+    "monitoring",
+    "sessions",
+    "v2.2"
+  ],
   "links": [
-    { "kind": "depends_on", "to_code": "COMP-V21-6" }
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-V21-6"
+    }
   ]
 }

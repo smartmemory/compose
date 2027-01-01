@@ -47,6 +47,6 @@ Flows · 001–118 plus 119–128, including all 85 panels
 
 ## After acceptance
 
-Pause feature work for the [owner-led UX review](../COMP-ROOM-ACCEPTANCE/release-scope.md#after-v21--ux-pause) before V2.2.
+After V2.1 ships, use it for real work and begin the [V2.2 usability release](../COMP-UX-DOGFOOD-1/plan.md). Keep new capabilities in the backlog until the owner reviews those results.
 
 [Audit agent session monitoring](../COMP-SESSION-AUDIT/plan.md) is a separate follow-up. Its findings do not gate this release.

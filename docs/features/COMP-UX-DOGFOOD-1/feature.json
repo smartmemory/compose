@@ -1,0 +1,33 @@
+{
+  "code": "COMP-UX-DOGFOOD-1",
+  "description": "V2.2 · [Improve existing workflows through everyday use, simplification and first-use validation](docs/features/COMP-UX-DOGFOOD-1/plan.md)",
+  "status": "PLANNED",
+  "phase": "COMP-ROOM: Compose room redesigns",
+  "created": "2027-01-01",
+  "updated": "2027-01-01",
+  "position": 21,
+  "parent": "COMP-ROOM-ACCEPTANCE",
+  "tags": [
+    "ux",
+    "dogfooding",
+    "v2.2"
+  ],
+  "links": [
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-V21-6"
+    },
+    {
+      "kind": "related",
+      "to_code": "COMP-SESSION-AUDIT"
+    },
+    {
+      "kind": "related",
+      "to_code": "COMP-PRODUCT-KNOWLEDGE"
+    },
+    {
+      "kind": "related",
+      "to_code": "COMP-TEST-MANAGEMENT"
+    }
+  ]
+}

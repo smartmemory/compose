@@ -1,6 +1,6 @@
 {
   "code": "COMP-V22-DELIVERY",
-  "description": "[V2.2 · Trace package contents, publication and recovery evidence](docs/features/COMP-ROOM-ACCEPTANCE/release-scope.md#delivery)",
+  "description": "[V2.3 · Trace package contents, publication and recovery evidence](docs/features/COMP-ROOM-ACCEPTANCE/release-scope.md#delivery)",
   "status": "PLANNED",
   "phase": "COMP-TEST-MANAGEMENT: Test visibility and management",
   "created": "2027-01-01",
@@ -8,7 +8,7 @@
   "position": 3,
   "parent": "COMP-TEST-MANAGEMENT",
   "tags": [
-    "v2.2",
+    "v2.3",
     "continuity"
   ]
 }

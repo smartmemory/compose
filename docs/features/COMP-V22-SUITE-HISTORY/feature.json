@@ -1,6 +1,6 @@
 {
   "code": "COMP-V22-SUITE-HISTORY",
-  "description": "[V2.2 · Follow exact workflow, step and document revisions across the suite](docs/features/COMP-ROOM-ACCEPTANCE/release-scope.md#history)",
+  "description": "[V2.3 · Follow exact workflow, step and document revisions across the suite](docs/features/COMP-ROOM-ACCEPTANCE/release-scope.md#history)",
   "status": "PLANNED",
   "phase": "COMP-PRODUCT-KNOWLEDGE: Product knowledge and vision",
   "created": "2027-01-01",
@@ -8,7 +8,7 @@
   "position": 4,
   "parent": "COMP-PRODUCT-KNOWLEDGE",
   "tags": [
-    "v2.2",
+    "v2.3",
     "continuity"
   ]
 }

@@ -2,7 +2,7 @@
 
 [Compose roadmap](../../../ROADMAP.md#comp-test-management-test-visibility-and-management--planned) · [Initiative](feature.json) · [First feature](../COMP-TEST-MANAGEMENT-1/feature.json)
 
-**[Planned for V2.2](../COMP-ROOM-ACCEPTANCE/v2.2.md).** Teams already select, run, investigate and maintain tests. Compose will connect that work to the behavior a change is meant to deliver and the evidence behind a release. The scope of the first release is open.
+**[Planned for V2.3](../COMP-ROOM-ACCEPTANCE/v2.2.md).** Teams already select, run, investigate and maintain tests. Compose will connect that work to the behavior a change is meant to deliver and the evidence behind a release. The scope of the first release is open.
 
 ## First feature · COMP-TEST-MANAGEMENT-1
 

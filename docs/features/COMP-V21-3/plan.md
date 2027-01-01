@@ -2,7 +2,7 @@
 
 [Roadmap](../../../ROADMAP.md) · [Record](feature.json) · [Release sequence](../COMP-ROOM-ACCEPTANCE/v2.1.md#release-sequence)
 
-**Release assignment · January 1, 2027.** V2.1 keeps delivery evidence and existing saved comparisons. [Publication and package lists](../COMP-ROOM-ACCEPTANCE/release-scope.md#delivery) and [forecasts and trial controls](../COMP-ROOM-ACCEPTANCE/release-scope.md#learning) belong to V2.2B.
+**Release assignment · January 1, 2027.** V2.1 keeps delivery evidence and existing saved comparisons. [Publication and package lists](../COMP-ROOM-ACCEPTANCE/release-scope.md#delivery) and [forecasts and trial controls](../COMP-ROOM-ACCEPTANCE/release-scope.md#learning) belong to V2.3B.
 
 **PLANNED** · Starts after · [COMP-V21-REPLAN](../COMP-V21-REPLAN/plan.md)
 

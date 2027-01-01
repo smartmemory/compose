@@ -2,7 +2,7 @@
 
 [Roadmap](../../../ROADMAP.md) · [Record](feature.json) · [Release sequence](../COMP-ROOM-ACCEPTANCE/v2.1.md#release-sequence)
 
-**Release assignment · January 1, 2027.** [V2.2A · Product knowledge](../COMP-ROOM-ACCEPTANCE/release-scope.md#decision-context) owns this entire increment. Keep the original identifier. V2.1 retains Decisions and its recorded history.
+**Release assignment · January 1, 2027.** [V2.3A · Product knowledge](../COMP-ROOM-ACCEPTANCE/release-scope.md#decision-context) owns this entire increment. Keep the original identifier. V2.1 retains Decisions and its recorded history.
 
 **PLANNED** · Starts after · [COMP-V21-3](../COMP-V21-3/plan.md) and [COMP-V21-DECISIONS](../COMP-V21-DECISIONS/plan.md)
 

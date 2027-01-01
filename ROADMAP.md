@@ -1964,7 +1964,8 @@ Source: ops `units/COMP-UI-WIRING-AUDIT-1/report-wiring.md` (row numbers `W<n>`)
 | 17 | COMP-ROOM-ACCEPTANCE | Check each release in order, then close all 128 flows and handoff recovery. [Wave audit](docs/features/COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence) · 1A Understand the plan → 1B Understand the current state → 2 Monitor → 3 Control → 4 Plan. [Production readiness](docs/features/COMP-ROOM-ACCEPTANCE/readiness.md) | PARTIAL |
 | 18 | COMP-MESSAGE-REPLAY-1 | After a break (server down, computer asleep) messages between sessions and tools are sent again. Each keeps its source id, time and actor when doubles are removed, and a missed or partly sent message is visible and can be sent again. The sender is an operations tool outside the Compose package, so this was not checked in 2.0 (case B-RLY). Follow-up of COMP-ROOM-ACCEPTANCE. OWNER: (quote removed) | PLANNED |
 | 19 | COMP-LIST-FRESHNESS-1 | Lists of efforts, decisions, owner questions, approvals and builds say which state they show, as items and the roadmap already do: revision, read time, coverage, error or stale mark, cursor. One shared contract, no second event log. Without it a program that reads them cannot tell whether it missed something (case B-OBS). Follow-up of COMP-ROOM-ACCEPTANCE. Accepted by the owner on 2026-12-26 for the version after 2.0 | PLANNED |
-| 20 | COMP-SESSION-AUDIT | [Audit agent session monitoring after V2.1](docs/features/COMP-SESSION-AUDIT/plan.md) | PLANNED |
+| 20 | COMP-SESSION-AUDIT | V2.2 · [Audit agent session monitoring during real use](docs/features/COMP-SESSION-AUDIT/plan.md) | PLANNED |
+| 21 | COMP-UX-DOGFOOD-1 | V2.2 · [Improve existing workflows through everyday use, simplification and first-use validation](docs/features/COMP-UX-DOGFOOD-1/plan.md) | PLANNED |
 
 ---
 
@@ -2034,10 +2035,10 @@ Came from: COMPOSE-RELEASE-NPM-1
 
 | # | Feature | Description | Status |
 |---|---------|-------------|--------|
-| 1 | COMP-PRODUCT-KNOWLEDGE | V2.2 · [Product knowledge and vision](docs/features/COMP-PRODUCT-KNOWLEDGE/scope.md). Connect research and ideas to a living product vision. Carry evidence, assumptions, decisions and open questions through product definition and planning. | PLANNED |
-| 2 | COMP-PRODUCT-KNOWLEDGE-1 | V2.2 · Trace a product requirement back to its research, alternatives and decision history. Show what changes when new evidence revises that decision. | PLANNED |
-| 3 | COMP-V21-4 | [V2.2 · Decision context and handoff preview](docs/features/COMP-V21-4/plan.md) | PLANNED |
-| 4 | COMP-V22-SUITE-HISTORY | [V2.2 · Follow exact workflow, step and document revisions across the suite](docs/features/COMP-ROOM-ACCEPTANCE/release-scope.md#history) | PLANNED |
+| 1 | COMP-PRODUCT-KNOWLEDGE | V2.3 · [Product knowledge and vision](docs/features/COMP-PRODUCT-KNOWLEDGE/scope.md). Connect research and ideas to a living product vision. Carry evidence, assumptions, decisions and open questions through product definition and planning. | PLANNED |
+| 2 | COMP-PRODUCT-KNOWLEDGE-1 | V2.3 · Trace a product requirement back to its research, alternatives and decision history. Show what changes when new evidence revises that decision. | PLANNED |
+| 3 | COMP-V21-4 | [V2.3 · Decision context and handoff preview](docs/features/COMP-V21-4/plan.md) | PLANNED |
+| 4 | COMP-V22-SUITE-HISTORY | [V2.3 · Follow exact workflow, step and document revisions across the suite](docs/features/COMP-ROOM-ACCEPTANCE/release-scope.md#history) | PLANNED |
 
 ---
 
@@ -2045,10 +2046,10 @@ Came from: COMPOSE-RELEASE-NPM-1
 
 | # | Feature | Description | Status |
 |---|---------|-------------|--------|
-| 1 | COMP-TEST-MANAGEMENT | V2.2 · [Test visibility and management](docs/features/COMP-TEST-MANAGEMENT/scope.md). Make test coverage, outcomes, reliability and maintenance costs visible across a project. Manage verification from a change through release. | PLANNED |
-| 2 | COMP-TEST-MANAGEMENT-1 | V2.2 · Trace a release to its tested changes and original results, identify gaps and rerun selected checks while preserving earlier failures. | PLANNED |
-| 3 | COMP-V22-DELIVERY | [V2.2 · Trace package contents, publication and recovery evidence](docs/features/COMP-ROOM-ACCEPTANCE/release-scope.md#delivery) | PLANNED |
-| 4 | COMP-V22-LEARNING | [V2.2 · Compare forecasts with outcomes and manage correction trials](docs/features/COMP-ROOM-ACCEPTANCE/release-scope.md#learning) | PLANNED |
+| 1 | COMP-TEST-MANAGEMENT | V2.3 · [Test visibility and management](docs/features/COMP-TEST-MANAGEMENT/scope.md). Make test coverage, outcomes, reliability and maintenance costs visible across a project. Manage verification from a change through release. | PLANNED |
+| 2 | COMP-TEST-MANAGEMENT-1 | V2.3 · Trace a release to its tested changes and original results, identify gaps and rerun selected checks while preserving earlier failures. | PLANNED |
+| 3 | COMP-V22-DELIVERY | [V2.3 · Trace package contents, publication and recovery evidence](docs/features/COMP-ROOM-ACCEPTANCE/release-scope.md#delivery) | PLANNED |
+| 4 | COMP-V22-LEARNING | [V2.3 · Compare forecasts with outcomes and manage correction trials](docs/features/COMP-ROOM-ACCEPTANCE/release-scope.md#learning) | PLANNED |
 
 ---
 

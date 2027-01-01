@@ -1,6 +1,6 @@
 {
   "code": "COMP-PRODUCT-KNOWLEDGE-1",
-  "description": "V2.2 · Trace a product requirement back to its research, alternatives and decision history. Show what changes when new evidence revises that decision.",
+  "description": "V2.3 · Trace a product requirement back to its research, alternatives and decision history. Show what changes when new evidence revises that decision.",
   "status": "PLANNED",
   "phase": "COMP-PRODUCT-KNOWLEDGE: Product knowledge and vision",
   "created": "2027-01-01",
@@ -10,6 +10,6 @@
   "tags": [
     "research",
     "feature",
-    "v2.2"
+    "v2.3"
   ]
 }
