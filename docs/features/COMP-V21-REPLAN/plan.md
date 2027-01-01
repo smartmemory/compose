@@ -2,6 +2,8 @@
 
 [Roadmap](../../../ROADMAP.md) · [Record](feature.json) · [Planning sequence and acceptance](../COMP-ROOM-ACCEPTANCE/roadmap-2a.md) · [Implementation guide](../COMP-ROOM-ACCEPTANCE/v21-build.md)
 
+**Release assignment · January 1, 2027.** Compare and approve in V2.1. Approval does not start work. [Reviewed starts and admission](../COMP-ROOM-ACCEPTANCE/release-scope.md#execution) remain a separate milestone. Preserve isolated recovery checks.
+
 **PLANNED** · Starts after [COMP-V21-2](../COMP-V21-2/plan.md) and [COMP-V21-PROPOSAL](../COMP-V21-PROPOSAL/plan.md) and [COMP-V21-WAVES](../COMP-V21-WAVES/plan.md).
 
 ## Implementation and acceptance

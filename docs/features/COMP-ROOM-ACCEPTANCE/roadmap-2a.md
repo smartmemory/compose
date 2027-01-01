@@ -4,7 +4,7 @@
 
 **Planning update · December 28, 2026.** Under the [December 28 start decision](v2.1.md#design-and-start-decisions), fix the dependency answers before relying on them for execution. Keep the existing Monitor home, visual language, flow IDs and approval controls. “Roadmap 2A” names this functional workstream. The existing UI step 2A continues to mean Monitor, Flow and Fleet.
 
-A person selects a result, sees what must precede it and why, reviews one proposal, compares feasible waves and approves a revision. A separate launch decision hands eligible work to the configured workflow. A changed fact reopens the affected portion and preserves evidence elsewhere.
+A person selects a result, sees what must precede it and why, reviews one proposal, compares feasible waves and approves a revision. A [separate readiness milestone](release-scope.md#execution) covers starting work from approved revisions. A changed fact reopens the affected portion and preserves evidence elsewhere.
 
 ## Build sequence
 
@@ -20,12 +20,13 @@ flowchart RL
   G4["COMP-V21-REPLAN · Approve and replan"] --> UI2
   G4 --> G2
   G4 --> G3
-  U3["COMP-V21-3 · Delivery and learning"] --> G4
-  U4["COMP-V21-4 · Decision context"] --> U3
-  U4 --> D
-  U5["COMP-V21-5 · Suite integration"] --> U4
+  U3["COMP-V21-3 · Delivery evidence and comparisons"] --> G4
+  P["COMP-V21-PORTFOLIO · Portfolio"]
+  U5["COMP-V21-5 · Suite navigation"] --> U3
+  U5 --> D
   U6["COMP-V21-6 · Installed acceptance"] --> U5
   U6 --> R
+  U6 --> P
 ```
 
 | Work | Requires | First usable proof |
@@ -35,7 +36,7 @@ flowchart RL
 | [G3 · COMP-V21-WAVES](../COMP-V21-WAVES/plan.md) | G1 validated graph and examples | Explain a delayed start under two capacity scenarios using the same links. |
 | [G4 · COMP-V21-REPLAN](../COMP-V21-REPLAN/plan.md) | G2, G3 and [2](../COMP-V21-2/plan.md) | Approve a selected target, change a prerequisite, compare revisions and safely retry. |
 
-The [seven stages](v21-build.md#delivery-checkpoints) include [Decisions](../COMP-V21-DECISIONS/plan.md) and [Activity Replay](../COMP-V21-REPLAY/plan.md). Exercise interval navigation, idea intake, read-only comparisons and attempt inspection on existing services while G1–G3 progress. G4 owns integrated acceptance. A draft may be simulated but has no launch controls. [3](../COMP-V21-3/plan.md) compares plan to actuals, [4](../COMP-V21-4/plan.md) preserves decision context, [5](../COMP-V21-5/plan.md) verifies independent app entry and return, and [6](../COMP-V21-6/plan.md) verifies installed behavior.
+The [six stages](v21-build.md#delivery-checkpoints) include Portfolio, Decisions and Activity Replay. Installed acceptance covers all three. V2.2 adds decision context, historical evidence and comparison with forecasts.
 
 ## Extend existing responsibilities
 
@@ -56,6 +57,8 @@ Compose owns scope, dependencies, priorities, plan revisions and approvals. Stra
 
 ## Acceptance cases
 
+Apply the [release boundaries](release-scope.md). Keep existing start and recovery regressions. Exercise reviewed starts only in isolation, with live execution off.
+
 The [portable order test](../COMP-V21-GRAPH/check-order.mjs) generates all records and relationships locally. It exercises the regression where changing only the display order changed which features Build all would select. Compare `lib/build-all-plan.js`, `lib/build-dag.js` and `lib/build-all.js` (existing). Checking the selection alone cannot prove dispatch or failure handling.
 
 Use only this synthetic fixture for the numbers below. IDs are abbreviated after the DEMO- prefix. Run the launch and recovery checks in a disposable workspace.
@@ -71,4 +74,4 @@ Use only this synthetic fixture for the numbers below. IDs are abbreviated after
 | Accepted output | The first handoff requires frozen inputs and independent positive and negative outcomes. An elapsed wave, a green command or old proof on a different revision is insufficient. |
 | Revision and recovery | Holding 103 affects exactly 103, 107, 119, 120 and 122 in the target. Item 118 remains possible. Separately remove a machine and change a prerequisite. Compare moved and preserved work, prevent stale authorization and keep independent evidence. Replay the same request after lost acknowledgment without another dispatch. |
 
-**Follow-up boundary.** V2.1 captures actuals, compares them with explicit forecasts and supports reviewed structured proposals. V2.2 evaluates conversation, proactive suggestions, adaptive estimates and delegated replanning against real V2.0 usage and controlled experiments. None gains authority by inference.
+**Follow-up boundary.** V2.1 supports reviewed drafts and measured outcomes. See the [later milestones](release-scope.md) for comparison, assistance and delegated replanning.

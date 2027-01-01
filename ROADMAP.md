@@ -1978,13 +1978,12 @@ Source: ops `units/COMP-UI-WIRING-AUDIT-1/report-wiring.md` (row numbers `W<n>`)
 | 4 | COMP-V21-REPLAY | [Activity Replay in Monitor and Flow](docs/features/COMP-V21-REPLAY/plan.md) | IN_PROGRESS |
 | 5 | COMP-V21-DECISIONS | [Decisions with inline actions and history](docs/features/COMP-V21-DECISIONS/plan.md) | IN_PROGRESS |
 | 6 | COMP-V21-PROPOSAL | [Review a multi-feature proposal and its deliverables](docs/features/COMP-V21-PROPOSAL/plan.md) | IN_PROGRESS |
-| 7 | COMP-V21-WAVES | [Explain target scope, parallel work and capacity](docs/features/COMP-V21-WAVES/plan.md) | IN_PROGRESS |
+| 7 | COMP-V21-WAVES | [Simulate waves and explain capacity assumptions](docs/features/COMP-V21-WAVES/plan.md) | IN_PROGRESS |
 | 8 | COMP-V21-PORTFOLIO | [Product-first Monitor with Landscape and Command center](docs/features/COMP-V21-PORTFOLIO/plan.md) | IN_PROGRESS |
-| 9 | COMP-V21-REPLAN | [Approve the target and safely revise the active plan](docs/features/COMP-V21-REPLAN/plan.md) | PLANNED |
-| 10 | COMP-V21-3 | [Delivery assurance and measurable learning](docs/features/COMP-V21-3/plan.md) | PLANNED |
-| 11 | COMP-V21-4 | [SmartMemory across the lifecycle](docs/features/COMP-V21-4/plan.md) | PLANNED |
-| 12 | COMP-V21-5 | [Stratum, Cadence and Wiki integration](docs/features/COMP-V21-5/plan.md) | PLANNED |
-| 13 | COMP-V21-6 | [End-to-end usability and performance](docs/features/COMP-V21-6/plan.md) | PLANNED |
+| 9 | COMP-V21-REPLAN | [Compare and approve plan revisions without launching](docs/features/COMP-V21-REPLAN/plan.md) | PLANNED |
+| 10 | COMP-V21-3 | [Delivery evidence and saved comparisons](docs/features/COMP-V21-3/plan.md) | PLANNED |
+| 12 | COMP-V21-5 | [Suite entry, return and unavailable services](docs/features/COMP-V21-5/plan.md) | PLANNED |
+| 13 | COMP-V21-6 | [Installed operational acceptance and performance](docs/features/COMP-V21-6/plan.md) | PLANNED |
 
 ---
 
@@ -2037,6 +2036,8 @@ Came from: COMPOSE-RELEASE-NPM-1
 |---|---------|-------------|--------|
 | 1 | COMP-PRODUCT-KNOWLEDGE | V2.2 · [Product knowledge and vision](docs/features/COMP-PRODUCT-KNOWLEDGE/scope.md). Connect research and ideas to a living product vision. Carry evidence, assumptions, decisions and open questions through product definition and planning. | PLANNED |
 | 2 | COMP-PRODUCT-KNOWLEDGE-1 | V2.2 · Trace a product requirement back to its research, alternatives and decision history. Show what changes when new evidence revises that decision. | PLANNED |
+| 3 | COMP-V21-4 | [V2.2 · Decision context and handoff preview](docs/features/COMP-V21-4/plan.md) | PLANNED |
+| 4 | COMP-V22-SUITE-HISTORY | [V2.2 · Follow exact workflow, step and document revisions across the suite](docs/features/COMP-ROOM-ACCEPTANCE/release-scope.md#history) | PLANNED |
 
 ---
 
@@ -2046,3 +2047,13 @@ Came from: COMPOSE-RELEASE-NPM-1
 |---|---------|-------------|--------|
 | 1 | COMP-TEST-MANAGEMENT | V2.2 · [Test visibility and management](docs/features/COMP-TEST-MANAGEMENT/scope.md). Make test coverage, outcomes, reliability and maintenance costs visible across a project. Manage verification from a change through release. | PLANNED |
 | 2 | COMP-TEST-MANAGEMENT-1 | V2.2 · Trace a release to its tested changes and original results, identify gaps and rerun selected checks while preserving earlier failures. | PLANNED |
+| 3 | COMP-V22-DELIVERY | [V2.2 · Trace package contents, publication and recovery evidence](docs/features/COMP-ROOM-ACCEPTANCE/release-scope.md#delivery) | PLANNED |
+| 4 | COMP-V22-LEARNING | [V2.2 · Compare forecasts with outcomes and manage correction trials](docs/features/COMP-ROOM-ACCEPTANCE/release-scope.md#learning) | PLANNED |
+
+---
+
+## COMP-EXECUTION: Reviewed start readiness — PLANNED
+
+| # | Feature | Description | Status |
+|---|---------|-------------|--------|
+| 1 | COMP-REVIEWED-START | [Separate milestone · Verify reviewed starts and Cadence admission before activation](docs/features/COMP-ROOM-ACCEPTANCE/release-scope.md#execution) | PLANNED |

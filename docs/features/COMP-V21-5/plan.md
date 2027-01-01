@@ -2,7 +2,9 @@
 
 [Roadmap](../../../ROADMAP.md) · [Record](feature.json) · [Release sequence](../COMP-ROOM-ACCEPTANCE/v2.1.md#release-sequence)
 
-**PLANNED** · Starts after · [COMP-V21-4](../COMP-V21-4/plan.md)
+**Release assignment · January 1, 2027.** V2.1 covers existing entry, return and unavailable services. The [historical extensions and full Wiki exercise](../COMP-ROOM-ACCEPTANCE/release-scope.md#history) below belong to V2.2A.
+
+**PLANNED** · Starts after [delivery evidence](../COMP-V21-3/plan.md) and [Decisions](../COMP-V21-DECISIONS/plan.md).
 
 Finish suite journeys before standalone redesigns. Preserve the independent entry points of all three apps.
 

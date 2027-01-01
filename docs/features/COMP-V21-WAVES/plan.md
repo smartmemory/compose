@@ -2,6 +2,8 @@
 
 [Roadmap](../../../ROADMAP.md) · [Record](feature.json) · [Planning sequence and acceptance](../COMP-ROOM-ACCEPTANCE/roadmap-2a.md) · [Implementation guide](../COMP-ROOM-ACCEPTANCE/v21-build.md)
 
+**Release assignment · January 1, 2027.** V2.1 covers simulations, including absent or stale capacity. [Live admission](../COMP-ROOM-ACCEPTANCE/release-scope.md#execution) requires separate readiness and approval.
+
 **IN_PROGRESS** · Local implementation follows the [G1 consumer review](../COMP-V21-GRAPH/plan.md#consumer-handoff). Integration and installed acceptance remain open.
 
 ## Implementation and acceptance

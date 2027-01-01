@@ -4,40 +4,41 @@
 
 **Implementation in progress.** The [December 28 owner decision](v2.1.md#design-and-start-decisions) permits isolated work on navigation and dependency correctness while V2.0 publication proceeds separately. The Compose implementation references have been checked for file presence against the December 28 public-source candidate. See [first build checks](v21-start.md). Pin the actual accepted packages, revisions, configuration and data cut before integration. Move references with renamed files. Do not merge this older design branch wholesale into release work.
 
+The [January 1 release boundaries](release-scope.md) govern the original design and registers below.
+
 ## What to build and in what order
 
-**December 28 update.** [Roadmap planning](roadmap-2a.md) adds four functional records alongside the six UI increments. [Activity Replay](../COMP-V21-REPLAY/plan.md) is an additional monitoring feature alongside 2A, with installed verification in 6A. [Decisions](../COMP-V21-DECISIONS/plan.md) starts after 1 and connects to 4A. G1 can start with 1. G2 and G3 depend on G1 and can proceed together. UI step 2 starts after 1. G4 joins 2, G2 and G3 before 3 begins. Keep UI step 2A assigned to Monitor. The table below retains the original interaction IDs.
+**January 1 update.** [Roadmap planning](roadmap-2a.md) adds four functional records to the operational workspace. [Activity Replay](../COMP-V21-REPLAY/plan.md) is an additional monitoring feature alongside 2A, with installed verification in 6A. [Decisions](../COMP-V21-DECISIONS/plan.md) starts after 1 and retains the decision history that V2.2A will use. G1 can start with 1. G2 and G3 depend on G1 and can proceed together. UI step 2 starts after 1. G4 joins 2, G2 and G3 before 3 begins. Keep UI step 2A assigned to Monitor. The table below retains the original interaction IDs.
 
 | Plan | Work in sequence | First proof before expanding |
 | --- | --- | --- |
 | [1 · Shared shell](../COMP-V21-1/plan.md) | 1A navigation → 1B surfaces | Open a saved view, expand a chart and return using only the keyboard. |
 | [G1 · Dependency graph](../COMP-V21-GRAPH/plan.md) | In parallel with 1 | Changing only table positions preserves the full selection. |
 | [2 · Operations and planning](../COMP-V21-2/plan.md) | 2A interval → 2B idea → 2C commitment → 2D attempt | Follow one recorded feature from a chart to its plan and attempt without searching again. |
+| [Portfolio](../COMP-V21-PORTFOLIO/plan.md) | Alongside 1 and G1 | Switch views without changing the product or time window. |
 | [Replay · Activity map](../COMP-V21-REPLAY/plan.md) | After 1, alongside 2A | Follow a recorded request through acknowledgment or an unresolved wait, then return to the same chart interval. |
-| [Decisions · Decide in place](../COMP-V21-DECISIONS/plan.md) | After 1, before 4 | Answer in the row and verify receipt, history and unresolved work after reload. |
+| [Decisions · Decide in place](../COMP-V21-DECISIONS/plan.md) | After 1, before suite navigation | Answer in the row and verify receipt, history and unresolved work after reload. |
 | [G2 · Proposals](../COMP-V21-PROPOSAL/plan.md) | After G1 | Propose several features without filing or starting work. |
 | [G3 · Waves](../COMP-V21-WAVES/plan.md) | After G1 | Compare two capacity assumptions without changing the graph. |
-| [G4 · Approved plan](../COMP-V21-REPLAN/plan.md) | 2 + [G2](../COMP-V21-PROPOSAL/plan.md) + [G3](../COMP-V21-WAVES/plan.md) | Hold one branch and preserve an independent launch and its evidence. |
+| [G4 · Approved plan](../COMP-V21-REPLAN/plan.md) | 2 + G2 + G3 | Compare and approve one revision. Confirm the action does not submit a start. |
 | [3 · Assurance](../COMP-V21-3/plan.md) | 3A revision → 3B outcome | A merge without deployment proof leaves deployment unknown. |
-| [4 · Decision context](../COMP-V21-4/plan.md) | 4A applicability → 4B handoff | A replacement changes only the affected scope and preserves the old rationale. |
-| [5 · Suite](../COMP-V21-5/plan.md) | 5A workflow → 5B allocation → 5C document | Return from each app to the exact attempt. Prove standalone entry independently. |
+| [5 · Suite](../COMP-V21-5/plan.md) | 5A workflow → 5B allocation → 5C document | Enter independently and return to the selected work. Explain unavailable sources. |
 | [6 · Acceptance](../COMP-V21-6/plan.md) | 6A full rehearsal | Reconcile every required action, exception and service dependency against installed packages. |
 
 Keep each step independently revertible. Land a shared primitive with its first working consumer. Preserve previous readers, saved links and settings through rollback. If a change needs a persistent migration, separate it from rendering and prove restore before use. A failed step reopens its affected paths and shared consumers. Retain evidence for untouched paths at their tested revisions.
 
 ## Delivery checkpoints
 
-The [release graph](roadmap-2a.md#build-sequence) has seven dependency stages. A stage groups parallel opportunities. Each item starts when its own prerequisites are accepted. For example, Monitor can proceed after the shell even if the graph still needs work.
+The [release graph](roadmap-2a.md#build-sequence) has six dependency stages. A stage groups parallel opportunities. Each item starts when its own prerequisites are accepted. For example, Monitor can proceed after the shell even if the graph still needs work.
 
 | Stage | Work and acceptance |
 | --- | --- |
-| 1 | Finish the shared shell and G1 independently. Open a saved view, expand one visual and return to the same control. Prove the same qualified prerequisites in the map, preview and launch check. Isolate a failed or unavailable source. |
+| 1 | Shared shell, graph and Portfolio. Open a saved view, expand a chart and return to the same control. Verify map and graph membership and retain incomplete readings. |
 | 2 | Prioritize Monitor and Decisions together. Select one blocked task in Monitor, answer in place, verify one receipt after restart and return to the same attempt. Continue through idea capture, commitment and execution. Use the same identities for Activity Replay. Build proposals and wave comparisons against G1 in parallel. |
-| 3 | Join operations, proposals and waves in G4. Approve one revision, authorize its start separately and change a prerequisite during a controlled run. Hold only affected work and preserve valid evidence. |
-| 4 | Track the exact revision through review, merge, release, deployment and rollback. Record a failure, an intervention and an independently comparable later observation. |
-| 5 | Connect the Decisions surface to scoped SmartMemory history. Show which decision applied at each attempt, which one replaced it, and what remained unchanged for a different project. |
-| 6 | Follow the same attempt into Stratum, Cadence and Wiki and back. Check standalone use as well as the embedded experience. Keep activation separate. |
-| 7 | Install the exact candidate and repeat required journeys and failure cases. Compare cold and warm performance with V2.0 and rehearse recovery. Record any remaining gaps before publication. Verify deployed behavior separately. |
+| 3 | Compare revisions, inspect affected branches, preserve valid evidence and verify approval separately from execution. |
+| 4 | Trace review, merge, release, deployment and rollback evidence. Inspect existing learning samples and exclusions. |
+| 5 | Follow selected work into available apps and back. Verify standalone entry and unavailable-service recovery. |
+| 6 | Install the exact candidate and repeat required journeys and failure cases. Compare cold and warm performance with V2.0 and rehearse recovery. Record any remaining gaps before publication. Verify deployed behavior separately. |
 
 For the first usable increment, wire one complete path before expanding the component set. Use a real project read to identify a blocked task. Exercise answers and approvals in a disposable copy. Check the affected work and receipt independently after a lost response. The recorded answer cannot by itself authorize a build.
 
@@ -139,7 +140,7 @@ These are inherited release checks. They remain V2.0 responsibilities until veri
 ## Release rehearsal
 
 - [ ] Pin accepted V2.0 and candidate packages on the same device, browser, display settings and data cut. Record versions and enabled services. Use authorized reads of SmartMemory and Compose plus isolated writable copies. Never make live releases, approvals or provider calls as a side effect of review.
-- [ ] Follow one promoted idea through a backlog item already in progress, plan preview, dependency comparison, approved disposable execution, handoff, review, delivery evidence, learning and Wiki return. Repeat with duplicate short IDs across projects, a changed revision and an interrupted attempt. Match persistent results after restart.
+- [ ] Follow one promoted idea through proposal, graph, wave simulation and approval. Verify no implied launch. Inspect an independently authorized attempt through review, delivery evidence and comparison. Preserve its actual identity. Test return navigation and unavailable Wiki, duplicate IDs, changed revisions and interruptions.
 - [ ] Capture stable states at 320, 390, 850, 1280 and 1440 px, with keyboard, touch, 200% zoom, reduced motion and light, dark and high contrast checks. Compare the same selected records and dates. Mask only volatile values. Inspect clipping, focus return, full names, scroll and chart-to-row agreement. Verify real device behavior separately from emulation.
 - [ ] Proposed performance gate for 6A. Measure cold start to usable Monitor, warm room switch to usable detail, full graph to first selectable node and selection to corresponding rows. Alternate versions for 20 paired trials per metric and data size. Report median and nearest-rank p95, raw timings, node and edge counts. Investigate a regression over 10% and 50 ms at either percentile. Reproduce before disposition. Any lost input, stalled render or incorrect selection fails regardless of timing.
 - [ ] For each flow and panel save the candidate revision, environment, expected behavior, observed result, evidence location and disposition. Test the normal action, failure, retry and return. Reconcile additional acceptance criteria and later V2.0 fixes outside the 128 rows. A screenshot cannot establish persistence. An unavailable integration remains unverified.

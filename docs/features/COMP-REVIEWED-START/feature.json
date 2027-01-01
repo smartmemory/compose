@@ -1,0 +1,14 @@
+{
+  "code": "COMP-REVIEWED-START",
+  "description": "[Separate milestone · Verify reviewed starts and Cadence admission before activation](docs/features/COMP-ROOM-ACCEPTANCE/release-scope.md#execution)",
+  "status": "PLANNED",
+  "phase": "COMP-EXECUTION: Reviewed start readiness",
+  "created": "2027-01-01",
+  "updated": "2027-01-01",
+  "position": 1,
+  "parent": "COMP-V21-REPLAN",
+  "tags": [
+    "execution",
+    "readiness"
+  ]
+}

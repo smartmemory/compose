@@ -2,7 +2,9 @@
 
 [Roadmap](../../../ROADMAP.md) · [Record](feature.json) · [Release sequence](../COMP-ROOM-ACCEPTANCE/v2.1.md#release-sequence)
 
-**PLANNED** · Starts after · [COMP-V21-5](../COMP-V21-5/plan.md) and [COMP-V21-REPLAY](../COMP-V21-REPLAY/plan.md)
+**Release assignment · January 1, 2027.** Use the [operational release scope](../COMP-ROOM-ACCEPTANCE/release-scope.md#release-checks) for installed acceptance. Keep every journey in the register. Record the remaining portions under their assigned milestones, never as passes.
+
+**PLANNED** · Starts after [suite navigation](../COMP-V21-5/plan.md), [Replay](../COMP-V21-REPLAY/plan.md) and [Portfolio](../COMP-V21-PORTFOLIO/plan.md).
 
 Verify the integrated release against the [readiness checklist](../COMP-ROOM-ACCEPTANCE/readiness.md) using representative SmartMemory and Compose projects.
 
@@ -44,5 +46,7 @@ Flows · 001–118 plus 119–128, including all 85 panels
 - [Feature record](feature.json) (existing)
 
 ## After acceptance
+
+Pause feature work for the [owner-led UX review](../COMP-ROOM-ACCEPTANCE/release-scope.md#after-v21--ux-pause) before V2.2.
 
 [Audit agent session monitoring](../COMP-SESSION-AUDIT/plan.md) is a separate follow-up. Its findings do not gate this release.

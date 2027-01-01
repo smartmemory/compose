@@ -1,11 +1,11 @@
 {
   "code": "COMP-V21-3",
-  "description": "[Delivery assurance and measurable learning](docs/features/COMP-V21-3/plan.md)",
+  "description": "[Delivery evidence and saved comparisons](docs/features/COMP-V21-3/plan.md)",
   "status": "PLANNED",
   "phase": "COMP-V21: Locked suite implementation",
   "position": 10,
   "created": "2026-12-24",
-  "updated": "2026-12-31",
+  "updated": "2027-01-01",
   "tags": [
     "ux",
     "v2.1"

@@ -1,14 +1,14 @@
 {
   "code": "COMP-V21-4",
-  "description": "[SmartMemory across the lifecycle](docs/features/COMP-V21-4/plan.md)",
+  "description": "[V2.2 · Decision context and handoff preview](docs/features/COMP-V21-4/plan.md)",
   "status": "PLANNED",
-  "phase": "COMP-V21: Locked suite implementation",
-  "position": 11,
+  "phase": "COMP-PRODUCT-KNOWLEDGE: Product knowledge and vision",
+  "position": 3,
   "created": "2026-12-24",
-  "updated": "2026-12-31",
+  "updated": "2027-01-01",
   "tags": [
     "ux",
-    "v2.1"
+    "v2.2"
   ],
   "links": [
     {
@@ -19,5 +19,6 @@
       "kind": "depends_on",
       "to_code": "COMP-V21-DECISIONS"
     }
-  ]
+  ],
+  "parent": "COMP-PRODUCT-KNOWLEDGE"
 }

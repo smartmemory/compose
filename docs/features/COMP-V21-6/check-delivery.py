@@ -18,6 +18,7 @@ def require(ok, reason):
 def release_graph():
     """Keep only binding prerequisites. A missing project or target cannot silently create a stage."""
     graph = {}
+    moved = set()
     for path in sorted(FEATURES.glob("COMP-V21-*/feature.json")):
         item = json.loads(path.read_text(encoding="utf-8"))
         code = item["code"]
@@ -31,7 +32,24 @@ def release_graph():
             )
             needs.append(link["to_code"])
         require(len(set(needs)) == len(needs), f"Duplicate prerequisite for {code}")
+        # Retain the original ID and prerequisites when moving decision context.
+        if code == "COMP-V21-4":
+            require(
+                "v2.2" in item["tags"] and "v2.1" not in item["tags"]
+                and item["parent"] == "COMP-PRODUCT-KNOWLEDGE"
+                and set(needs) == {"COMP-V21-3", "COMP-V21-DECISIONS"},
+                "Check the V2.2 decision context assignment",
+            )
+            moved.add(code)
+            continue
+        require("v2.1" in item["tags"], f"Missing release target for {code}")
         graph[code] = set(needs)
+    require(moved == {"COMP-V21-4"}, "Missing decision context record")
+    require(
+        graph["COMP-V21-6"] == {"COMP-V21-5", "COMP-V21-REPLAY", "COMP-V21-PORTFOLIO"}
+        and graph["COMP-V21-5"] == {"COMP-V21-3", "COMP-V21-DECISIONS"},
+        "Reconcile operational acceptance prerequisites",
+    )
     require(len(graph) == 12, "Reconcile the V2.1 release scope")
     for code, needs in graph.items():
         require(
@@ -59,7 +77,7 @@ def check_diagram(graph):
     stages = {}
     for code in TopologicalSorter(graph).static_order():
         stages[code] = 1 + max((stages[dep] for dep in graph[code]), default=0)
-    require(stages["COMP-V21-6"] == max(stages.values()) == 7, "Reconcile stage order")
+    require(stages["COMP-V21-6"] == max(stages.values()) == 6, "Reconcile stage order")
     require(
         set(graph) - set.union(*graph.values()) == {"COMP-V21-6"},
         "Unverified release branch",

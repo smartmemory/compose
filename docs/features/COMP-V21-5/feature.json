@@ -1,11 +1,11 @@
 {
   "code": "COMP-V21-5",
-  "description": "[Stratum, Cadence and Wiki integration](docs/features/COMP-V21-5/plan.md)",
+  "description": "[Suite entry, return and unavailable services](docs/features/COMP-V21-5/plan.md)",
   "status": "PLANNED",
   "phase": "COMP-V21: Locked suite implementation",
   "position": 12,
   "created": "2026-12-24",
-  "updated": "2026-12-31",
+  "updated": "2027-01-01",
   "tags": [
     "ux",
     "v2.1"
@@ -13,7 +13,11 @@
   "links": [
     {
       "kind": "depends_on",
-      "to_code": "COMP-V21-4"
+      "to_code": "COMP-V21-3"
+    },
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-V21-DECISIONS"
     }
   ]
 }
