@@ -36,7 +36,9 @@ it('Monitor calls the graph Build progress and draws arrows toward the following
   expect(container.querySelector('[marker-start]')).toBeNull();
   const arrows = container.querySelectorAll('.canvas [marker-end]');
   expect(arrows).toHaveLength(3);
-  expect(arrows[0].querySelector('title').textContent).toBe(pieces[0].name + ' comes before ' + SHARED);
+  expect([...arrows].map((arrow) => arrow.querySelector('title').textContent)).toEqual([
+    pieces[0].name + ' comes before Integrate', 'Integrate comes before Fix round', 'Fix round comes before Full run',
+  ]);
   // The curve starts at the prerequisite, so its end marker points at the following step.
   const [from, to] = [arrows[0].getAttribute('d').match(/^M([\d.]+)/)[1], arrows[0].getAttribute('d').match(/ ([\d.]+) [\d.]+$/)[1]];
   expect(Number(from)).toBeLessThan(Number(to));

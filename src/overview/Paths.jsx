@@ -205,6 +205,7 @@ export function Diagram({ graph, open, marks = null, place = null, selected = nu
   const related = (n) => (hot && near(n)) || (marks ? marks.nodes.has(n.id) : !hot);
   const lit = (from, to) => Boolean((hot && (hot === from || hot === to)) || marks?.links.has(from + ' > ' + to));
   const full = (n) => (n.short ? n.short + '. ' + n.name : n.name);
+  const shown = (n) => n.short ?? n.name;
   const words = (n) => n.words ?? (n.decisionNote ? 'Check decision · ' + n.decisionNote : statuses[n.state]);
   const links = levels.flat().flatMap((n) => n.parents.map((id) => ({ id, n, on: lit(id, n.id) })));
   if (place) links.sort((a, b) => a.on - b.on); // a lit link is drawn over the others
@@ -241,7 +242,7 @@ export function Diagram({ graph, open, marks = null, place = null, selected = nu
               {...{ [forward ? 'markerEnd' : 'markerStart']: 'url(#' + marker + ')' }}
               d={path(id, n)}
             >
-              <title>{forward ? graph.nodes.get(id).name + ' comes before ' + n.name : n.id + ' depends on ' + id}</title>
+              <title>{forward ? shown(graph.nodes.get(id)) + ' comes before ' + shown(n) : n.id + ' depends on ' + id}</title>
             </path>
           ))}
         </svg>
