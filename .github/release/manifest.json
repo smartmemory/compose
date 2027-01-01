@@ -2,13 +2,15 @@
   "version": "2.1.0",
   "tag": "release-2-1-0",
   "sources": {
-    "compose": "68e786eb2b42124dbf6975b78753038e8179e59c",
-    "stratum": "d08f5ee57edc5bb7128a188cf466a3d3a7d5ec75"
+    "compose": "791f0b951765372fef65bd75ca062f88f3042bda"
   },
   "packages": {
-    "@smartmemory/stratum": {
-      "latest": "2.0.0",
-      "sha256": "b6c1fce69be08d20d1b2563060d69b5a3bcffb0f88fe2a94bf611ee708d5ef11"
+    "@smartmemory/compose": {
+      "latest": "2.0.2",
+      "sha256": "e92d674fb646d116e4fb37bb17ecd4bbb88b76aa1cd1893d2154868e11a377e0"
     }
+  },
+  "alongside": {
+    "@smartmemory/compose-mcp": "2.0.0"
   }
 }
