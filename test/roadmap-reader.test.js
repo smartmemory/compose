@@ -2,12 +2,14 @@
 import './helpers/git-env-scrub.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync, symlinkSync, existsSync } from 'node:fs';
+import fs, { mkdtempSync, mkdirSync, rmSync, writeFileSync, symlinkSync, existsSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import express from 'express';
 import { attachReader } from '../server/roadmap-reader.js';
+import { enrolledFeatures } from '../lib/roadmap-reader/enrolled-feature.js';
 import { dependencyPlan, catalog } from '../src/components/roadmap/reader/model.js';
 import { compareLinks } from '../src/components/roadmap/reader/trackerLinks.js';
 
@@ -317,4 +319,80 @@ test('an inferred suggestion changes a wave only after an exact decision and kee
   assert.equal(saved.revision, graph.revision);
   assert.equal(JSON.stringify(saved).includes('entries'), false);
   assert.deepEqual(project.state(), before);
+});
+
+/** A small shared roadmap, and how many of its records one look at it reads from disk. */
+async function sharedRoadmap(t) {
+  const root = mkdtempSync(join(tmpdir(), 'kept-reading-')), records = join(root, 'docs/features/app');
+  const original = fs.readFileSync, count = { reads: 0 };
+  fs.readFileSync = (file, ...rest) => {
+    if (String(file).endsWith('feature.json')) count.reads++;
+    return original(file, ...rest);
+  };
+  syncBuiltinESMExports();
+  t.after(() => { fs.readFileSync = original; syncBuiltinESMExports(); rmSync(root, { recursive: true, force: true }); });
+  const record = (code, description) => {
+    mkdirSync(join(records, code), { recursive: true });
+    writeFileSync(join(records, code, 'feature.json'), JSON.stringify({ code, description, status: 'PLANNED', level: 'feature', links: [] }));
+  };
+  mkdirSync(join(root, '.compose'));
+  writeFileSync(join(root, '.compose/roadmap-portfolio.json'), JSON.stringify({ version: 1,
+    products: [{ id: 'app', root: '.', projects: [{ id: 'app', resources: [{ kind: 'folder', path: '.' }] }] }] }));
+  record('APP-1', 'First');
+  record('APP-2', 'Second');
+  const look = () => {
+    count.reads = 0;
+    const { byCode, fault } = enrolledFeatures(root);
+    assert.equal(fault, null);
+    return { reads: count.reads, byCode, said: ['APP-1', 'APP-2', 'APP-3'].map((code) => byCode.get(code)?.description) };
+  };
+  // Files written less than a second ago are never kept, see SETTLED_MS.
+  const settle = async () => { await new Promise((done) => setTimeout(done, 1100)); return look(); };
+  return { root, records, record, look, settle };
+}
+
+test('an unchanged shared roadmap is not read from disk again, and one caller cannot change what the next one gets', async (t) => {
+  const { look, settle } = await sharedRoadmap(t);
+  const first = await settle();
+  assert.ok(first.reads > 0);
+  first.byCode.delete('APP-1');
+  assert.throws(() => { first.byCode.get('APP-2').status = 'COMPLETE'; }, TypeError);
+  const second = look();
+  assert.equal(second.reads, 0);
+  assert.deepEqual(second.said, ['First', 'Second', undefined]);
+});
+
+test('a kept reading ends with an edited, an added and a removed record', async (t) => {
+  const { records, record, look, settle } = await sharedRoadmap(t);
+  await settle();
+  record('APP-1', 'Edited');
+  assert.deepEqual(look().said, ['Edited', 'Second', undefined]);
+  await settle();
+  record('APP-3', 'Added');
+  assert.deepEqual(look().said, ['Edited', 'Second', 'Added']);
+  await settle();
+  rmSync(join(records, 'APP-2'), { recursive: true });
+  assert.deepEqual(look().said, ['Edited', undefined, 'Added']);
+});
+
+test('a record written twice within a second with the same length shows its second text', async (t) => {
+  const { record, look, settle } = await sharedRoadmap(t);
+  await settle();
+  record('APP-1', 'Text A');
+  assert.equal(look().said[0], 'Text A');
+  record('APP-1', 'Text B');
+  assert.equal(look().said[0], 'Text B');
+  assert.ok(look().reads > 0, 'a record this fresh is read again, also where the file system keeps coarse times');
+});
+
+test('a stamp that cannot be read is said once per look, and the roadmap is read in full', async (t) => {
+  const { root, look, settle } = await sharedRoadmap(t);
+  await settle();
+  symlinkSync('compose.json', join(root, '.compose/compose.json')); // leads to itself
+  const warn = t.mock.method(console, 'warn', () => {});
+  const seen = look();
+  assert.ok(seen.reads > 0);
+  assert.deepEqual(seen.said, ['First', 'Second', undefined]);
+  assert.equal(warn.mock.callCount(), 1);
+  assert.match(warn.mock.calls[0].arguments[0], /WARNING: the last reading of the enrolled roadmap could not be reused.*ELOOP/);
 });
