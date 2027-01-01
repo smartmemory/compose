@@ -14,15 +14,17 @@ const sentence = (names) => new Intl.ListFormat('en').format(names);
 function useShown({ question, pageOffer, view }, scenes) {
   const [shown, setShown] = useState({ scene: null, state: null, known: false });
   const controls = scenes[0]?.control ?? null;
+  const latest = useRef(0);
   const look = useCallback(async () => {
+    const turn = ++latest.current;
     const offer = pageOffer && await question(pageOffer.frame, 'state');
     const seen = controls ? await question(controls.frame, 'look', { path: controls.path }) : null;
     const scene = controls ? seen?.ok && scenes.find((row) => row.control.value === seen.value) : scenes.find((row) => row.id === offer?.scene);
     const next = { scene: scene || null, state: offer?.state ?? null, known: true };
-    setShown(next);
+    if (turn === latest.current) setShown(next); // a late answer never replaces a newer one
     return next;
   }, [question, pageOffer, controls, scenes]);
-  useEffect(() => { setShown({ scene: null, state: null, known: false }); if (view) look(); }, [view, look]);
+  useEffect(() => { latest.current += 1; setShown({ scene: null, state: null, known: false }); if (view) look(); }, [view, look]);
   return [shown, look];
 }
 
@@ -36,7 +38,7 @@ function useOffer(pageOffer) {
   }, []);
 }
 
-/** Runs once for each note opened, as soon as its page is there. */
+/** Runs once for each visit: every visit opens the page afresh, so `view` is a new one. */
 function useReturn(row, { view, question, pageOffer }, look) {
   const [result, setResult] = useState(null);
   const offer = useOffer(pageOffer);
@@ -85,17 +87,18 @@ function usePicking({ question, view, focus }) {
   return { picking, turn, arrived };
 }
 
-export default function Pane({ workspace, mockup, revision, number, notes, choices, row, at, read, onOpen }) {
+export default function Pane({ workspace, mockup, revision, number, notes, choices, row, at, visit, read, onOpen }) {
   const handler = useRef(null);
   const [form, setForm] = useState(null);
   const [stopped, setStopped] = useState(null);
   const [saved, setSaved] = useState(null);
-  const preview = usePreview({ workspace, mockup: mockup.id, revision: revision.hash, onMessage: (message) => handler.current(message) });
+  const preview = usePreview({ workspace, mockup: mockup.id, revision: revision.hash, visit, onMessage: (message) => handler.current(message) });
   const scenes = revision.scenes.length ? revision.scenes : preview.pageOffer?.scenes ?? revision.scenes;
   const [shown, look] = useShown(preview, scenes);
   const result = useReturn(row, preview, look);
   const { picking, turn, arrived } = usePicking(preview);
   const pin = useRef(null);
+  useEffect(() => { setSaved(null); setStopped(null); }, [visit]); // both are about what was done before it
   const forms = useRef(null);
   useEffect(() => { if (form) forms.current?.querySelector('textarea, select, input')?.focus(); }, [form]);
 
@@ -130,7 +133,7 @@ export default function Pane({ workspace, mockup, revision, number, notes, choic
       {revision.outside > 0 && <p className="text-muted-foreground">It names {revision.outside} {revision.outside === 1 ? 'address' : 'addresses'} on the network. The preview loads none, so parts can be missing.</p>}</header>
     <Returned row={row} result={result} error={preview.error} />
     <div className="flex flex-wrap items-end gap-2">
-      <SceneBar scenes={scenes} scene={shown.scene} known={shown.known} busy={!preview.view} onShow={show} />
+      <SceneBar scenes={scenes} scene={shown.scene} known={shown.known} busy={!preview.view || (!!row && !result)} onShow={show} />
       <button ref={pin} type="button" className={button} disabled={!preview.view} onClick={() => start('note')}>Pin a note</button>
       <button type="button" className={button} disabled={!preview.view} onClick={async () => { start(null); const now = await look(); setForm({ kind: 'choice', place: { scene: now.scene, state: now.state, element: null } }); }}>Choose this design</button>
       {!preview.pageOffer?.scenes.length && <button type="button" className={button} disabled={!preview.view} onClick={() => start('scenes')}>{scenes.length ? 'Name the scenes again' : 'Name its scenes'}</button>}

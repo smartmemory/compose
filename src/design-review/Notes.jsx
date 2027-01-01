@@ -1,6 +1,7 @@
 // The notes and the design choices of one revision, and the forms to add them.
 import React, { useState } from 'react';
 import { button, Form, signed } from '../components/shared/RecordDiscussions.jsx';
+import { newMark } from '../lib/newMark.js';
 import { linkTo } from './address.js';
 import { PARTS } from './returnTo.js';
 
@@ -47,12 +48,12 @@ export function ChoiceForm({ target, notes, read, onClose }) {
 
 function Row({ row, mockup, current, onOpen, children }) {
   const place = { feature: mockup.feature, mockup: mockup.id, revision: row.revision, at: row.id };
-  return <li className={'space-y-1 border-l-2 pl-2 ' + (current ? 'border-accent-foreground' : 'border-border')} aria-current={current || undefined} data-row={row.id}>
+  return <li className={'space-y-1 border-l-2 pl-2 ' + (current ? 'border-accent' : 'border-border')} aria-current={current || undefined} data-row={row.id}>
     {children}
     <p className="text-muted-foreground">{sceneWords(row.scene)}{row.element && <> · at “{row.element.label}”</>}</p>
     <p className="text-muted-foreground">{signed(row)}</p>
     <a className={button + ' inline-block'} href={linkTo({ project: new URLSearchParams(window.location.search).get('dr_project'), ...place })}
-      onClick={(event) => { if (!event.metaKey && !event.ctrlKey) { event.preventDefault(); onOpen(place); } }}>Open this state</a>
+      onClick={(event) => { if (!event.metaKey && !event.ctrlKey) { event.preventDefault(); onOpen({ ...place, visit: newMark() }); } }}>Open this state</a>
   </li>;
 }
 

@@ -42,8 +42,8 @@ function useAsk(iframe, view, waiting) {
   }), [iframe, view, waiting]);
 }
 
-/** `onMessage` gets what the page says by itself. `pageOffer` is there once a page declares its scenes and state. */
-export function usePreview({ workspace, mockup, revision, onMessage }) {
+/** A new `visit` opens the page afresh. `onMessage` gets what the page says by itself. `pageOffer` is there once a page declares its scenes and state. */
+export function usePreview({ workspace, mockup, revision, visit, onMessage }) {
   const iframe = useRef(null);
   const waiting = useRef(new Map());
   const listener = useRef(onMessage);
@@ -60,7 +60,7 @@ export function usePreview({ workspace, mockup, revision, onMessage }) {
     ask(workspace, '/page', { mockup, revision }).then((page) => current && setShown({ ...page, error: null }),
       (error) => current && setShown({ view: null, document: null, error: error.message }));
     return () => { current = false; };
-  }, [workspace, mockup, revision]);
+  }, [workspace, mockup, revision, visit]);
 
   useEffect(() => {
     if (!view) return undefined;

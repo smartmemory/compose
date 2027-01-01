@@ -9,10 +9,10 @@ import { FeatureChoice, ImportForm } from './Library.jsx';
 import Pane from './Pane.jsx';
 import { ask } from './usePreview.js';
 
-/** `path` and `query` name what to read; null reads nothing. What was read last stays while it is read again. */
-function useAnswer(workspace, path, query) {
+/** `path` and `query` name what to read; null reads nothing. What was read last stays while it is read again, but not in a new `visit`. */
+function useAnswer(workspace, path, query, visit = null) {
   const [state, setState] = useState({ key: null, data: null, error: null });
-  const key = query && JSON.stringify([workspace, path, query]);
+  const key = query && JSON.stringify([workspace, path, query, visit]);
   const wanted = useRef(key);
   wanted.current = key;
   const read = useCallback(async () => {
@@ -39,7 +39,7 @@ function Revisions({ mockup, revision, other, go, place }) {
 }
 
 function MockupView({ workspace, library, mockup, place, go, read }) {
-  const at = useAnswer(workspace, '/return', place.at ? { id: place.at } : null);
+  const at = useAnswer(workspace, '/return', place.at ? { id: place.at } : null, place.visit);
   const revision = mockup.revisions.find((row) => row.hash === place.revision) ?? (place.revision ? null : mockup.revisions.at(-1));
   if (!revision) return <p role="alert">This revision is not in this mockup.</p>;
   const other = mockup.revisions.find((row) => row.hash === place.other);
@@ -51,7 +51,7 @@ function MockupView({ workspace, library, mockup, place, go, read }) {
     {at.error && <p role="alert">The state this link names cannot be opened: {at.error}</p>}
     {at.data && revision !== latest && <p>The mockup has moved on since. You see revision {mockup.revisions.indexOf(revision) + 1}, the one this is about.</p>}
     <div className="flex flex-col gap-6 lg:flex-row">{shown.map((row) => <Pane key={row.hash} {...{ workspace, mockup, read }} revision={row} number={mockup.revisions.indexOf(row) + 1}
-      notes={of(library.notes, row)} choices={of(library.choices, row)} at={place.at} row={at.data?.row.revision === row.hash ? at.data.row : null} onOpen={go} />)}</div>
+      notes={of(library.notes, row)} choices={of(library.choices, row)} at={place.at} visit={place.visit} row={at.data?.row.revision === row.hash ? at.data.row : null} onOpen={go} />)}</div>
   </div>;
 }
 

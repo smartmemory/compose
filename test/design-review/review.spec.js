@@ -8,12 +8,13 @@ import { makeSandbox, startServer, stopAll } from '../../scripts/flows/flow-env.
 
 /** A mockup that tells Compose its state. `tab` is never told back, so one part of it cannot be restored. */
 const offers = (name) => `<!doctype html><title>${name}</title><main><h1>${name}</h1>
-  <label>Filter <input id="filter" value=""></label><button id="pick">Select row 3</button><p id="row">nothing</p><p id="tab">closed</p></main>
+  <label>Filter <input id="filter" value=""></label><button id="pick">Select row 3</button><button id="close">Close task</button><p id="row">nothing</p><p id="tab">closed</p></main>
   <script>
     const now = { scene: 'late', project: 'Made up', release: 'R1', filters: { text: '' }, selected: null, inspector: null };
     const draw = () => { filter.value = now.filters.text; row.textContent = now.selected ?? 'nothing'; tab.textContent = now.inspector ?? 'closed'; };
     filter.oninput = () => { now.filters = { text: filter.value }; };
     pick.onclick = () => { now.selected = 'row 3'; now.inspector = 'Evidence'; now.scene = 'early'; draw(); };
+    document.getElementById('close').onclick = () => { now.selected = null; now.inspector = null; draw(); };
     composeReview.declare({ scenes: [{ id: 'early', label: 'Worker back', kind: 'reading', time: '1 January 2027, 23:13 SGT' }, { id: 'late', label: 'Ready', kind: 'example' }],
       read: () => now, restore: (state) => { Object.assign(now, { scene: state.scene ?? now.scene, filters: state.filters ?? now.filters, selected: state.selected ?? now.selected }); draw(); } });
   </script>`;
@@ -64,7 +65,7 @@ test('a note leads back to its state after a restart, and a mockup cannot reach 
     await expect(page.locator('[data-example]')).toHaveCount(0);
     // With the keyboard first: Enter belongs to the mockup while picking, never to a button of Compose.
     await page.getByRole('button', { name: 'Pin a note' }).press('Enter');
-    for (const key of ['Tab', 'Tab', 'Tab', 'Tab', 'Enter']) await page.keyboard.press(key, { delay: 30 });
+    for (const key of ['Tab', 'Tab', 'Tab', 'Tab', 'Tab', 'Enter']) await page.keyboard.press(key, { delay: 30 });
     await expect(page.getByLabel('New note')).toContainText('at “Filter”');
     await page.getByRole('button', { name: 'Cancel' }).click();
     await page.getByRole('button', { name: 'Pin a note' }).click();
@@ -86,6 +87,28 @@ test('a note leads back to its state after a restart, and a mockup cannot reach 
     await expect(page.locator('[data-returned]')).toContainText('Back as it was: the scene “Worker back”, the project, the release, the filters, the selected item, and the element “row 3”.');
     await expect(page.locator('[data-lost]')).toHaveText('Could not be brought back: the inspector.');
     await expect(shown(1).getByLabel('Filter')).toHaveValue('late work');
+
+    // The same note again, after the person went elsewhere: nothing is claimed while it is checked, then the state is there.
+    await shown(1).getByLabel('Filter').fill('elsewhere');
+    await shown(1).getByRole('button', { name: 'Close task' }).click();
+    await expect(shown(1).locator('#row')).toHaveText('nothing');
+    let answer;
+    const held = new Promise((done) => { answer = done; });
+    await page.route('**/api/design-review/return?*', async (route) => { await held; await route.continue(); });
+    await note.getByRole('link', { name: 'Open this state' }).click();
+    await expect(page.getByText('Back as it was')).toHaveCount(0);
+    answer();
+    await expect(page.locator('[data-returned]')).toContainText('Back as it was: the scene “Worker back”');
+    await expect(shown(1).getByLabel('Filter')).toHaveValue('late work');
+    await expect(shown(1).locator('#row')).toHaveText('row 3');
+    // Saving a note reads the library again. That is no visit, so the mockup stays as the person has it now.
+    await shown(1).getByLabel('Filter').fill('mine');
+    await page.getByRole('button', { name: 'Pin a note' }).click();
+    await shown(1).locator('#row').click();
+    await page.getByLabel(/What you want to say/).fill('a later thought');
+    await page.getByRole('button', { name: 'Save note' }).click();
+    await expect(page.locator('[data-row]', { hasText: 'a later thought' })).toBeVisible();
+    await expect(shown(1).getByLabel('Filter')).toHaveValue('mine');
 
     written.length = 0;
     await bring(page, { title: 'Escapes', html: escapes(`http://127.0.0.1:${outside.address().port}`) });
