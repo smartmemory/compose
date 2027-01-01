@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { LocalFluidProvider } from '../lib/fluid/local-provider.js';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { PHONE, EVIDENCE, world, pairPhone } from '../test/helpers/v21-phone-paths.js';
+import { PHONE, EVIDENCE, world, pairPhone, reloadAnyway } from '../test/helpers/v21-phone-paths.js';
 
 test.skip(process.env.COMPOSE_PACKAGED_UI !== '1', 'runs on the built page');
 test.use({ channel: 'chrome', headless: true, viewport: { width: 1280, height: 900 }, actionTimeout: 12_000,
@@ -68,7 +68,7 @@ async function refusedBehind(page, w) {
   let release;
   const held = new Promise(done => { release = done; });
   await page.route('**/api/ideabox', async route => { await held; await route.continue(); });
-  await page.reload();
+  await reloadAnyway(page);
   await f.open.click();
   await fill('Newer words', 'Newer reason', 'newer', 'Imports', 'Noor');
   release();
@@ -168,9 +168,34 @@ test('M5 Show other asks before a hidden draft is lost, and not when there is no
 }));
 
 // The desktop form has no field the server refuses from ordinary typing, so this one answer is supplied by the test.
-test('M2c the desktop form says the newer draft is kept', async ({ page }) => within(page, async w => {
+test('M2c the desktop form says the newer draft is kept, and the page asks before it is left', async ({ page }) => within(page, async w => {
   await page.goto(w.base + '/?view=ideabox');
+  // The browser asks only after the person has acted on the page, so each reload here follows a click.
+  const nothingAsked = async () => {
+    const asked = [];
+    const answer = dialog => { asked.push(dialog.type()); dialog.accept(); };
+    page.on('dialog', answer);
+    await page.reload();
+    page.off('dialog', answer);
+    expect(asked).toEqual([]);
+  };
+  // Asks to leave, and the person stays: the same document is still there.
+  const stays = async () => {
+    await page.evaluate(() => { window.__sameDocument = true; });
+    const asked = page.waitForEvent('dialog');
+    await page.evaluate(() => { setTimeout(() => location.reload()); });
+    const dialog = await asked;
+    expect(dialog.type()).toBe('beforeunload');
+    await dialog.dismiss();
+    expect(await page.evaluate(() => window.__sameDocument)).toBe(true);
+  };
   await btn(page, 'New idea').click();
+  await btn(page.getByTestId('new-idea-form'), 'Cancel').click();
+  await nothingAsked();
+  await btn(page, 'New idea').click();
+  await box(page, 'Idea title').fill('Not sent yet');
+  await stays();
+  await expect(box(page, 'Idea title')).toHaveValue('Not sent yet');
   await box(page, 'Idea title').fill('Earlier words');
   await page.route('**/api/ideabox/ideas', route => route.abort());
   await expect(btn(page, 'Add idea')).toBeEnabled(); // nothing is sent before the page knows its project
@@ -180,7 +205,7 @@ test('M2c the desktop form says the newer draft is kept', async ({ page }) => wi
   let release;
   const held = new Promise(done => { release = done; });
   await page.route('**/api/ideabox', async route => { await held; await route.continue(); });
-  await page.reload();
+  await reloadAnyway(page);
   await btn(page, 'New idea').click();
   await box(page, 'Idea title').fill('Newer words');
   release();
@@ -188,7 +213,13 @@ test('M2c the desktop form says the newer draft is kept', async ({ page }) => wi
   await btn(page, 'Retry save').click();
   await expect(box(page, 'Idea title')).toHaveValue('Earlier words');
   await expect(page.getByTestId('capture-aside')).toBeInViewport();
+  await expect(page.getByTestId('capture-aside')).toHaveText('Your newer draft is kept on this page. It returns once this one is saved or dropped.');
   await shot(page, 'm2-desktop-refused');
+  await stays();
+  await expect(box(page, 'Idea title')).toHaveValue('Earlier words');
   await btn(page.getByTestId('new-idea-form'), 'Cancel').click();
   await expect(box(page, 'Idea title')).toHaveValue('Newer words');
+  await stays(); // the newer draft alone is still unsaved
+  await btn(page.getByTestId('new-idea-form'), 'Cancel').click();
+  await nothingAsked();
 }));

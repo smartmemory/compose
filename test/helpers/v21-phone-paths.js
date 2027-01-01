@@ -127,6 +127,15 @@ export async function pairPhone(page, w) {
 }
 
 /** Non-GET requests and their answers, and page errors. */
+/** Reloads a page that holds an unsaved idea: the browser asks first, and the person leaves anyway. */
+export async function reloadAnyway(page) {
+  const asked = page.waitForEvent('dialog');
+  const reloaded = page.reload();
+  const dialog = await asked;
+  if (dialog.type() !== 'beforeunload') throw Error('Expected the leave question, got ' + dialog.type());
+  await dialog.accept();
+  await reloaded;
+}
 export function watch(page) {
   const writes = [], errors = [];
   page.on('response', async r => {

@@ -4,6 +4,7 @@
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { intakeWorld, SHOTS } from '../test/helpers/v21-intake-paths.js';
+import { reloadAnyway } from '../test/helpers/v21-phone-paths.js';
 import { observationProject } from '../test/helpers/observation-project.js';
 
 test.skip(process.env.COMPOSE_PACKAGED_UI !== '1', 'runs on the built page');
@@ -52,7 +53,7 @@ async function unconfirmedThenReload(page, w) {
   let release;
   const held = new Promise(done => { release = done; });
   await page.route('**/api/ideabox', async route => { await held; await route.continue(); });
-  await page.reload();
+  await reloadAnyway(page);
   await btn(page, 'New idea').click();
   return async () => {
     const read = page.waitForResponse(pathIs('/api/ideabox'));
@@ -126,7 +127,7 @@ test('H3d the phone shows the tags and cluster that Retry will send', async ({ p
   let release;
   const held = new Promise(done => { release = done; });
   await page.route('**/api/ideabox', async route => { await held; await route.continue(); });
-  await page.reload();
+  await reloadAnyway(page);
   await page.getByTestId('open-capture').click();
   await title.fill('Newer words');
   await tag.fill('newer');
