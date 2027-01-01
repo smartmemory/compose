@@ -29,7 +29,7 @@ const escapes = (address) => `<!doctype html><body><button id="go">Approve</butt
   if (!window.RTCPeerConnection) tell('calls');
   for (const type of ['picked', 'answer', 'ready']) top.postMessage({ compose: 'design-review', view: 'guessed', type, element: { path: 'p', label: 'forged', tag: 'p' } }, '*');
   top.postMessage({ type: 'approve' }, '*');
-  link.click(); document.forms[0].requestSubmit(); setTimeout(() => { location.href = '${address}/self'; }, 200);
+  link.click(); document.forms[0].requestSubmit(); go.onclick = () => { location.href = '${address}/self'; };
 </script>`;
 
 async function bring(page, { title, html, submit = 'Save mockup', open = 'Add a mockup' }) {
@@ -62,6 +62,11 @@ test('a note leads back to its state after a restart, and a mockup cannot reach 
     await shown(1).getByLabel('Filter').fill('late work');
     await shown(1).getByRole('button', { name: 'Select row 3' }).click();
     await expect(page.locator('[data-example]')).toHaveCount(0);
+    // With the keyboard first: Enter belongs to the mockup while picking, never to a button of Compose.
+    await page.getByRole('button', { name: 'Pin a note' }).press('Enter');
+    for (const key of ['Tab', 'Tab', 'Tab', 'Tab', 'Enter']) await page.keyboard.press(key, { delay: 30 });
+    await expect(page.getByLabel('New note')).toContainText('at “Filter”');
+    await page.getByRole('button', { name: 'Cancel' }).click();
     await page.getByRole('button', { name: 'Pin a note' }).click();
     await shown(1).locator('#row').click();
     await page.getByLabel(/What you want to say/).fill('this is where I got lost');

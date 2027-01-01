@@ -82,5 +82,6 @@ export function usePreview({ workspace, mockup, revision, onMessage }) {
     return () => window.removeEventListener('message', hear);
   }, [view, question]);
 
-  return { iframe, document: shown.document, error: shown.error, view, pageOffer, question };
+  const focus = useCallback(() => windowAt(iframe.current?.contentWindow, '')?.focus(), []);
+  return { iframe, focus, document: shown.document, error: shown.error, view, pageOffer, question };
 }

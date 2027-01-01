@@ -8,10 +8,10 @@
 
 The reviewer should be able to say “this is where I got lost” and the implementer should be able to open the same state even after the project advances.
 
-- [ ] Define the shared review contract in `docs/features/COMP-DESIGN-STUDIO-LITE/review-contract.json` (new). Reuse existing project, feature, decision and history identities. Verify project isolation and read permissions on every reopen.
-- [ ] Open a feature's mockup library, import a working preview, keep its original revision and compare it with a successor. Contain preview interactions so a simulation cannot change real work. Preserve private snapshots outside product source, packages and shared fixtures.
-- [ ] Switch between dated snapshots and labeled example scenarios. Pin feedback to the exact revision, scene and interaction. Reopen it after a restart with the same project, release, filters, selected item and inspector. If a source is unavailable, say which part cannot be restored.
-- [ ] Record a design choice against a specific revision with rationale and unresolved notes. Let the implementer follow the handoff back to that state. Keep later revisions distinct. Design acceptance grants no authority to build, merge or release.
+- [x] Define the shared review contract in `docs/features/COMP-DESIGN-STUDIO-LITE/review-contract.json` (new). Reuse existing project, feature, decision and history identities. Verify project isolation and read permissions on every reopen.
+- [x] Open a feature's mockup library, import a working preview, keep its original revision and compare it with a successor. Contain preview interactions so a simulation cannot change real work. Preserve private snapshots outside product source, packages and shared fixtures.
+- [x] Switch between dated snapshots and labeled example scenarios. Pin feedback to the exact revision, scene and interaction. Reopen it after a restart with the same project, release, filters, selected item and inspector. If a source is unavailable, say which part cannot be restored.
+- [x] Record a design choice against a specific revision with rationale and unresolved notes. Let the implementer follow the handoff back to that state. Keep later revisions distinct. Design acceptance grants no authority to build, merge or release.
 
 ## First two review subjects
 

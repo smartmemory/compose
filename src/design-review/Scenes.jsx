@@ -5,15 +5,12 @@ import { ROUTE, sceneWords } from './Notes.jsx';
 
 export function SceneBar({ scenes, scene, known, busy, onShow }) {
   const at = useId();
-  if (!scenes.length) return <p className="text-muted-foreground">No scenes are named for this revision.</p>;
-  return <div className="space-y-1">
-    <label htmlFor={at} className="block">Scene
+  if (!scenes.length) return <p className="basis-full text-muted-foreground">No scenes are named for this revision.</p>;
+  return <label htmlFor={at} className="block min-w-0 max-w-full">Scene
       <select id={at} className={field} disabled={busy} value={scene?.id ?? ''} onChange={(event) => onShow(scenes.find((row) => row.id === event.target.value))}>
         {!scene && <option value="">{known ? 'The mockup shows none of these' : 'Reading the mockup…'}</option>}
         {scenes.map((row) => <option key={row.id} value={row.id}>{sceneWords(row)}</option>)}
-      </select></label>
-    {scene?.kind === 'example' && <p role="note" className="rounded border border-amber-600 px-2 py-1" data-example>Example scenario. What you see is made up.</p>}
-  </div>;
+      </select></label>;
 }
 
 /** The names come from the control. Whether a scene is a dated reading or an example only a person knows. */

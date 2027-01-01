@@ -7,6 +7,7 @@ import { PickHelp, SceneBar, SceneForm } from './Scenes.jsx';
 import { usePreview } from './usePreview.js';
 
 const STOPPED = { link: 'The mockup tried to open a link. A preview cannot leave its frame.', form: 'The mockup tried to send a form. A preview sends nothing.' };
+const SAVED = { note: 'Your note is saved.', choice: 'Your design choice is saved.' };
 const sentence = (names) => new Intl.ListFormat('en').format(names);
 
 /** What the mockup shows right now: read from its control, or from the page itself when it declares its state. */
@@ -63,34 +64,46 @@ function Returned({ row, result, error }) {
   </div>;
 }
 
-function usePicking({ question, view, pageOffer }, iframe) {
+/** What was saved stands below a tall mockup, so it is said here, with the way to it. */
+function Saved({ what }) {
+  const show = () => document.querySelector(`[data-row="${CSS.escape(what.id)}"]`)?.scrollIntoView({ block: 'center' });
+  return <p role="status" className="flex flex-wrap items-center gap-2" data-saved>{SAVED[what.kind]} It stands below the mockup, with its link.
+    <button type="button" className={button} onClick={show}>Show it</button></p>;
+}
+
+/** While picking the keyboard is in the mockup, and the bridge keeps it there until something is picked or Escape is pressed. */
+function usePicking({ question, view, focus }) {
   const [picking, setPicking] = useState(null);
   const frames = useRef(new Set());
   const turn = useCallback((what) => {
     setPicking(what);
+    if (what) focus();
     for (const frame of frames.current) question(frame, 'pick', { on: !!what }, 1000);
-    if (what) iframe.current?.focus();
-  }, [question, iframe]);
+  }, [question, focus]);
   useEffect(() => { frames.current = new Set(); setPicking(null); }, [view]);
   const arrived = useCallback((frame) => { frames.current.add(frame); if (picking) question(frame, 'pick', { on: true }, 1000); }, [question, picking]);
-  return { picking, turn, arrived, pageOffer };
+  return { picking, turn, arrived };
 }
 
 export default function Pane({ workspace, mockup, revision, number, notes, choices, row, at, read, onOpen }) {
   const handler = useRef(null);
   const [form, setForm] = useState(null);
   const [stopped, setStopped] = useState(null);
+  const [saved, setSaved] = useState(null);
   const preview = usePreview({ workspace, mockup: mockup.id, revision: revision.hash, onMessage: (message) => handler.current(message) });
   const scenes = revision.scenes.length ? revision.scenes : preview.pageOffer?.scenes ?? revision.scenes;
   const [shown, look] = useShown(preview, scenes);
   const result = useReturn(row, preview, look);
-  const { picking, turn, arrived } = usePicking(preview, preview.iframe);
+  const { picking, turn, arrived } = usePicking(preview);
+  const pin = useRef(null);
+  const forms = useRef(null);
+  useEffect(() => { if (form) forms.current?.querySelector('textarea, select, input')?.focus(); }, [form]);
 
   handler.current = async (message) => {
     if (message.type === 'ready') arrived(message.frame);
     if (message.type === 'ready' || message.type === 'changed') look();
     if (message.type === 'stopped') setStopped(STOPPED[message.what]);
-    if (message.type === 'cancelled' && picking) turn(null);
+    if (message.type === 'cancelled' && picking) { turn(null); pin.current?.focus(); }
     if (message.type !== 'picked' || !picking) return; // a page that says it was clicked while nobody is picking is not heard
     if (picking === 'scenes') {
       if (!message.control) return setStopped('That is not a list. Click the list in the mockup that switches its scenes.');
@@ -107,25 +120,29 @@ export default function Pane({ workspace, mockup, revision, number, notes, choic
     else await preview.question(preview.pageOffer.frame, 'restore', { scene: scene.id, state: {} });
     look();
   }
-  const start = (what) => { setForm(null); setStopped(null); turn(what); };
+  const start = (what) => { setForm(null); setStopped(null); setSaved(null); turn(what); };
   const target = { mockup: mockup.id, revision: revision.hash, place: form?.place };
-  const close = () => setForm(null);
+  const close = (answer) => { setSaved(answer?.id && SAVED[form.kind] ? { kind: form.kind, id: answer.id } : null); setForm(null); pin.current?.focus(); };
 
   return <section aria-label={`Revision ${number}`} className="min-w-0 flex-1 space-y-3">
     <header><h3 className="font-medium">Revision {number}</h3>
       <p className="text-muted-foreground">{revision.file} · {signed(revision)}</p>
       {revision.outside > 0 && <p className="text-muted-foreground">It names {revision.outside} {revision.outside === 1 ? 'address' : 'addresses'} on the network. The preview loads none, so parts can be missing.</p>}</header>
     <Returned row={row} result={result} error={preview.error} />
-    <SceneBar scenes={scenes} scene={shown.scene} known={shown.known} busy={!preview.view} onShow={show} />
-    <div className="flex flex-wrap gap-2">
-      <button type="button" className={button} disabled={!preview.view} onClick={() => start('note')}>Pin a note</button>
+    <div className="flex flex-wrap items-end gap-2">
+      <SceneBar scenes={scenes} scene={shown.scene} known={shown.known} busy={!preview.view} onShow={show} />
+      <button ref={pin} type="button" className={button} disabled={!preview.view} onClick={() => start('note')}>Pin a note</button>
       <button type="button" className={button} disabled={!preview.view} onClick={async () => { start(null); const now = await look(); setForm({ kind: 'choice', place: { scene: now.scene, state: now.state, element: null } }); }}>Choose this design</button>
       {!preview.pageOffer?.scenes.length && <button type="button" className={button} disabled={!preview.view} onClick={() => start('scenes')}>{scenes.length ? 'Name the scenes again' : 'Name its scenes'}</button>}
     </div>
+    {shown.scene?.kind === 'example' && <p role="note" className="rounded border border-amber-600 px-2 py-1" data-example>Example scenario. What you see is made up.</p>}
     {picking && <PickHelp what={picking} onStop={() => turn(null)} />}
+    <div ref={forms} className="empty:hidden">
     {form?.kind === 'note' && <NoteForm target={target} read={read} onClose={close} />}
     {form?.kind === 'choice' && <ChoiceForm target={target} notes={notes} read={read} onClose={close} />}
     {form?.kind === 'scenes' && <SceneForm mockup={mockup.id} revision={revision.hash} control={form.control} read={read} onClose={close} />}
+    </div>
+    {saved && <Saved what={saved} />}
     {stopped && <p role="alert">{stopped}</p>}
     {preview.error && <p role="alert">{preview.error}</p>}
     {preview.document && <iframe key={preview.view} ref={preview.iframe} title={`${mockup.title}, revision ${number}`} sandbox="allow-scripts" referrerPolicy="no-referrer"
