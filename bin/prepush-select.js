@@ -22,136 +22,15 @@
 import { readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { gitSync } from '../lib/git-process.js';
 import { checkEngine, repoUsesEngine } from '../lib/preflight.js';
+import { isProse, select, SETUP, SHARED, testKind } from './prepush-reach.js';
 import { contentOf, engineContent, readRecords, readTree, startRecord } from './prepush-results.js';
 import { spawnSync } from 'node:child_process';
-import { join, posix, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+export { marks, resolveSpec, select, specifiers, testKind } from './prepush-reach.js';
+
 const ZERO = /^0+$/;
-const CODE = /\.(?:m?js|cjs|jsx|ts|tsx)$/;
-/** A change here can reach any test. The push runs what names or imports the file, and says that the rest waits for the nightly run. */
-const SHARED = [
-  /^package\.json$/, /^package-lock\.json$/, /^test\/helpers\//, /^test\/ui\/setup\.js$/,
-  /^test\/suppress-expected-drift\.js$/, /^bin\/git-hooks\//, /^vitest[^/]*\.config\.[cm]?js$/,
-];
-
-// ── 1. Classification ───────────────────────────────────────────────────────
-export function testKind(f) {
-  if (/^test\/(?:[^/]+|comp-obs-branch\/[^/]+|integration\/[^/]+|golden\/[^/]+|tracker\/[^/]+)\.test\.js$/.test(f)) return 'node';
-  if (/^(?:test\/ui\/.+|src\/.+)\.test\.jsx?$/.test(f)) return 'ui';
-  if (/^tests\/.+\.test\.js$/.test(f)) return 'tracker';
-  return null;
-}
-const MARK = /^(tree-wide|tree-wide, full run only|not tree-wide): \S/;
-/**
- * The marks of a test file: 'tree-wide', 'tree-wide, full run only' or 'not tree-wide'. Only a comment line above the first
- * statement is one. The same words in a text or in a later comment are not. A test has one mark at most
- * (test/tree-wide-marks.test.js). This is the only reader of marks.
- */
-export function marks(text) {
-  const found = [];
-  let rest = text.replace(/^\uFEFF?(?:#!.*)?/, '');
-  for (let m; (m = /^\s*(?:\/\/(.*)|\/\*([^]*?)\*\/)/.exec(rest)); rest = rest.slice(m[0].length)) {
-    for (const line of (m[1] ?? m[2]).split('\n')) {
-      const mark = MARK.exec(line.replace(/^[\s*]+/, ''));
-      if (mark) found.push(mark[1]);
-    }
-  }
-  return found;
-}
-const isDoc = (f) => f.startsWith('docs/') || f.endsWith('.md');
-
-// ── 2. Import scan ──────────────────────────────────────────────────────────
-const SPEC_RES = [
-  /\bfrom\s*['"]([^'"]+)['"]/g,
-  /\bimport\s*['"]([^'"]+)['"]/g,
-  /\bimport\s*\(\s*['"]([^'"]+)['"]/g,
-  /\brequire\s*\(\s*['"]([^'"]+)['"]/g,
-];
-const REEXPORT_RE = /\bexport\s+(?:\*(?:\s+as\s+\w+)?|\{[^}]*\})\s*from\s*['"]([^'"]+)['"]/g;
-
-export function specifiers(text) {
-  const out = new Set();
-  for (const re of SPEC_RES) for (const m of text.matchAll(re)) out.add(m[1]);
-  return out;
-}
-
-export function resolveSpec(fromFile, spec, files) {
-  let base;
-  if (spec.startsWith('@/')) base = posix.join('src', spec.slice(2));
-  else if (spec.startsWith('.')) base = posix.join(posix.dirname(fromFile), spec);
-  else return null;
-  for (const c of [base, base + '.js', base + '.jsx', base + '.mjs', base + '.ts', base + '.tsx', base + '/index.js', base + '/index.jsx']) {
-    if (files.has(c)) return c;
-  }
-  return null;
-}
-
-/**
- * What a changed test reaches by its name: the files under test/ that name it, then what imports one of those or names such a helper,
- * and so on until no file is new. A test passes it on only to what imports that test.
- */
-function reachedByName(changed, files, text, known) {
-  const reached = new Set(changed);
-  const names = new Set(changed.filter(testKind).map((f) => posix.basename(f)));
-  let open = [...files].filter((f) => CODE.test(f) && !reached.has(f)).map((f) => ({
-    f, body: text(f), kind: testKind(f), imports: [...specifiers(text(f))].map((s) => resolveSpec(f, s, known)),
-  }));
-  for (let before = -1; before !== reached.size;) {
-    before = reached.size;
-    open = open.filter(({ f, body, kind, imports }) => {
-      const helper = !kind && /^tests?\//.test(f);
-      if (!imports.some((i) => reached.has(i)) && !((kind || helper) && [...names].some((name) => body.includes(name)))) return true;
-      reached.add(f);
-      if (helper) names.add(posix.basename(f));
-      return false;
-    });
-  }
-  return reached;
-}
-
-/**
- * `named`: follow the difference to its end. A changed test file also brings everything that names it or uses a helper that does,
- * imports count at any depth (reachedByName), and so does the path of a program that loads a changed file. Gives `reach` as well.
- */
-export function select(changed, files, readText, { named = false } = {}) {
-  const changedSet = new Set(changed);
-  const tests = [...files].filter(testKind);
-  const known = new Set([...files, ...changed]); // a deleted file is still what a test imports
-  const texts = new Map();
-  const text = (f) => { if (!texts.has(f)) texts.set(f, readText(f)); return texts.get(f); };
-  // one level of re-export: a file that re-exports a changed file counts as changed
-  const reexporters = new Set();
-  for (const f of files) {
-    if (!CODE.test(f) || changedSet.has(f)) continue;
-    for (const m of text(f).matchAll(REEXPORT_RE)) {
-      const r = resolveSpec(f, m[1], known);
-      if (r && changedSet.has(r)) reexporters.add(f);
-    }
-  }
-  const reach = new Set([...changedSet, ...reexporters, ...(named ? reachedByName(changed, files, text, known) : [])]);
-  const pathPats = (named ? [...reach] : changed).filter((f) => !CODE.test(f) || !testKind(f)).map((f) => {
-    const seg = f.split('/').map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-    return { f, re: new RegExp(seg.map((s) => "['\"]" + s + "['\"]").join('\\s*,\\s*')) };
-  });
-  const picked = new Set(), left = [];
-  for (const t of tests) {
-    if (changedSet.has(t) || (named && reach.has(t))) { picked.add(t); continue; }
-    const body = text(t);
-    for (const s of specifiers(body)) {
-      const r = resolveSpec(t, s, known);
-      if (r && reach.has(r)) { picked.add(t); break; }
-    }
-    if (picked.has(t)) continue;
-    const marked = marks(body);
-    if (marked.includes('tree-wide') || pathPats.some(({ f, re }) => body.includes(f) || re.test(body))) picked.add(t);
-    // Too slow for a push (it installs the package from the network): picked like any other test, else named as left out.
-    else if (marked.includes('tree-wide, full run only')) left.push(t);
-  }
-  const by = (k) => [...picked].filter((t) => testKind(t) === k).sort();
-  return { node: by('node'), ui: by('ui'), tracker: by('tracker'), left: left.sort(), ...(named && { reach }) };
-}
-
 // ── 3. Plan ─────────────────────────────────────────────────────────────────
 function git(args) {
   const r = gitSync(args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
@@ -205,7 +84,7 @@ export function plan(ranges, { env = process.env, setting = readSetting() } = {}
     for (const f of names) changed.add(f);
   }
   const list = [...changed].sort();
-  const code = list.filter((f) => !isDoc(f));
+  const code = list.filter((f) => !isProse(f));
   if (!code.length) return { mode: 'none', reason: list.length ? 'docs only' : 'nothing new', changed: list.length, node: [], ui: [], tracker: [] };
   const files = new Set(git(['ls-files', '-z']).split('\0').filter(Boolean));
   const sel = select(code, files, readTracked);
@@ -248,15 +127,9 @@ function unusable({ head, at, spoiled }, now, content) {
 }
 const differing = (then, now) => [...new Set([...then.keys(), ...now.keys()])].filter((f) => then.get(f) !== now.get(f)).sort();
 
-/** What every test of a kind loads without an import that names it. */
-const SETUP = {
-  node: ['test/suppress-expected-drift.js'],
-  ui: ['vitest.config.js', 'test/helpers/git-env-scrub.js', 'test/ui/setup.js'],
-  tracker: ['vitest.tracker.config.js', 'test/suppress-expected-drift.js'],
-};
 /** Says of a test file whether these differences can change its result. Documents count for nothing, as in plan(). */
 function reachOf(names, files) {
-  const code = names.filter((f) => !isDoc(f));
+  const code = names.filter((f) => !isProse(f));
   if (!code.length) return () => false;
   const sel = select(code, files, readTracked, { named: true }), picked = new Set([...sel.node, ...sel.ui, ...sel.tracker, ...sel.left]);
   const kinds = Object.keys(SETUP).filter((kind) => SETUP[kind].some((f) => sel.reach.has(f)) || code.some((f) => f === 'package-lock.json'));
@@ -272,7 +145,7 @@ function knownWhole(now, ranges) {
     const one = records.find((r) => r.head.whole === true && r.at > doubt && !unusable(r, now, content));
     if (!one || records.some((r) => r.at >= one.at && r.red.size)) return null;
     const then = one.head.tree === content.tree ? content.files : readTree(one.head.tree);
-    return then && differing(then, content.files).every(isDoc) ? 'full run of ' + words(one.head) : null;
+    return then && differing(then, content.files).every(isProse) ? 'full run of ' + words(one.head) : null;
   } catch (e) { console.error('WARNING: earlier full runs are not looked at (' + e.message + ')'); return null; }
 }
 

@@ -59,6 +59,35 @@ test('direct import, one-level re-export, path string, changed test; not two-lev
   assert.deepEqual(select(['src/A.jsx'], files, (f) => src[f]).ui, ['src/A.test.jsx']);
 });
 
+// One rule: a green belongs to all content the test could read. What no import says is read from the paths a file puts together.
+test('a changed data file brings the tests that can read it, with the reason; one that nobody reads brings the tree-wide ones', () => {
+  const src = {
+    'test/golden/graph.test.js': "const GOLDEN = join(HERE, 'graph')\nconst load = (name) => readFileSync(join(GOLDEN, `${name}.bundle.json.gz`))",
+    'test/golden/other.test.js': "readFileSync(join(HERE, 'other', `${name}.txt`))",
+    'test/lists.test.js': "for (const f of readdirSync(join(ROOT, 'test', 'fixtures', 'plans'))) check(f)",
+    'test/named.test.js': "const spec = read('graph.yaml')",
+    'lib/presets.js': "export const preset = (name) => readFileSync(new URL('../presets/' + name + '.yaml', import.meta.url))",
+    'test/preset.test.js': "import { preset } from '../lib/presets.js'",
+    'lib/adapters.js': 'export const adapter = (name) => import(`./adapters/${name}.js`)',
+    'test/adapter.test.js': "import { adapter } from '../lib/adapters.js'",
+    'test/all.test.js': '// tree-wide: lists everything',
+    'test/golden/graph/app.bundle.json.gz': '', 'test/fixtures/plans/one.json': '', 'pipelines/graph.yaml': '', 'presets/fast.yaml': '', 'lib/adapters/git.js': '', 'data/alone.bin': '',
+  };
+  const files = new Set(Object.keys(src));
+  for (const [changed, test, why] of [
+    ['test/golden/graph/app.bundle.json.gz', 'test/golden/graph.test.js', /^reads .*test\/golden\/graph\//],
+    ['test/fixtures/plans/one.json', 'test/lists.test.js', /^reads test\/fixtures\/plans\//],
+    ['pipelines/graph.yaml', 'test/named.test.js', /^names pipelines\/graph\.yaml/],
+    ['presets/fast.yaml', 'test/preset.test.js', /^imports lib\/presets\.js/],
+    ['lib/adapters/git.js', 'test/adapter.test.js', /^imports lib\/adapters\.js/],
+    ['data/alone.bin', null],
+  ]) {
+    const sel = select([changed], files, (f) => src[f]);
+    assert.deepEqual(sel.node, ['test/all.test.js', ...(test ? [test] : [])].sort(), changed);
+    if (test) assert.match(sel.why[test], why);
+  }
+});
+
 test('a test marked tree-wide always comes along; a mark that says no, or stands inside a text, does not count', () => {
   const src = {
     'lib/a.js': '',
@@ -70,7 +99,7 @@ test('a test marked tree-wide always comes along; a mark that says no, or stands
     'test/slow.test.js': '// tree-wide, full run only: installs the package',
   };
   const files = new Set(Object.keys(src)), read = (f) => src[f];
-  assert.deepEqual(select(['lib/a.js'], files, read), { node: ['test/all.test.js'], ui: ['test/ui/all.test.jsx'], tracker: [], left: ['test/slow.test.js'] });
+  assert.deepEqual(select(['lib/a.js'], files, read), { node: ['test/all.test.js'], ui: ['test/ui/all.test.jsx'], tracker: [], left: ['test/slow.test.js'], why: { 'test/all.test.js': 'tree-wide', 'test/ui/all.test.jsx': 'tree-wide' } });
   assert.deepEqual(select(['test/slow.test.js'], files, read).node, ['test/all.test.js', 'test/slow.test.js']);
   assert.deepEqual(select(['test/slow.test.js'], files, read).left, []);
 });

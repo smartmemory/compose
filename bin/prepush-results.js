@@ -171,7 +171,7 @@ export default class ResultsReporter extends Transform {
     let path = null;
     if (type === 'test:fail' && data.file && !data.todo) this.failed.add(resolve(data.file));
     if (data.skip !== undefined || data.todo !== undefined) { // a skipped suite is in no count
-      this.skipping = true;
+      if (type !== 'test:complete') this.skipping = true; // that one comes when a test ends, also between the reports of another file
       if (data.file) this.skipped.add(resolve(data.file));
     }
     if (type === 'test:summary' && data.file) { // the last word of a file. The runner passes the files on one after the other
