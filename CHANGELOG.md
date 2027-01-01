@@ -5,6 +5,7 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 ## [Unreleased]
 
 - Ideas · The page now asks before a reload or a close drops an idea that is not saved yet. The note about a newer draft says it is kept on this page only.
+- Monitor · "Dependency path" is now **Build progress**. Its arrows run from a finished prerequisite toward the step that follows. Steps that share a title, or whose titles only differ far past what a card shows, get a short name such as Integrate or Fix round, with the full title on hover, for screen readers and in the step drawer. The planner, initiative and roadmap views keep their dependency arrows.
 
 - Planning · The [V2.2 usability sequence](docs/features/COMP-UX-DOGFOOD-1/plan.md#approved-order-of-ux-work) covers eight user questions. The first Lite build can proceed separately while V2.1 ships.
 
