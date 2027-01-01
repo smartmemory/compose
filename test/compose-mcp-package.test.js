@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve, join } from 'node:path';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
-import { chmodSync, cpSync, existsSync, rmSync, symlinkSync } from 'node:fs';
+import { appendFileSync, chmodSync, cpSync, existsSync, rmSync, symlinkSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 
@@ -200,6 +200,7 @@ async function startOnCopy(t, { checkout = false } = {}) {
   for (const name of ['package.json', 'server', 'lib', 'contracts', ...contracts]) cpSync(join(composeRoot, name), join(tree, name), { recursive: true });
   symlinkSync(join(composeRoot, 'node_modules'), join(tree, 'node_modules'), 'dir');
   mkdirSync(join(project, '.compose'), { recursive: true });
+  mkdirSync(join(project, 'docs', 'features'), { recursive: true });
   writeFileSync(join(project, '.compose', 'compose.json'), '{"version":2,"workspaceId":"updated-test","capabilities":{"stratum":false}}');
   const git = (...args) => execFileSync('git', ['-C', tree, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...args], { encoding: 'utf8' }).trim();
   if (checkout) {
@@ -236,17 +237,49 @@ async function startOnCopy(t, { checkout = false } = {}) {
   return { tree, project, git, call, stderr: () => stderr };
 }
 
-test('compose-mcp: after the checkout moves to another commit, a tool call says so and does not run', { timeout: 60_000 }, async (t) => {
-  const { tree, project, git, call } = await startOnCopy(t, { checkout: true });
-  assert.ok(!(await call('get_phase_summary')).isError);
+/** Commits the tree as it now is and gives the sentence for the move. */
+function moveCheckout(tree, git) {
   const before = git('rev-parse', '--short=7', 'HEAD');
-  git('commit', '-qm', 'update', '--allow-empty');
+  git('commit', '-qam', 'update', '--allow-empty');
   const after = git('rev-parse', '--short=7', 'HEAD');
+  const { version } = JSON.parse(readFileSync(join(tree, 'package.json'), 'utf8'));
+  return { before, after, sentence: `Compose was updated from ${version} (${before}) to ${version} (${after}) while this connection was open. ` +
+    'Reconnect the Compose MCP server (restart your agent session or reconnect the server) and call again.' };
+}
+
+test('compose-mcp: after the checkout moves to another commit of the same version, the tool runs and a note follows its answer', { timeout: 60_000 }, async (t) => {
+  const { tree, project, git, call } = await startOnCopy(t, { checkout: true });
+  assert.equal((await call('get_phase_summary')).content.length, 1, 'nothing moved, no note');
+  const { before, after } = moveCheckout(tree, git);
 
   const answer = await call('scaffold_feature', { featureCode: 'FEAT-1' });
-  const { version } = JSON.parse(readFileSync(join(tree, 'package.json'), 'utf8'));
+  assert.ok(!answer.isError);
+  assert.equal(existsSync(join(project, 'docs', 'features', 'FEAT-1')), true, 'the tool ran');
+  assert.equal(answer.content.length, 2);
+  JSON.parse(answer.content[0].text);
+  assert.equal(answer.content[1].text, `Note: the Compose code under this connection changed (commit ${before} to ${after}). ` +
+    'Tools may misbehave. If they do, reconnect the Compose MCP server (restart your agent session or reconnect the server).');
+});
+
+test('compose-mcp: a moved checkout whose late import no longer fits answers the sentence, not the module error', { timeout: 60_000 }, async (t) => {
+  const { tree, git, call } = await startOnCopy(t, { checkout: true });
+  // The server holds compose-version.js in memory and loads roadmap-service.js only for this tool.
+  appendFileSync(join(tree, 'lib', 'compose-version.js'), '\nexport const ADDED_LATER = 1;\n');
+  appendFileSync(join(tree, 'lib', 'roadmap-service.js'), "\nimport { ADDED_LATER } from './compose-version.js';\n");
+  const { sentence } = moveCheckout(tree, git);
+
+  assert.deepEqual(await call('roadmap_preview'), { content: [{ type: 'text', text: sentence }], isError: true });
+});
+
+test('compose-mcp: after another version is on disk, a tool call says so and does not run', { timeout: 60_000 }, async (t) => {
+  const { tree, project, call } = await startOnCopy(t);
+  assert.ok(!(await call('get_phase_summary')).isError);
+  const manifest = JSON.parse(readFileSync(join(tree, 'package.json'), 'utf8'));
+  writeFileSync(join(tree, 'package.json'), JSON.stringify({ ...manifest, version: '999.0.0' }));
+
+  const answer = await call('scaffold_feature', { featureCode: 'FEAT-1' });
   assert.equal(answer.isError, true);
-  assert.equal(answer.content[0].text, `Compose was updated from ${version} (${before}) to ${version} (${after}) while this connection was open. ` +
+  assert.equal(answer.content[0].text, `Compose was updated from ${manifest.version} to 999.0.0 while this connection was open. ` +
     'Reconnect the Compose MCP server (restart your agent session or reconnect the server) and call again.');
   assert.equal(existsSync(join(project, 'docs', 'features', 'FEAT-1')), false, 'the tool must not run');
 });
