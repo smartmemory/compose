@@ -228,7 +228,7 @@ export function Diagram({ graph, open, marks = null, place = null, selected = nu
   const shown = (n) => n.short ?? n.name;
   const words = (n) => n.words ?? (n.decisionNote ? 'Check decision · ' + n.decisionNote : statuses[n.state]);
   const links = levels.flat().flatMap((n) => n.parents.map((id) => ({ id, n, on: lit(id, n.id) })));
-  if (place) links.sort((a, b) => a.on - b.on); // a lit link is drawn over the others
+  if (place || hot) links.sort((a, b) => a.on - b.on); // a lit link is drawn over the others
   return (
     <div className="canvas">
       <div style={{ minWidth: place?.minWidth ?? width, height, position: 'relative' }}>
