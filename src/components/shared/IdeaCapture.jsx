@@ -1,7 +1,9 @@
 import { newRequestKey } from './ideaReviewRequests.js';
+import { guardUnsaved } from '../../lib/unsavedGuard.js';
 import React, { useEffect, useRef, useState } from 'react';
 
-// Unsent drafts, per form and project. Held in memory only: a reload forgets them.
+// Unsent drafts, per form and project. Held in memory only: a reload forgets them, so the browser asks first.
+const PENDING = 'compose:idea:pending:';
 const waiting = new Map();
 const holds = draft => hasWords(draft) || !!draft.unstored || !!draft.aside;
 
@@ -21,12 +23,22 @@ export function hasRetainedDrafts() {
   return [...waiting.values()].some(drafts => drafts.some(holds));
 }
 
+// A save not confirmed waits in tab storage, which outlives a reload but not a close. The browser asks the same for both.
+function hasWaitingSave() {
+  try { return Object.keys(sessionStorage).some(key => key.startsWith(PENDING)); }
+  catch { return false; } // No tab storage: such a save waits in its draft, which hasRetainedDrafts counts.
+}
+
+guardUnsaved(() => hasRetainedDrafts() || hasWaitingSave());
+
 /**
  * The draft a form writes into, for the project on screen. `turn` is the form's key: it changes when a known project
  * is left, so the first read naming one does not rebuild a form being typed in.
  */
 export function useProjectDraft(form, project) {
   const [held, setHeld] = useState(() => ({ project, turn: 0, draft: draftFor(form, project) }));
+  // Until the project is named the draft is in no project's list, so it is asked about here.
+  useEffect(() => (held.project ? undefined : guardUnsaved(() => holds(held.draft))), [held]);
   if (held.project !== project) {
     const leaving = !!held.project;
     const draft = draftFor(form, project, leaving ? undefined : held.draft);
@@ -106,7 +118,7 @@ function useSetAside(typed, pendingNow, show) {
 // `owner` names a question's capture; the main capture (desktop and phone) has none.
 // The pending request and the words in the fields are separate drafts: neither is ever copied over the other.
 export function useIdeaCapture(workspace, typed, owner) {
-  const slot = 'compose:idea:pending:' + workspace + (owner ? ':' + owner : '');
+  const slot = PENDING + workspace + (owner ? ':' + owner : '');
   const here = useStillHere();
   const other = useSetAside(typed, () => storedPending(slot, workspace, typed), (words, form) => {
     fill(words);
@@ -220,7 +232,7 @@ export function CaptureAside({ capture, mobile }) {
   return (
     <div role="status" data-testid="capture-aside"
       style={{ fontSize: mobile ? 13 : 11, lineHeight: 1.5, paddingInline: mobile ? 16 : 0, paddingBlock: mobile ? 6 : 0 }}>
-      Your newer draft is kept. It returns once this one is saved or dropped.
+      Your newer draft is kept on this page. It returns once this one is saved or dropped.
     </div>
   );
 }
