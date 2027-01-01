@@ -88,6 +88,19 @@ test('a changed data file brings the tests that can read it, with the reason; on
   }
 });
 
+test('only words and pictures for people are ignored: data and code under docs/ and a text beside code are content', (t) => {
+  const contract = 'docs/features/X/thing-contract.json';
+  const w = world(t, { files: { [contract]: '1' }, tests: { ...GREEN, 'test/contract.test.js': probe('contract', '', "const path = '" + contract + "'\n") } });
+  assert.equal(w.push().status, 0);
+  w.commit({ 'docs/a.md': 'a', 'docs/b.txt': 'a', 'docs/c.png': 'a', 'CHANGELOG.md': 'a' });
+  assert.deepEqual(w.planPush().files, []);
+  w.commit({ [contract]: '2' });
+  assert.deepEqual(w.planPush().files, T('all', 'contract'));
+  assert.equal(w.planPush().p.why['test/contract.test.js'], 'names ' + contract);
+  w.commit({ [contract]: '1', 'test/fixtures/note.md': 'a' });
+  assert.deepEqual(w.planPush().files, T('all'));
+});
+
 test('a test marked tree-wide always comes along; a mark that says no, or stands inside a text, does not count', () => {
   const src = {
     'lib/a.js': '',

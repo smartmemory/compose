@@ -204,12 +204,28 @@ test('docs-only push skips the test gate', async () => {
   const root = setupDocsOnlyFixture();
   await runHooks(['install', '--pre-push'], root);
   const base = gitSha(root, 'HEAD');
-  commitFile(root, 'docs/features/X-1/feature.json', 'docs change');
+  commitFile(root, 'docs/features/X-1/design.md', 'docs change');
+  commitFile(root, 'docs/a b.png', 'picture');
   commitFile(root, 'ROADMAP.md', 'roadmap change');
   const head = gitSha(root, 'HEAD');
   const r = runHookWithStdin(root, `refs/heads/main ${head} refs/heads/main ${base}\n`);
   assert.equal(r.code, 0, `expected skip (exit 0), stderr: ${r.stderr}`);
   assert.match(r.stderr, /docs-only push .* skipping test gate/);
+});
+
+test('data and code under docs/, a text beside code, and code renamed to a document run the test gate', async () => {
+  const root = setupDocsOnlyFixture();
+  await runHooks(['install', '--pre-push'], root);
+  commitFile(root, 'lib/moved.js', 'code');
+  spawnSync('git', ['update-ref', 'refs/remotes/origin/main', 'HEAD'], { cwd: root });
+  const refused = (what) => {
+    const r = runHookWithStdin(root, hookRefLine(gitSha(root, 'HEAD~1'), gitSha(root, 'HEAD')));
+    assert.notEqual(r.code, 0, what); assert.doesNotMatch(r.stderr, /skipping test gate/, what);
+  };
+  for (const f of ['docs/features/X-1/feature.json', 'docs/flow.yaml', 'docs/site/menu.js', 'test/fixtures/note.md']) { commitFile(root, f, f); refused(f); }
+  spawnSync('git', ['mv', 'lib/moved.js', 'docs/moved.md'], { cwd: root });
+  spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-m', 'renamed'], { cwd: root });
+  refused('renamed');
 });
 
 test('code push still runs the test gate (fails on red suite)', async () => {

@@ -34,8 +34,8 @@ export function marks(text) {
   }
   return found;
 }
-/** Documents: they change no result. */
-export const isProse = (f) => f.startsWith('docs/') || f.endsWith('.md');
+/** Words and pictures for people: they change no result. Everything else under docs/ is content, and so is a text that lies beside code. */
+export const isProse = (f) => /^(?:docs\/.*|[^/]*)\.(?:md|txt)$/i.test(f) || /^docs\/.*\.(?:png|jpe?g|gif|webp|svg|ico)$/i.test(f);
 
 /** What every test of a kind loads without an import that names it. */
 export const SETUP = {
