@@ -1,0 +1,22 @@
+{
+  "code": "COMP-DESIGN-STUDIO-LITE-1",
+  "description": "V2.2 · [Build the isolated mockup review loop](docs/features/COMP-DESIGN-STUDIO-LITE/plan.md#first-working-review) in parallel with V2.1 delivery",
+  "status": "PLANNED",
+  "phase": "COMP-ROOM: Compose room redesigns",
+  "created": "2027-01-01",
+  "updated": "2027-01-01",
+  "position": 23,
+  "parent": "COMP-DESIGN-STUDIO-LITE",
+  "tags": [
+    "ux",
+    "v2.2",
+    "design"
+  ],
+  "impact": "high",
+  "links": [
+    {
+      "kind": "related",
+      "to_code": "COMP-UX-DOGFOOD-1"
+    }
+  ]
+}

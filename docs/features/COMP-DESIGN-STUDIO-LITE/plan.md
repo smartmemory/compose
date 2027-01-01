@@ -2,7 +2,7 @@
 
 [Roadmap](../../../ROADMAP.md) · [Feature](feature.json) · [Usability plan](../COMP-UX-DOGFOOD-1/plan.md) · [Release sequence](../COMP-ROOM-ACCEPTANCE/v2.2.md)
 
-**Direction approved January 1, 2027 · Implementation planned.** Build Lite first after installed V2.1 acceptance. Use it for Compose's own design reviews. Keep V2.1 delivery independent.
+**Direction approved January 1, 2027 · Implementation planned.** The owner moved the [first working review](../COMP-DESIGN-STUDIO-LITE-1/feature.json) forward to run in parallel with V2.1 delivery. This supersedes waiting to start Lite until V2.1 ships. The parent milestone covers adoption against installed V2.1 and depends on both tracks. Keep the V2.1 candidate independent. Continue manual mockups until the library can import them.
 
 ## First working review
 
