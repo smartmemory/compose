@@ -1,6 +1,6 @@
 {
   "code": "COMP-PRODUCT-KNOWLEDGE",
-  "description": "[Product knowledge and vision](docs/features/COMP-PRODUCT-KNOWLEDGE/scope.md). Connect research and ideas to a living product vision. Carry evidence, assumptions, decisions and open questions through product definition and planning.",
+  "description": "V2.2 · [Product knowledge and vision](docs/features/COMP-PRODUCT-KNOWLEDGE/scope.md). Connect research and ideas to a living product vision. Carry evidence, assumptions, decisions and open questions through product definition and planning.",
   "status": "PLANNED",
   "phase": "COMP-PRODUCT-KNOWLEDGE: Product knowledge and vision",
   "created": "2027-01-01",
@@ -8,6 +8,7 @@
   "position": 1,
   "tags": [
     "research",
-    "initiative"
+    "initiative",
+    "v2.2"
   ]
 }

@@ -4,7 +4,7 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 ## [Unreleased]
 
-- Roadmap planning now includes [Product knowledge and vision](docs/features/COMP-PRODUCT-KNOWLEDGE/scope.md) and [Test visibility and management](docs/features/COMP-TEST-MANAGEMENT/scope.md). Neither initiative has a release date.
+- The [V2.2 roadmap](docs/features/COMP-ROOM-ACCEPTANCE/v2.2.md) includes product knowledge and vision, plus test visibility and management. The proposed phases separate these commitments from later automation.
 
 - Monitor offers Retry when it cannot load roadmap links. A selected product keeps its count hidden until the links are available. Projects without a roadmap still show their queue.
 

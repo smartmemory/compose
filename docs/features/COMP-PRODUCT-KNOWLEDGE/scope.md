@@ -2,7 +2,7 @@
 
 [Compose roadmap](../../../ROADMAP.md#comp-product-knowledge-product-knowledge-and-vision--planned) · [Initiative](feature.json) · [First feature](../COMP-PRODUCT-KNOWLEDGE-1/feature.json)
 
-**Planned.** Teams already turn research and ideas into a shared understanding of the product. Compose will make that understanding visible, editable and reusable between discovery and product creation. The scope of the first release is open.
+**[Planned for V2.2](../COMP-ROOM-ACCEPTANCE/v2.2.md).** Teams already turn research and ideas into a shared understanding of the product. Compose will make that understanding visible, editable and reusable between discovery and product creation. The scope of the first release is open.
 
 ## First feature · COMP-PRODUCT-KNOWLEDGE-1
 
