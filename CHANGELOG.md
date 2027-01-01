@@ -4,6 +4,8 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 ## [Unreleased]
 
+- Monitor · "Dependency path" is now **Build progress**. Its arrows run from a finished prerequisite toward the step that follows. Steps that share a title, or whose titles only differ far past what a card shows, get a short name such as Integrate or Fix round, with the full title on hover, for screen readers and in the step drawer. The planner, initiative and roadmap views keep their dependency arrows.
+
 - Planning · The [V2.2 usability sequence](docs/features/COMP-UX-DOGFOOD-1/plan.md#approved-order-of-ux-work) covers eight user questions. The first Lite build can proceed separately while V2.1 ships.
 
 - Planning · [Design Studio Lite](docs/features/COMP-DESIGN-STUDIO-LITE/plan.md) opens V2.2 with a review of release readiness and the universal work inspector. V2.1 scope stays unchanged.
