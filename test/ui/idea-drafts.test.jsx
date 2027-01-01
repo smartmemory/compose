@@ -14,6 +14,43 @@ const failing = status => vi.fn().mockRejectedValue(Object.assign(new Error('Ref
 
 beforeEach(() => { cleanup(); sessionStorage.clear(); });
 
+// First in the file: the drafts of later tests stay in the module's memory.
+describe('leaving the page with an idea that is not saved', () => {
+  const asks = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+  const press = name => fireEvent.click(screen.getByRole('button', { name }));
+  const question = { id: 'Q-0', text: 'Which file?', state: 'open', ideas: [] };
+  const form = workspace => <QuestionIdeas workspace={workspace} question={question} drafts={[]} read={() => {}}
+    onSelect={() => {}} onCompare={() => {}} CaptureForm={NewIdeaForm} />;
+
+  it('asks while words are typed, also before the project is named, and not after Cancel', () => {
+    for (const workspace of [undefined, 'test-leave']) {
+      const view = render(form(workspace));
+      press('＋ Capture idea');
+      expect(asks()).toBe(false);
+      type(title(), 'Not sent');
+      expect(asks()).toBe(true);
+      press('Cancel');
+      expect(asks()).toBe(false);
+      view.unmount();
+    }
+  });
+
+  it('asks while a save waits, and not after it is saved or discarded', async () => {
+    const add = vi.fn().mockRejectedValueOnce(new Error('Offline.')).mockResolvedValueOnce({ id: 'IDEA-1' })
+      .mockRejectedValueOnce(new Error('Offline.'));
+    render(<NewIdeaForm workspace="test-leave" typed={{}} onAdd={add} onClose={() => {}} />);
+    for (const finish of ['Retry save', 'Discard local draft']) {
+      type(title(), 'Waiting words');
+      press('Add idea');
+      await screen.findByRole('alert');
+      expect(asks()).toBe(true);
+      press(finish);
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Retry save' })).toBeNull());
+      expect(asks()).toBe(false);
+    }
+  });
+});
+
 describe('a refused idea save', () => {
   it('leaves the words just sent in the fields', async () => {
     const add = failing(400);
