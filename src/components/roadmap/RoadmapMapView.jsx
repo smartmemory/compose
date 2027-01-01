@@ -573,7 +573,7 @@ export default function RoadmapMapView({ selection, onPick } = {}) {
       <ScrollArea className="flex-1">{renderLevel(ROOT, null, 0)}</ScrollArea>
     </div>
     {record && (
-      <UnitRecordPanel id={record.id} initialFile={record.file} folderPath={record.folderPath} onClose={closeRecord}
+      <UnitRecordPanel id={record.id} subject={record} initialFile={record.file} folderPath={record.folderPath} onClose={closeRecord}
         onShowDay={onShowDay} onOpenBoard={onOpenBoard} boardNeedsLane className="w-[420px] shrink-0 border-l border-sky-500" />
     )}
     {showBlock && !record && !featureId && (

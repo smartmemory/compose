@@ -51,14 +51,15 @@ function SecondaryRow({ id, lane, wave, filed, onShowDay, onOpenBoard, boardWhy,
  * refused read; `selectedLane` the lane of the block that was picked, when there is one; `onShowDay`, `onOpenBoard({id, lane})`, `folderPath` the secondary row; `onClose` = own header and ✕.
  * `boardNeedsLane`: the board can only focus a unit by its lane, so with no lane in the record the button is replaced by
  * the reason (Day decides from the belt itself and leaves this off). `boardWhyNot`: a caller's own reason for offering no button.
+ * `subject`: what a click outside must leave unchanged to close the panel, the unit unless the caller tells more apart.
  */
-export default function UnitRecordPanel({ id, offsetMin, fallback = null, initialFile = null, onShowDay = null, onOpenBoard = null, folderPath = null, onClose = null, boardNeedsLane = false, selectedLane = null, boardWhyNot = null, className = '' }) {
+export default function UnitRecordPanel({ id, offsetMin, fallback = null, initialFile = null, onShowDay = null, onOpenBoard = null, folderPath = null, onClose = null, boardNeedsLane = false, selectedLane = null, boardWhyNot = null, subject = id, className = '' }) {
   const rec = useUnitRecord(id, selectedLane);
   const lane = rec.record?.lane ?? null;
   const filed = rec.record?.filed ?? null;
   const noLane = boardNeedsLane && rec.status === 'ok' && !lane && !filed;
   const board = boardNeedsLane && rec.status !== 'ok' ? null : noLane ? null : onOpenBoard;
-  const panel = usePanelDismiss(Boolean(onClose), onClose, { subject: id });
+  const panel = usePanelDismiss(Boolean(onClose), onClose, { subject });
   const boardWhy = boardWhyNot ?? (noLane && onOpenBoard ? 'not on the Cadence board: no stamp row, so no lane to open it on' : null);
   const onKey = (e) => { if (onClose && e.key === 'Escape') { e.stopPropagation(); onClose(); } };
   // The body is keyed by unit and file, so switching unit or asking for the report opens fresh; the read above is not.

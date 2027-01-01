@@ -109,6 +109,19 @@ describe('Map: a task row opens the unit record beside the Map', () => {
     expect(recordReads('T-A')).toBe(1);
   });
 
+  it('the verdict of the task that is already open shows its report; a click beside the rows closes the record', async () => {
+    const { container } = renderMap();
+    await openToTasks(container);
+    const press = async (el) => { fireEvent.mouseDown(el); fireEvent.click(el); await new Promise((done) => setTimeout(done, 10)); };
+    await press(container.querySelector('[data-record-for="T-A"]'));
+    await screen.findByRole('complementary', { name: 'Record of T-A' });
+    await press(container.querySelector('[data-verdict-for="T-A"]'));
+    expect((await screen.findByTestId('unit-file-viewer')).getAttribute('aria-label')).toBe('report.md of T-A');
+    expect(window.location.search).toContain('T-A');
+    await press(container.querySelector('[data-map-header]'));
+    expect(panels()).toHaveLength(0);
+  });
+
   it('a task with no verdict says "no verdict" as text; its title still opens the panel, which says no review yet', async () => {
     const { container } = renderMap();
     await openToTasks(container);
