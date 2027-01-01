@@ -49,6 +49,7 @@ import { createEngineCheck } from './pipeline-check.js';
 import { attachPipelineChatRoutes } from './pipeline-chat-routes.js';
 import { attachIdeaboxRoutes } from './ideabox-routes.js';
 import { attachDiscussions } from './discussions.js';
+import { attachDesignReview } from './design-review/routes.js';
 import { attachResearch } from './research.js';
 import { matchFeatureItem } from '../lib/vision-writer.js';
 import { attachBuildWorkReadRoutes } from './build-work-read.js';
@@ -218,6 +219,7 @@ export class VisionServer {
     // ── Discussions of an idea or a work item (COMP-ROOM-IDEAS, B-DI) ────────
     // GET/POST /api/discussions: loopback only, absent in remote mode; POST with the desktop token.
     attachDiscussions(app, { store: this.store, remote: !['127.0.0.1', 'localhost'].includes(resolveComposeHost()) });
+    attachDesignReview(app, { remote: !['127.0.0.1', 'localhost'].includes(resolveComposeHost()) });
     // Questions and planning drafts (2.0 rows R02, R03): the same bounds.
     attachResearch(app, { broadcastMessage: (msg) => this.broadcastMessage(msg), remote: !['127.0.0.1', 'localhost'].includes(resolveComposeHost()) });
 
