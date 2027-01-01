@@ -2028,3 +2028,21 @@ Came from: COMPOSE-RELEASE-NPM-1
 | # | Feature | Description | Status |
 |---|---------|-------------|--------|
 | — | COMP-DESKTOP-APP-1 | Compose as a desktop app with its own icon and automatic updates | PLANNED |
+
+---
+
+## COMP-PRODUCT-KNOWLEDGE: Product knowledge and vision — PLANNED
+
+| # | Feature | Description | Status |
+|---|---------|-------------|--------|
+| 1 | COMP-PRODUCT-KNOWLEDGE | [Product knowledge and vision](docs/features/COMP-PRODUCT-KNOWLEDGE/scope.md). Connect research and ideas to a living product vision. Carry evidence, assumptions, decisions and open questions through product definition and planning. | PLANNED |
+| 2 | COMP-PRODUCT-KNOWLEDGE-1 | Trace a product requirement back to its research, alternatives and decision history. Show what changes when new evidence revises that decision. | PLANNED |
+
+---
+
+## COMP-TEST-MANAGEMENT: Test visibility and management — PLANNED
+
+| # | Feature | Description | Status |
+|---|---------|-------------|--------|
+| 1 | COMP-TEST-MANAGEMENT | [Test visibility and management](docs/features/COMP-TEST-MANAGEMENT/scope.md). Make test coverage, outcomes, reliability and maintenance costs visible across a project. Manage verification from a change through release. | PLANNED |
+| 2 | COMP-TEST-MANAGEMENT-1 | Trace a release to its tested changes and original results, identify gaps and rerun selected checks while preserving earlier failures. | PLANNED |

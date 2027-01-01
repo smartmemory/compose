@@ -1,0 +1,14 @@
+{
+  "code": "COMP-TEST-MANAGEMENT-1",
+  "description": "Trace a release to its tested changes and original results, identify gaps and rerun selected checks while preserving earlier failures.",
+  "status": "PLANNED",
+  "phase": "COMP-TEST-MANAGEMENT: Test visibility and management",
+  "created": "2027-01-01",
+  "updated": "2027-01-01",
+  "position": 2,
+  "parent": "COMP-TEST-MANAGEMENT",
+  "tags": [
+    "testing",
+    "feature"
+  ]
+}

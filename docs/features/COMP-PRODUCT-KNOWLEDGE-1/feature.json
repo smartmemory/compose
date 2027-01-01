@@ -1,0 +1,14 @@
+{
+  "code": "COMP-PRODUCT-KNOWLEDGE-1",
+  "description": "Trace a product requirement back to its research, alternatives and decision history. Show what changes when new evidence revises that decision.",
+  "status": "PLANNED",
+  "phase": "COMP-PRODUCT-KNOWLEDGE: Product knowledge and vision",
+  "created": "2027-01-01",
+  "updated": "2027-01-01",
+  "position": 2,
+  "parent": "COMP-PRODUCT-KNOWLEDGE",
+  "tags": [
+    "research",
+    "feature"
+  ]
+}

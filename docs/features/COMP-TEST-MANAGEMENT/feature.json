@@ -1,0 +1,13 @@
+{
+  "code": "COMP-TEST-MANAGEMENT",
+  "description": "[Test visibility and management](docs/features/COMP-TEST-MANAGEMENT/scope.md). Make test coverage, outcomes, reliability and maintenance costs visible across a project. Manage verification from a change through release.",
+  "status": "PLANNED",
+  "phase": "COMP-TEST-MANAGEMENT: Test visibility and management",
+  "created": "2027-01-01",
+  "updated": "2027-01-01",
+  "position": 1,
+  "tags": [
+    "testing",
+    "initiative"
+  ]
+}
