@@ -1034,10 +1034,10 @@ function AppInner() {
 
   // Vision callbacks (must be before COMP-UX-1f hooks that depend on handleSelect)
   const handleSelect = useCallback((id) => {
-    const off = selectedNow.current.id === id; // the picked item again: deselect
+    const off = contextOpen && selectedNow.current.id === id; // the picked item again: deselect, or show it when its panel is closed
     setSelectedItemId(off ? null : id);
     onContextSelect(off ? null : { type: 'item', id });
-  }, [onContextSelect, setSelectedItemId]);
+  }, [contextOpen, onContextSelect, setSelectedItemId]);
 
   // A pick made in the roadmap's Graph or Map (`row` null: it was closed there). The room shows the record itself, so a closed
   // side panel stays closed; an open one follows.
@@ -1846,7 +1846,7 @@ function AppInner() {
               <PanelErrorBoundary>
                 <ContextPanel
                   isOpen={contextOpen && Boolean(contextSelection) && !switching}
-                  onToggle={toggleContext}
+                  onToggle={toggleContext} subject={contextSelection} onDismiss={contextSelection?.type === 'design-doc' ? null : toggleContext}
                   widthPx={contextWidthPx}
                   onResizePx={handleContextResizePx}
                 >

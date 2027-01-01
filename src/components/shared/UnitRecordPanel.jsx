@@ -8,6 +8,7 @@
  * it the caller frames it (Day's block panel already has a header and a ✕).
  */
 import React from 'react';
+import { usePanelDismiss } from '../cockpit/useDismissable.js';
 import { useUnitRecord } from '../../lib/useUnitRecord.js';
 import { UnitRecordBody } from '../cockpit/ops/looks/UnitRecord.jsx';
 import { FOCUS } from '../cockpit/ops/looks/lookUi.jsx';
@@ -57,6 +58,7 @@ export default function UnitRecordPanel({ id, offsetMin, fallback = null, initia
   const filed = rec.record?.filed ?? null;
   const noLane = boardNeedsLane && rec.status === 'ok' && !lane && !filed;
   const board = boardNeedsLane && rec.status !== 'ok' ? null : noLane ? null : onOpenBoard;
+  const panel = usePanelDismiss(Boolean(onClose), onClose, { subject: id });
   const boardWhy = boardWhyNot ?? (noLane && onOpenBoard ? 'not on the Cadence board: no stamp row, so no lane to open it on' : null);
   const onKey = (e) => { if (onClose && e.key === 'Escape') { e.stopPropagation(); onClose(); } };
   // The body is keyed by unit and file, so switching unit or asking for the report opens fresh; the read above is not.
@@ -70,7 +72,7 @@ export default function UnitRecordPanel({ id, offsetMin, fallback = null, initia
     );
   }
   return (
-    <aside role="complementary" aria-label={`Record of ${id}`} data-testid="unit-record-panel" data-unit={id} onKeyDown={onKey}
+    <aside ref={panel} role="complementary" aria-label={`Record of ${id}`} data-testid="unit-record-panel" data-unit={id} onKeyDown={onKey}
       className={`flex flex-col min-h-0 text-xs bg-popover text-popover-foreground ${className}`}>
       <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-border">
         <span className="font-mono font-semibold text-sm truncate" data-testid="unit-record-panel-id">{id}</span>

@@ -8,9 +8,12 @@
  *   onToggle    {fn}       called when the user clicks the toggle
  *   widthPx     {number}   panel width in pixels (computed by App.jsx)
  *   onResizePx  {fn}       called with new pixel width when user drags
+ *   onDismiss   {fn}       called for a click outside the open panel; without it the panel is pinned
+ *   subject     {any}      what the panel shows; a click that changes it is not a click to close
  *   children    {node}     content to render inside the panel
  */
 import React, { useCallback, useRef } from 'react';
+import { usePanelDismiss } from './useDismissable.js';
 
 const MIN_WIDTH = 280;
 const MAX_WIDTH_FRACTION = 0.6;
@@ -20,9 +23,12 @@ export default function ContextPanel({
   onToggle,
   widthPx = 380,
   onResizePx,
+  onDismiss,
+  subject,
   children,
 }) {
   const dragging = useRef(false);
+  const panel = usePanelDismiss(Boolean(isOpen && onDismiss), onDismiss, { subject });
 
   const handleDragStart = useCallback((e) => {
     e.preventDefault();
@@ -48,6 +54,7 @@ export default function ContextPanel({
 
   return (
     <div
+      ref={panel}
       className="flex shrink-0 min-w-0 max-w-full h-full"
       style={{ borderLeft: '1px solid hsl(var(--border))' }}
       data-context-panel-open={isOpen}

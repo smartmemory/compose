@@ -17,6 +17,7 @@
  * 6. One menu at a time: menuOpen, useMenuManners
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { usePanelDismiss } from '../components/cockpit/useDismissable.js';
 import { Sparkles, X } from 'lucide-react';
 import { loadSidebarOpen, saveSidebarOpen } from '../components/cockpit/panelState.js';
 import PaneSwitcher from '../components/cockpit/PaneSwitcher.jsx';
@@ -181,9 +182,9 @@ function PlaceChip({ testid, title, clearLabel, onClear, children }) {
   );
 }
 
-/** A native modal drawer: the browser holds focus inside it, Escape closes it, and focus goes back to its opener. */
+/** A native modal drawer: the browser holds focus inside it, Escape or a click on the backdrop closes it, and focus goes back to its opener. */
 export function useModal(onClose) {
-  const ref = useRef(null);
+  const ref = usePanelDismiss(true, onClose);
   useEffect(() => {
     const dialog = ref.current;
     const opener = document.activeElement;
@@ -199,7 +200,6 @@ export function useModal(onClose) {
   return {
     ref,
     onCancel: (e) => { e.preventDefault(); onClose(); },
-    onClick: (e) => { if (e.target === ref.current) onClose(); },
   };
 }
 

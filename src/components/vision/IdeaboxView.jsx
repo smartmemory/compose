@@ -21,6 +21,7 @@ import { Badge } from '@/components/ui/badge.jsx';
 import { Button } from '@/components/ui/button.jsx';
 import { useIdeaboxStore } from './useIdeaboxStore.js';
 import './ideabox.css';
+import { usePanelDismiss } from '../cockpit/useDismissable.js';
 import { useIdeaFocus, closeIdeaOnEscape } from './useIdeaFocus.js';
 import { useProjectDraft, emptyDraft } from '../shared/IdeaCapture.jsx';
 import NewIdeaForm from './NewIdeaForm.jsx';
@@ -234,6 +235,7 @@ function IdeaCard({ idea, match, selected, onClick, onDragStart, onDragEnd }) {
 // ---------------------------------------------------------------------------
 
 function IdeaDetailPanel({ workspace, idea, onSelect, onClose, onPromote, onKill, onSetPriority, onAddDiscussion, onQuestion }) {
+  const panel = usePanelDismiss(Boolean(idea), onClose, { subject: idea?.id });
   const [killReason, setKillReason] = useState('');
   const [killSelection, setKillSelection] = useState(null);
   const [removing, setRemoving] = useState(false);
@@ -262,11 +264,9 @@ function IdeaDetailPanel({ workspace, idea, onSelect, onClose, onPromote, onKill
     catch (error) { setPriorityError(error.message); }
     finally { setSavingPriority(false); }
   }
-
   if (!idea) return null;
-
   return (
-    <div role="region" aria-label={'Idea details · ' + idea.title} onKeyDown={event => closeIdeaOnEscape(event, onClose)}
+    <div ref={panel} role="region" aria-label={'Idea details · ' + idea.title} onKeyDown={event => closeIdeaOnEscape(event, onClose)}
       className="idea-detail [overflow-wrap:anywhere] w-80 border-l border-border flex flex-col shrink-0 overflow-hidden">
       {/* Header */}
       <div className="px-3 py-2 border-b border-border flex items-center gap-2">

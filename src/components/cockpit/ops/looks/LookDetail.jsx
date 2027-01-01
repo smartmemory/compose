@@ -7,6 +7,7 @@
  * "unlinked" only when the lookup was read and names nothing, and "not checked" when the lookup could not be read.
  */
 import React, { useEffect, useRef } from 'react';
+import { usePanelDismiss } from '../../useDismissable.js';
 import EntityLink from '../../../shared/EntityLink.jsx';
 import { LOOK_STATES, hhmm, dayKey, stateText } from '../lookData.js';
 import { FOCUS } from './lookUi.jsx';
@@ -127,12 +128,13 @@ function RoadmapPart({ item, onOpenRoadmap }) {
 
 export function LookPanel({ item, unavailable, data, belt, onClose, onOpenUnit, onOpenRoadmap }) {
   const closeRef = useRef(null);
+  const panel = usePanelDismiss(Boolean(item), onClose, { subject: item?.key });
   useEffect(() => { closeRef.current?.focus(); }, [item?.key]);
   if (!item) return null;
   const off = data?.offsetMin ?? 0;
   const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
   return (
-    <div role="dialog" aria-label={`Unit ${item.id}`} data-testid="look-panel" data-key={item.key} onKeyDown={onKey}
+    <div ref={panel} role="dialog" aria-label={`Unit ${item.id}`} data-testid="look-panel" data-key={item.key} onKeyDown={onKey}
       className="absolute right-2 top-2 z-30 [overflow-wrap:anywhere] w-[420px] max-w-[calc(100%-16px)] max-h-[calc(100%-16px)] overflow-auto rounded-lg border border-sky-500 bg-popover text-popover-foreground shadow-xl p-3 text-xs space-y-1.5">
       <button ref={closeRef} type="button" aria-label="Close" onClick={onClose} className={`absolute right-2 top-1.5 text-muted-foreground px-1 rounded ${FOCUS}`}>✕</button>
       {unavailable ? <p role="status" className="pr-6">{item.id} is no longer in the current reading.</p> : <>

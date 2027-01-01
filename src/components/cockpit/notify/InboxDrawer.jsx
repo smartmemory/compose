@@ -17,7 +17,8 @@ import { useNavigation } from '@/lib/navigation.jsx';
 import { canOpenEntity } from '../../shared/EntityLink.jsx';
 import AskFacts from '../../shared/AskFacts.jsx';
 import NotifyActions, { useRowKeys } from './NotifyActions.jsx';
-import { forgetDrafts } from './resolveDrafts.js';
+import { forgetDrafts, hasDrafts } from './resolveDrafts.js';
+import { usePanelDismiss } from '../useDismissable.js';
 import { useNotifyState } from './useNotifyState.js';
 import { useNotifySources } from './useNotifySources.js';
 import { ownerAsks, waitingApprovals, followUpCount, otherCount, unreadWords } from './notifyLogic.js';
@@ -182,6 +183,9 @@ export default function InboxDrawer() {
   const notify = useNotifyState();
   const listRef = React.useRef(null);
   const [open, setOpen] = React.useState(false);
+  const [asked, setAsked] = React.useState(0); // each request to open, so a click on an opener never closes the drawer
+  const close = React.useCallback(() => setOpen(false), []);
+  const drawer = usePanelDismiss(open, close, { subject: asked, hold: () => hasDrafts('inbox') });
   const [unfolded, setUnfolded] = React.useState({});
   const [expanded, setExpanded] = React.useState({});
 
@@ -192,6 +196,7 @@ export default function InboxDrawer() {
     const onOpen = (e) => {
       e.preventDefault();
       setOpen(true);
+      setAsked((n) => n + 1);
       const id = e.detail?.focus;
       if (id != null && id !== '') { setFocusId(String(id)); setExpanded((m) => ({ ...m, [String(id)]: true })); }
       else setFocusId(null); // a plain open starts at the top, whatever an earlier open asked for
@@ -280,6 +285,7 @@ export default function InboxDrawer() {
 
   return createPortal(
     <aside
+      ref={drawer}
       data-testid="inbox-drawer"
       // COMP-USABILITY-S4: a unit link opens the unit's record panel where you are, under this drawer; the drawer closes so the
       // panel shows (as the waiting list does). Capture phase: the link stops its own click.
