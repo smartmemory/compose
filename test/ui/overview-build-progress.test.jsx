@@ -5,6 +5,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 vi.mock('../../src/components/ExpandVisual.jsx', () => ({ default: ({ name }) => <button>Expand {name}</button> }));
 
 import { PathView } from '../../src/overview/Paths.jsx';
+import { Detail } from '../../src/overview/Work.jsx';
 import { shortNames } from '../../src/overview/stepNames.js';
 
 afterEach(cleanup);
@@ -60,10 +61,17 @@ it('steps that share a title are told apart, with the full name on hover and for
     expect(node(container, 'integrate').getAttribute(attr)).toContain(SHARED);
   }
   const row = container.querySelector('.smallPath [data-step="W-1#fix_round"]');
-  expect(row.textContent.startsWith('Fix round')).toBe(true);
+  expect(row.querySelector(':scope > span:last-child').firstChild.textContent).toBe('Fix round');
   expect(row.textContent).toContain(SHARED);
   expect(row.textContent).toContain('After Integrate');
   expect(row.getAttribute('aria-label')).toContain(SHARED);
+});
+
+it('the step drawer says which step was opened and keeps its full title', () => {
+  render(<Detail p={{ ...pieces[1], text: 'line', cites: [], waits: [] }} e={wave(pieces)} open={() => {}}
+    data={{ efforts: [wave(pieces)], edges, links: [], workElsewhere: true }} plan={[]} toggle={() => {}} />);
+  expect(screen.getByRole('heading', { name: SHARED })).toBeTruthy();
+  expect(screen.getByText('Workflow step · Integrate')).toBeTruthy();
 });
 
 it('names only the steps that cannot be told apart', () => {

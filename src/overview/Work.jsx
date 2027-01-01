@@ -14,6 +14,7 @@ import { TaskQuestions } from './TaskDecision.jsx';
 import { HeldStepContext } from './HeldSteps.jsx';
 import { DraftButton } from './PlanNext.jsx';
 import { SummaryUsage } from './SummaryUsage.jsx';
+import { shortNames } from './stepNames.js';
 import useKeptFilter from '../lib/useKeptFilter.js';
 
 export { Attention, decisionsText } from './ProjectAttention.jsx';
@@ -243,6 +244,7 @@ export function EffortDetail({ e, open, choose, data, onNavigate }) {
 }
 
 export function Detail({ p, e, open, data, plan, toggle, scope, ...options }) {
+  const short = shortNames(e).get(p.id);
   return (
     <>
       <State state={p.state} />
@@ -251,7 +253,7 @@ export function Detail({ p, e, open, data, plan, toggle, scope, ...options }) {
       <TaskQuestions {...options} {...{ p, e, data }} />
       {p.reportedReady && <p className="caution">The workflow reports ready. Check the open decision before starting.</p>}
       {/* COMP-OVERVIEW-1: the step's line shows its source on hover, focus or click (the Briefing's own citation reader). */}
-      {e.kind === 'wave' && <small>Workflow step{p.recorded &&
+      {e.kind === 'wave' && <small>Workflow step{short && ' · ' + short}{p.recorded &&
         (p.state === 'moving' ? ' · Last recorded attempt ' : ' · Attempt ') + p.recorded.number}</small>}
       <p className="ov-plain">
         <SourceCite text={p.text} cites={p.cites} />

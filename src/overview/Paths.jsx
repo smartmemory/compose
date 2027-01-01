@@ -18,6 +18,7 @@ import { layout, statuses } from './model.js';
 import { EffortLinks } from './Links.jsx';
 import { effortGraph } from './links.js';
 import { openDestination } from './destinations.js';
+import { shortNames } from './stepNames.js';
 import { PlanNext } from './PlanNext.jsx';
 import { Initiatives, ScopeChoice } from './Initiatives.jsx';
 
@@ -76,6 +77,7 @@ export function PathView({ data, compact = false, focus, choose, open, go, plan,
       </>
     );
   const graph = layout(effort, data.edges);
+  for (const [id, short] of shortNames(effort)) graph.nodes.get(id).short = short;
   const selected = picked?.effort === effort.id ? picked.step : null;
   function inspect(step) {
     pickStep({ effort: effort.id, step: step.id });
@@ -95,28 +97,31 @@ export function PathView({ data, compact = false, focus, choose, open, go, plan,
   }
   function stepRow(step) {
     const after = step.parents.length
-      ? 'After ' + step.parents.map(id => graph.nodes.get(id).name).join(' + ')
+      ? 'After ' + step.parents.map(id => graph.nodes.get(id).short ?? graph.nodes.get(id).name).join(' + ')
       : 'No prerequisites recorded inside this effort';
     return (
       <button className="itemLine" key={step.id} data-step={step.id}
-        aria-label={[step.decisionNote ? 'Check decision' : statuses[step.state], step.name, after].join(' ')}
+        aria-label={[step.decisionNote ? 'Check decision' : statuses[step.state], step.short, step.name, after].filter(Boolean).join(' ')}
         aria-pressed={selected === step.id} onClick={() => inspect(step)}>
         <State state={step.state} />
         <span>
-          {step.name}
+          {step.short ?? step.name}
+          {step.short && <small>{step.name}</small>}
           {step.decisionNote && <small className="caution">{step.decisionNote}</small>}
           <small>{after}</small>
         </span>
       </button>
     );
   }
+  // The Monitor shows progress (arrows toward the next step); the planner shows what each step depends on.
+  const title = compact ? 'Build progress' : 'Dependency path';
   return (
     <section ref={path} data-visual="panel" className={compact ? 'paths compactPath' : 'paths effortPath'}>
       <div className="sectionHead">
-        <h2>{compact ? 'Dependency path' : 'Recorded dependencies'}</h2>
-        <ExpandVisual name="Dependency path" />
+        <h2>{compact ? title : 'Recorded dependencies'}</h2>
+        <ExpandVisual name={title} />
         <select
-          aria-label="Select effort for dependency path"
+          aria-label={'Select effort for ' + title.toLowerCase()}
           value={effort.id}
           onChange={(e) => choose(e.target.value)}
         >
@@ -140,8 +145,8 @@ export function PathView({ data, compact = false, focus, choose, open, go, plan,
       {!compact && <p className="muted">{effort.name}</p>}
       {!!graph.levels.length && !rows && (
         <>
-          <small className="muted">A → B means A depends on B</small>
-          <Diagram key={effort.id} graph={graph} open={inspect} selected={selected} />
+          <small className="muted">A → B means A {compact ? 'comes before' : 'depends on'} B</small>
+          <Diagram key={effort.id} graph={graph} open={inspect} selected={selected} forward={compact} />
         </>
       )}
       <div className={rows ? 'pathRows' : 'smallPath'}>
@@ -188,8 +193,9 @@ function columns({ levels, nodes }) {
 /**
  * Initiatives.jsx extras: `marks` ({nodes, links}: Sets) keeps a set of paths lit while a step is inspected, `place` (the
  * shape `columns` returns, plus `card`, the card height) replaces the places, `n.words` and `n.body` the effort state's words.
+ * `forward` points each arrow at the following step instead of at the prerequisite; `n.short` is shown in place of the name.
  */
-export function Diagram({ graph, open, marks = null, place = null, selected = null }) {
+export function Diagram({ graph, open, marks = null, place = null, selected = null, forward = false }) {
   const marker = React.useId();
   const [hot, highlight] = useState(null);
 
@@ -198,6 +204,7 @@ export function Diagram({ graph, open, marks = null, place = null, selected = nu
   const near = (n) => hot === n.id || n.parents.includes(hot) || n.children.includes(hot);
   const related = (n) => (hot && near(n)) || (marks ? marks.nodes.has(n.id) : !hot);
   const lit = (from, to) => Boolean((hot && (hot === from || hot === to)) || marks?.links.has(from + ' > ' + to));
+  const full = (n) => (n.short ? n.short + '. ' + n.name : n.name);
   const words = (n) => n.words ?? (n.decisionNote ? 'Check decision · ' + n.decisionNote : statuses[n.state]);
   const links = levels.flat().flatMap((n) => n.parents.map((id) => ({ id, n, on: lit(id, n.id) })));
   if (place) links.sort((a, b) => a.on - b.on); // a lit link is drawn over the others
@@ -231,10 +238,10 @@ export function Diagram({ graph, open, marks = null, place = null, selected = nu
               fill="none"
               stroke={on ? 'var(--accent)' : 'var(--line)'}
               strokeWidth="1.5"
-              markerStart={'url(#' + marker + ')'}
+              {...{ [forward ? 'markerEnd' : 'markerStart']: 'url(#' + marker + ')' }}
               d={path(id, n)}
             >
-              <title>{n.id + ' depends on ' + id}</title>
+              <title>{forward ? graph.nodes.get(id).name + ' comes before ' + n.name : n.id + ' depends on ' + id}</title>
             </path>
           ))}
         </svg>
@@ -244,8 +251,8 @@ export function Diagram({ graph, open, marks = null, place = null, selected = nu
             data-step={n.id}
             aria-pressed={n.words ? undefined : n.id === selected}
             className={'node ' + n.state + (n.body ? ' stepNode' : '') + (related(n) ? '' : ' dim')}
-            title={n.name + ' · ' + words(n)}
-            aria-label={n.name + '. ' + words(n)}
+            title={full(n) + ' · ' + words(n)}
+            aria-label={full(n) + '. ' + words(n)}
             data-focus={n.words ? 'node:' + n.id : undefined}
             style={{ left: (x(n) / width) * 100 + '%', top: y(n), width: (158 / width) * 100 + '%', height: card }}
             onFocus={() => highlight(n.id)}
@@ -257,7 +264,7 @@ export function Diagram({ graph, open, marks = null, place = null, selected = nu
             {n.body ?? (
               <>
                 {n.decisionNote ? <MessageCircleQuestion className="caution" aria-hidden="true" /> : <State state={n.state} iconOnly />}
-                <span>{n.name}</span>
+                <span>{n.short ?? n.name}</span>
               </>
             )}
           </button>
