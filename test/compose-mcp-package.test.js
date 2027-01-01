@@ -6,6 +6,8 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve, join } from 'node:path';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, rmSync, symlinkSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -186,4 +188,76 @@ test('compose-mcp npm pack --dry-run: lists exactly 4 files', { timeout: 30000 }
     ['LICENSE', 'README.md', 'bin/compose-mcp.js', 'package.json'],
     `pack listed: ${fileNames.join(', ')}`
   );
+});
+
+// BUG-COMPOSE-MCP-STALE-AFTER-UPDATE-1: a server started on its own copy of Compose, which is then changed below it.
+async function startOnCopy(t, { checkout = false } = {}) {
+  const tmp = mkdtempSync(join(tmpdir(), 'compose-mcp-updated-'));
+  const tree = join(tmp, 'compose');
+  const project = join(tmp, 'project');
+  // The parts of the package the server reads, with the contracts the package ships from docs/.
+  const contracts = composePkg.files.filter((name) => name.startsWith('docs/'));
+  for (const name of ['package.json', 'server', 'lib', 'contracts', ...contracts]) cpSync(join(composeRoot, name), join(tree, name), { recursive: true });
+  symlinkSync(join(composeRoot, 'node_modules'), join(tree, 'node_modules'), 'dir');
+  mkdirSync(join(project, '.compose'), { recursive: true });
+  writeFileSync(join(project, '.compose', 'compose.json'), '{"version":2,"workspaceId":"updated-test","capabilities":{"stratum":false}}');
+  const git = (...args) => execFileSync('git', ['-C', tree, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...args], { encoding: 'utf8' }).trim();
+  if (checkout) {
+    writeFileSync(join(tree, '.gitignore'), 'node_modules\n');
+    git('init', '-q');
+    git('add', '-A');
+    git('commit', '-qm', 'start');
+  }
+
+  const child = spawn(process.execPath, [join(tree, 'server', 'compose-mcp.js')], {
+    cwd: project, env: { ...process.env, COMPOSE_TARGET: project }, stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  t.after(() => { child.kill(); rmSync(tmp, { recursive: true, force: true }); });
+  let out = '';
+  let stderr = '';
+  let id = 0;
+  const waiting = new Map();
+  child.stderr.on('data', (d) => { stderr += d; });
+  child.on('exit', (code) => { for (const done of waiting.values()) done({ isError: true, content: [{ type: 'text', text: `server exited ${code}: ${stderr}` }] }); });
+  child.stdout.on('data', (d) => {
+    out += d;
+    for (let end = out.indexOf('\n'); end >= 0; end = out.indexOf('\n')) {
+      const message = JSON.parse(out.slice(0, end));
+      out = out.slice(end + 1);
+      waiting.get(message.id)?.(message.result);
+    }
+  });
+  const send = (method, params) => new Promise((done) => {
+    waiting.set(++id, done);
+    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
+  });
+  await send('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '0' } });
+  const call = (name, args = {}) => send('tools/call', { name, arguments: args });
+  return { tree, project, git, call, stderr: () => stderr };
+}
+
+test('compose-mcp: after the checkout moves to another commit, a tool call says so and does not run', { timeout: 60_000 }, async (t) => {
+  const { tree, project, git, call } = await startOnCopy(t, { checkout: true });
+  assert.ok(!(await call('get_phase_summary')).isError);
+  const before = git('rev-parse', '--short=7', 'HEAD');
+  git('commit', '-qm', 'update', '--allow-empty');
+  const after = git('rev-parse', '--short=7', 'HEAD');
+
+  const answer = await call('scaffold_feature', { featureCode: 'FEAT-1' });
+  const { version } = JSON.parse(readFileSync(join(tree, 'package.json'), 'utf8'));
+  assert.equal(answer.isError, true);
+  assert.equal(answer.content[0].text, `Compose was updated from ${version} (${before}) to ${version} (${after}) while this connection was open. ` +
+    'Reconnect the Compose MCP server (restart your agent session or reconnect the server) and call again.');
+  assert.equal(existsSync(join(project, 'docs', 'features', 'FEAT-1')), false, 'the tool must not run');
+});
+
+test('compose-mcp: a version source that cannot be read is warned about and the call runs', { timeout: 60_000 }, async (t) => {
+  const { tree, call, stderr } = await startOnCopy(t);
+  assert.ok(!(await call('get_phase_summary')).isError);
+  chmodSync(join(tree, 'package.json'), 0o000);
+  t.after(() => { if (existsSync(join(tree, 'package.json'))) chmodSync(join(tree, 'package.json'), 0o644); });
+
+  assert.ok(!(await call('get_phase_summary')).isError);
+  assert.ok(!(await call('get_phase_summary')).isError);
+  assert.equal(stderr().match(/WARNING: the check for an update could not read its source.*EACCES/g)?.length, 1, stderr());
 });

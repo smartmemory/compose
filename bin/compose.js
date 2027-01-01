@@ -914,6 +914,7 @@ async function runUpdate(flags) {
 
   console.log('')
   console.log(`compose updated to v${getPkgVersion()}${style === 'git' ? ` @ ${getGitSha(root) || '?'}` : ''}`)
+  console.log('Agent sessions already connected to Compose must reconnect its MCP server (or be restarted).')
   return cwd
 }
 

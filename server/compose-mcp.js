@@ -25,6 +25,7 @@
  */
 
 import { COMPOSE_VERSION } from '../lib/compose-version.js';
+import { watchReplaced } from '../lib/release-identity.js';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
@@ -145,8 +146,20 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
   return { tools: toWire(tools) };
 });
 
+// Tools load parts of Compose late. After an update those no longer fit what is already in memory, so nothing runs.
+const replacedBelow = watchReplaced();
+function updatedText({ from, to }) {
+  const name = (it) => (from.version === to.version && it.commit ? `${it.version} (${it.commit.slice(0, 7)})` : it.version);
+  const what = name(from) === name(to) ? `at ${name(to)}` : `from ${name(from)} to ${name(to)}`;
+  return `Compose was updated ${what} while this connection was open. Reconnect the Compose MCP server ` +
+    '(restart your agent session or reconnect the server) and call again.';
+}
+
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const { name, arguments: args = {} } = request.params;
+
+  const replaced = replacedBelow();
+  if (replaced) return { content: [{ type: 'text', text: updatedText(replaced) }], isError: true };
 
   const WORKSPACE_EXEMPT = new Set(['set_workspace', 'get_workspace']);
 
