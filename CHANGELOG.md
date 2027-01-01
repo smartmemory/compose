@@ -4,6 +4,8 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 ## [Unreleased]
 
+- Fixed · A click or tap outside a right-hand panel closes it, in every room: the item and idea panels, Map block and feature, unit record, Day, process details, inbox, colleague, and Monitor's evidence and drawers. A click on another row opens that record at once. Marking text, a menu or dialog on top, and typed text that is not sent yet keep the panel open. Back, Escape and the close button work as before.
+
 - Planning · The [V2.2 usability sequence](docs/features/COMP-UX-DOGFOOD-1/plan.md#approved-order-of-ux-work) covers eight user questions. The first Lite build can proceed separately while V2.1 ships.
 
 - Planning · [Design Studio Lite](docs/features/COMP-DESIGN-STUDIO-LITE/plan.md) opens V2.2 with a review of release readiness and the universal work inspector. V2.1 scope stays unchanged.
