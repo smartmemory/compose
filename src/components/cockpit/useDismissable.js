@@ -1,19 +1,30 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 
-// What is open right now, oldest first. One click closes the newest only, as one Escape does.
+// What is open right now, oldest first. A click is for what lies on top; panels that stand side by side close together.
 const layers = [];
 
 /** Keep `rootRef` in the order of open things while `open`; the returned ref holds its entry. */
-function useLayer(open, rootRef) {
+function useLayer(open, rootRef, popover = false) {
   const entry = useRef(null);
   useEffect(() => {
     if (!open) return undefined;
-    const layer = { rootRef };
+    const layer = { rootRef, popover };
     entry.current = layer;
     layers.push(layer);
     return () => { layers.splice(layers.indexOf(layer), 1); entry.current = null; };
-  }, [open, rootRef]);
+  }, [open, rootRef, popover]);
   return entry;
+}
+
+/** Does something opened after this layer lie over it: a popover, a modal drawer, a panel on the same spot? */
+function isBelow(layer) {
+  const box = layer.rootRef.current.getBoundingClientRect();
+  return layers.slice(layers.indexOf(layer) + 1).some(({ rootRef, popover }) => {
+    const top = rootRef.current;
+    if (popover || top?.tagName === 'DIALOG') return true;
+    const other = top?.getBoundingClientRect();
+    return Boolean(other) && other.left < box.right && other.right > box.left && other.top < box.bottom && other.bottom > box.top;
+  });
 }
 
 /**
@@ -21,7 +32,7 @@ function useLayer(open, rootRef) {
  * inside it first puts focus on its button (the first one in the root), so focus does not fall to the page with the popover.
  */
 export default function useDismissable(open, rootRef, onClose, { returnFocus = false } = {}) {
-  useLayer(open, rootRef);
+  useLayer(open, rootRef, true);
   useEffect(() => {
     if (!open) return undefined;
     const onDown = (e) => { if (!rootRef.current?.contains(e.target)) onClose(); };
@@ -67,7 +78,10 @@ const isText = (el) => el.isContentEditable || el.tagName === 'TEXTAREA'
 const isFilter = (el) => /^(search|find|filter)\b/i.test(el.getAttribute('aria-label') || el.getAttribute('placeholder') || '');
 const textOf = (el) => (el.isContentEditable ? el.textContent : el.value) ?? '';
 
-/** Follow what is typed into the panel's text fields. `some()` says whether any of it is still there, not sent or saved. */
+/**
+ * Follow what is typed into the panel's text fields. A field that stays on screen after saving names its saved value in
+ * `data-saved`. `some()` says whether any of it is still there, not sent or saved.
+ */
 function followDrafts(rootRef) {
   const before = new Map();
   const typed = new Set();
@@ -78,7 +92,7 @@ function followDrafts(rootRef) {
   document.addEventListener('focusin', onFocus, true);
   document.addEventListener('input', onInput, true);
   return {
-    some: () => [...typed].some((el) => el.isConnected && textOf(el).trim() && textOf(el) !== before.get(el)),
+    some: () => [...typed].some((el) => el.isConnected && textOf(el).trim() && textOf(el) !== (el.dataset.saved ?? before.get(el))),
     stop: () => {
       document.removeEventListener('focusin', onFocus, true);
       document.removeEventListener('input', onInput, true);
@@ -108,7 +122,7 @@ export function usePanelDismiss(open, onClose, { ref, subject, hold } = {}) {
     let press = null;
     let timer = null;
     const onDown = (e) => {
-      const on = e.button === 0 && layers.at(-1) === layer.current && isOutside(root, e) && !isCovered(root);
+      const on = e.button === 0 && !isBelow(layer.current) && isOutside(root, e) && !isCovered(root);
       press = on ? { x: e.clientX, y: e.clientY, subject: now.current.subject } : null;
     };
     const onClick = (e) => {

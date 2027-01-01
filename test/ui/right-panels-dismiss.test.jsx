@@ -85,6 +85,17 @@ it('a typed text keeps the panel, a search text and a sent text do not', async (
   expect(reply.isConnected).toBe(false);
 });
 
+it('a field that saved its text and stays on screen does not keep the panel', async () => {
+  const group = (saved) => <Room><input aria-label="Group" data-saved={saved} defaultValue="" /></Room>;
+  const { rerender } = render(group(''));
+  fireEvent.input(screen.getByLabelText('Group'), { target: { value: 'Exports' } });
+  await click(screen.getByText('Page'));
+  expect(screen.getByText('Record one')).toBeTruthy();
+  rerender(group('Exports'));
+  await click(screen.getByText('Page'));
+  expect(screen.queryByText('Record one')).toBeNull();
+});
+
 it('a dialog on top of the panel takes the click', async () => {
   const { rerender } = render(<Room><div role="dialog" aria-label="Confirm">Sure?</div></Room>);
   await click(screen.getByText('Page'));
@@ -92,6 +103,20 @@ it('a dialog on top of the panel takes the click', async () => {
   rerender(<Room />);
   await click(screen.getByText('Page'));
   expect(screen.queryByText('Record one')).toBeNull();
+});
+
+it('panels side by side close together, a panel lying over another closes first', async () => {
+  const under = vi.fn(), over = vi.fn();
+  render(<><p>Page</p><UnitRecordPanel id="UNDER" onClose={under} /><UnitRecordPanel id="OVER" onClose={over} /></>);
+  const [below, above] = screen.getAllByTestId('unit-record-panel');
+  const at = (el, left, right) => { el.getBoundingClientRect = () => ({ left, right, top: 0, bottom: 800 }); };
+  at(below, 600, 1000);
+  at(above, 700, 1100);
+  await click(screen.getByText('Page'));
+  expect([under, over].map((f) => f.mock.calls.length)).toEqual([0, 1]);
+  at(above, 1000, 1400);
+  await click(screen.getByText('Page'));
+  expect([under, over].map((f) => f.mock.calls.length)).toEqual([1, 2]);
 });
 
 it('a modal drawer closes on its backdrop, not when text is marked inside it', async () => {
