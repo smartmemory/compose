@@ -74,7 +74,7 @@ export function usePreview({ workspace, mockup, revision, visit, onMessage }) {
       }
       if (message.type === 'ready') {
         const offer = await question(message.frame, 'state');
-        if (offer?.declared) setPageOffer({ frame: message.frame, scenes: offer.scenes });
+        if (offer?.declared) setPageOffer({ frame: message.frame, scenes: offer.scenes, scenesLeft: offer.scenesLeft });
       }
       listener.current?.(message);
     }

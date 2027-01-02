@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import express from 'express';
 import { mark, observationProject, TOKEN } from '../helpers/observation-project.js';
 import { appendRow, openRow } from '../../lib/research-record.js';
+import { readMessage } from '../../lib/design-review/messages.js';
 import { attachDesignReview } from '../../server/design-review/routes.js';
 
 const page = (words) => `<!doctype html><title>Made up</title><main><p>${words}</p></main>`;
@@ -62,7 +63,7 @@ test('a later revision, scene list or note leaves the earlier revision and its n
   const note = (await post({ action: 'note', mockup: id, revision: old, scene: reading, state, text: 'this is where I got lost',
     element: { frame: '', path: 'main > p', label: 'first', tag: 'p' } })).body.id;
   const before = (await call(`/return?id=${note}`)).body;
-  assert.deepEqual(before.row.notKept, ['release', 'inspector']);
+  assert.deepEqual([before.row.notKept, before.row.cut], [['release', 'inspector'], []]);
 
   const next = { mockup: id, after: old, title: null, mark: mark() };
   assert.equal((await bring(page('second'), next)).status, 200);
@@ -129,4 +130,29 @@ test('a note and a design choice keep the scene they were written about, also wh
     assert.equal(never.status, 409, 'a scene this revision never had');
     assert.match(never.body.error, /^This scene was never named like this\./);
   }
+});
+
+test('what a page tells beyond the limits is named, and a note keeps that it was cut', async (t) => {
+  const read = (more) => readMessage({ compose: 'design-review', view: 'v', ...more }, { view: 'v', frame: '' });
+  const many = (count, make) => Array.from({ length: count }, (_, n) => make(n));
+  const filters = (count) => Object.fromEntries(many(count, (n) => ['f' + n, 'on']));
+  const scenes = (count) => many(count, (n) => ({ id: 's' + n, label: 'Scene', kind: 'example' }));
+  const answer = (more) => read({ type: 'answer', ask: 'a', ...more });
+  const whole = answer({ scenes: scenes(40), scene: 's1', state: { project: 'x'.repeat(300), filters: filters(20), selected: null } });
+  assert.deepEqual([whole.scenes.length, whole.scenesLeft, whole.cut], [40, 0, []]);
+  const cut = answer({ scenes: [...scenes(41), { id: 'nameless' }], scene: 'x'.repeat(81), state: { project: 'x'.repeat(301), filters: filters(21), selected: 7, inspector: '' } });
+  assert.deepEqual([cut.scenes.length, cut.scenesLeft, cut.cut], [40, 2, ['scene', 'project', 'filters', 'selected']]);
+  assert.deepEqual(answer({ state: { filters: { on: true } } }).cut, ['filters']);
+  const control = (count, total) => read({ type: 'picked', element: { path: 'p', label: 'l', tag: 'select' },
+    control: { path: 'p', value: '0', total, options: many(count, (n) => ({ value: String(n), label: 'Hour' })) } }).control;
+  assert.deepEqual([control(40, 40).left, control(41, 41).left, control(40, 90).left], [0, 1, 50]);
+
+  const { post, bring, library, call } = await open(t);
+  const { id } = (await bring(page('first'))).body;
+  const revision = (await library()).mockups[0].revisions[0].hash;
+  await post({ action: 'scenes', mockup: id, revision, scenes: [reading], left: 1 });
+  assert.equal((await library()).mockups[0].revisions[0].scenesLeft, 1);
+  const note = (await post({ action: 'note', mockup: id, revision, state: cut.state, cut: cut.cut, text: 'x' })).body.id;
+  const { row } = (await call(`/return?id=${note}`)).body;
+  assert.deepEqual([Object.keys(row.state.filters).length, row.cut, row.notKept], [20, cut.cut, ['release']]);
 });

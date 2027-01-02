@@ -3,14 +3,17 @@ import React, { useId, useState } from 'react';
 import { button, field, Form } from '../components/shared/RecordDiscussions.jsx';
 import { ROUTE, sceneWords, useHeld } from './Notes.jsx';
 
-export function SceneBar({ scenes, scene, known, busy, onShow }) {
+const shortened = (left, one, more) => `${left} more ${left === 1 ? one : more}`;
+
+export function SceneBar({ scenes, left, scene, known, busy, onShow }) {
   const at = useId();
-  if (!scenes.length) return <p className="basis-full text-muted-foreground">No scenes are named for this revision.</p>;
-  return <label htmlFor={at} className="block min-w-0 max-w-full">Scene
+  const cut = left > 0 && <p className="basis-full text-muted-foreground" data-scenes-left>{shortened(left, 'scene', 'scenes')} of this mockup cannot be listed here. Compose takes up to 40.</p>;
+  if (!scenes.length) return <>{cut}<p className="basis-full text-muted-foreground">No scenes are named for this revision.</p></>;
+  return <>{cut}<label htmlFor={at} className="block min-w-0 max-w-full">Scene
       <select id={at} className={field} disabled={busy} value={scene?.id ?? ''} onChange={(event) => onShow(scenes.find((row) => row.id === event.target.value))}>
         {!scene && <option value="">{known ? 'The mockup shows none of these' : 'Reading the mockup…'}</option>}
         {scenes.map((row) => <option key={row.id} value={row.id}>{sceneWords(row)}</option>)}
-      </select></label>;
+      </select></label></>;
 }
 
 /** The names come from the control. Whether a scene is a dated reading or an example only a person knows. */
@@ -21,8 +24,9 @@ export function SceneForm({ mockup, revision, control, held, read, onClose }) {
   const set = (index, more) => setRows((was) => was.map((row, n) => (n === index ? { ...row, ...more } : row)));
   const scenes = () => rows.map((row, index) => ({ id: `scene-${index + 1}`, label: row.label, kind: row.kind, time: row.kind === 'reading' ? row.time : null,
     control: { frame: control.frame, path: control.path, value: row.value } }));
-  return <Form label="Scenes" submit="Save scenes" names={[]} read={read} route={ROUTE} onClose={onClose} make={() => ({ action: 'scenes', mockup, revision, scenes: scenes() })}
+  return <Form label="Scenes" submit="Save scenes" names={[]} read={read} route={ROUTE} onClose={onClose} make={() => ({ action: 'scenes', mockup, revision, scenes: scenes(), left: control.left })}
     before={(busy) => <fieldset disabled={busy} className="space-y-3"><legend>This control has {rows.length} scenes. Say for each what it shows.</legend>
+      {control.left > 0 && <p role="note" data-left>{shortened(control.left, 'entry', 'entries')} of this list cannot be named here. Compose takes up to 40, each with a name.</p>}
       {rows.map((row, index) => <div key={row.value} className="space-y-1">
         <label className="block" htmlFor={at + index}>{row.label}
           <select id={at + index} required className={field} value={row.kind} onChange={(event) => set(index, { kind: event.target.value })}>

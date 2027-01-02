@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { usePanelDismiss } from '../components/cockpit/useDismissable.js';
 import { button, signed } from '../components/shared/RecordDiscussions.jsx';
 import { ChoiceForm, ChoiceList, NoteForm, NoteList } from './Notes.jsx';
-import { returnTo } from './returnTo.js';
+import { cutWords, returnTo } from './returnTo.js';
 import { PickHelp, SceneBar, SceneForm } from './Scenes.jsx';
 import { usePreview } from './usePreview.js';
 
@@ -13,7 +13,7 @@ const sentence = (names) => new Intl.ListFormat('en').format(names);
 
 /** What the mockup shows right now: read from its control, or from the page itself when it declares its state. */
 function useShown({ question, pageOffer, view }, scenes) {
-  const [shown, setShown] = useState({ scene: null, state: null, known: false });
+  const [shown, setShown] = useState({ scene: null, state: null, cut: [], known: false });
   const controls = scenes[0]?.control ?? null;
   const latest = useRef(0);
   const look = useCallback(async () => {
@@ -21,11 +21,14 @@ function useShown({ question, pageOffer, view }, scenes) {
     const offer = pageOffer && await question(pageOffer.frame, 'state');
     const seen = controls ? await question(controls.frame, 'look', { path: controls.path }) : null;
     const scene = controls ? seen?.ok && scenes.find((row) => row.control.value === seen.value) : scenes.find((row) => row.id === offer?.scene);
-    const next = { scene: scene || null, state: offer?.state ?? null, known: true };
+    // The mockup shows a scene, and it is none of those in the list: the 41st one, or one nobody named.
+    const unlisted = !scene && (controls || offer?.scene);
+    const cut = [...new Set([...(unlisted ? ['scene'] : []), ...(offer?.cut ?? [])])];
+    const next = { scene: scene || null, state: offer?.state ?? null, cut, known: true };
     if (turn === latest.current) setShown(next); // a late answer never replaces a newer one
     return next;
   }, [question, pageOffer, controls, scenes]);
-  useEffect(() => { latest.current += 1; setShown({ scene: null, state: null, known: false }); if (view) look(); }, [view, look]);
+  useEffect(() => { latest.current += 1; setShown({ scene: null, state: null, cut: [], known: false }); if (view) look(); }, [view, look]);
   return [shown, look];
 }
 
@@ -63,6 +66,7 @@ function Returned({ row, result, error }) {
     {!result && !error && <p>Going back to it…</p>}
     {result?.back.length > 0 && <p>Back as it was: {sentence(result.back)}.</p>}
     {result?.lost.length > 0 && <p data-lost>Could not be brought back: {sentence(result.lost)}.</p>}
+    {row.cut.length > 0 && <div data-cut>{cutWords(row).map((words) => <p key={words}>{words}</p>)}</div>}
     {row.notKept.length > 0 && <p data-not-kept>Never known, because the mockup did not tell it: {sentence(row.notKept.map((name) => (name === 'selected' ? 'selected item' : name)))}.</p>}
   </div>;
 }
@@ -95,6 +99,7 @@ export default function Pane({ workspace, mockup, revision, number, notes, choic
   const [saved, setSaved] = useState(null);
   const preview = usePreview({ workspace, mockup: mockup.id, revision: revision.hash, visit, onMessage: (message) => handler.current(message) });
   const scenes = revision.scenes.length ? revision.scenes : preview.pageOffer?.scenes ?? revision.scenes;
+  const scenesLeft = revision.scenes.length ? revision.scenesLeft : preview.pageOffer?.scenesLeft ?? 0;
   const [shown, look] = useShown(preview, scenes);
   const result = useReturn(row, preview, look);
   const { picking, turn, arrived } = usePicking(preview);
@@ -118,7 +123,7 @@ export default function Pane({ workspace, mockup, revision, number, notes, choic
     }
     turn(null);
     const now = await look();
-    setForm({ kind: 'note', place: { scene: now.scene, state: now.state, element: message.element } });
+    setForm({ kind: 'note', place: { scene: now.scene, state: now.state, cut: now.cut, element: message.element } });
   };
 
   async function show(scene) {
@@ -136,9 +141,9 @@ export default function Pane({ workspace, mockup, revision, number, notes, choic
       {revision.outside > 0 && <p className="text-muted-foreground">It names {revision.outside} {revision.outside === 1 ? 'address' : 'addresses'} on the network. The preview loads none, so parts can be missing.</p>}</header>
     <Returned row={row} result={result} error={preview.error} />
     <div className="flex flex-wrap items-end gap-2">
-      <SceneBar scenes={scenes} scene={shown.scene} known={shown.known} busy={!preview.view || (!!row && !result)} onShow={show} />
+      <SceneBar scenes={scenes} left={scenesLeft} scene={shown.scene} known={shown.known} busy={!preview.view || (!!row && !result)} onShow={show} />
       <button ref={pin} type="button" className={button} disabled={!preview.view} onClick={() => start('note')}>Pin a note</button>
-      <button type="button" className={button} disabled={!preview.view} onClick={async () => { start(null); const now = await look(); setForm({ kind: 'choice', place: { scene: now.scene, state: now.state, element: null } }); }}>Choose this design</button>
+      <button type="button" className={button} disabled={!preview.view} onClick={async () => { start(null); const now = await look(); setForm({ kind: 'choice', place: { scene: now.scene, state: now.state, cut: now.cut, element: null } }); }}>Choose this design</button>
       {!preview.pageOffer?.scenes.length && <button type="button" className={button} disabled={!preview.view} onClick={() => start('scenes')}>{scenes.length ? 'Name the scenes again' : 'Name its scenes'}</button>}
     </div>
     {shown.scene?.kind === 'example' && <p role="note" className="rounded border border-amber-600 px-2 py-1" data-example>Example scenario. What you see is made up.</p>}

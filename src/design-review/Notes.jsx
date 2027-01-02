@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { button, Form, signed } from '../components/shared/RecordDiscussions.jsx';
 import { newMark } from '../lib/newMark.js';
 import { linkTo } from './address.js';
-import { PARTS } from './returnTo.js';
+import { cutWords, PARTS } from './returnTo.js';
 
 export const ROUTE = '/api/design-review';
 const FIELDS = {
@@ -21,14 +21,15 @@ export function sceneWords(scene) {
 
 /** What the person is about to keep. A part the page does not give is named here, before it is saved. */
 export function PlaceKept({ place }) {
-  const missing = Object.keys(PARTS).filter((name) => place.state?.[name] === null || place.state?.[name] === undefined);
+  const missing = Object.keys(PARTS).filter((name) => (place.state?.[name] === null || place.state?.[name] === undefined) && !place.cut.includes(name));
   return <div className="text-muted-foreground" data-kept>
     <p>{sceneWords(place.scene)}{place.element && <> · at “{place.element.label}”</>}</p>
+    {cutWords(place).map((words) => <p key={words}>{words}</p>)}
     {missing.length > 0 && <p>This mockup does not tell Compose its {list(missing.map((name) => PARTS[name]))}, so a link cannot bring {missing.length > 1 ? 'them' : 'it'} back.</p>}
   </div>;
 }
 
-const body = ({ mockup, revision, place }) => ({ mockup, revision, scene: place.scene, element: place.element, state: place.state });
+const body = ({ mockup, revision, place }) => ({ mockup, revision, scene: place.scene, element: place.element, state: place.state, cut: place.cut });
 
 /** Tells the page through `held` that a form has something chosen or ticked and not saved. Typed text the page sees itself. */
 export function useHeld(held, unsaved) {

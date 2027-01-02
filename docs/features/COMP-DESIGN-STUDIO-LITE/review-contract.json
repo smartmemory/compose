@@ -13,35 +13,36 @@
   "records": {
     "mockup": { "id": "string", "feature": "string", "title": "string", "revisions": ["revision, the oldest first"] },
     "revision": { "hash": "string", "successorOf": "hash | null (the first)", "file": "string", "bytes": "number",
-      "outside": "number of addresses on the network the page names, which the preview does not load", "scenes": ["scene"], "by": "string", "at": "ISO time" },
+      "outside": "number of addresses on the network the page names, which the preview does not load", "scenes": ["scene"], "scenesLeft": "how many scenes or entries of the control are not in that list", "by": "string", "at": "ISO time" },
     "scene": { "id": "string", "label": "string", "kind": "reading | example", "time": "string as the reviewer or the page wrote it | null; required for a reading",
       "control": "{ frame, path, value } the control of the page that shows it | null when the page declares its scenes itself" },
     "element": { "frame": "position of the nested page, '' for the page itself, '0' or '0.1' for nested ones", "path": "CSS path", "label": "string", "tag": "string" },
     "state": { "project": "string | null", "release": "string | null", "filters": "{ name: value } | null", "selected": "string | null", "inspector": "string | null",
       "meaning": "What the mockup shows, in the mockup's own names. It is not the state of Compose." },
-    "note": { "id": "string", "mockup": "id", "revision": "hash", "scene": "a copy of the scene as it was | null", "element": "element | null", "state": "state | null",
-      "notKept": ["the parts the page did not give, worked out by the server"], "text": "string", "by": "string", "at": "ISO time" },
-    "choice": { "id": "string", "mockup": "id", "revision": "hash", "scene": "scene | null", "element": "element | null", "state": "state | null", "notKept": ["string"],
+    "note": { "id": "string", "mockup": "id", "revision": "hash", "scene": "the scene as it was when the form was opened, also when it was named anew meanwhile | null", "element": "element | null", "state": "state | null",
+      "cut": ["scene or a part of the state the page told and the note could not keep whole; empty in older notes"], "notKept": ["the parts the page did not give, worked out by the server"], "text": "string", "by": "string", "at": "ISO time" },
+    "choice": { "id": "string", "mockup": "id", "revision": "hash", "scene": "scene | null", "element": "element | null", "state": "state | null", "cut": ["string"], "notKept": ["string"],
       "reason": "string", "openNotes": ["id of a note on this revision"], "unresolved": "string | null", "grants": "always an empty list: no right to build, merge or release", "by": "string", "at": "ISO time" }
   },
   "storage": {
     "records": "<project>/.compose/data/records.json",
     "pages": "<project>/.compose/data/design-review/<hash>.html, in a folder that git ignores. A file is created once and never replaced.",
-    "limit": "1,000,000 bytes for one page"
+    "limit": "1,000,000 bytes for one page",
+    "listLimits": "40 scenes, 40 entries of a control, 20 filters. What is left out is counted or named (scenesLeft, cut), never dropped without a word"
   },
   "routes": {
     "GET /api/design-review?feature=": "{ feature, known, mockups, notes, choices }",
     "GET /api/design-review": "{ features: [{ feature, mockups, notes }] }",
     "GET /api/design-review/page?mockup=&revision=": "{ revision, view, document }, the page in its sandbox",
     "GET /api/design-review/return?id=": "{ kind: note | choice, feature, known, mockup, row, page: kept | missing | changed }",
-    "POST /api/design-review": "one of actions, with a mark (uuid); the same mark sent again saves once",
+    "POST /api/design-review": "one of actions, with a mark (uuid); the same mark sent again saves once, and with another page it is refused",
     "refusals": "400 what was sent, 404 not in this project (also the id of another project), 409 another project is open or the library changed, 410 the kept page is gone or differs. Absent with remote access."
   },
   "actions": {
     "import": { "feature": "string", "mockup": "id | null for a new one", "after": "the last revision the page saw | null", "title": "string, for a new one", "file": "string", "html": "string" },
-    "scenes": { "mockup": "id", "revision": "hash", "scenes": ["scene"] },
-    "note": { "mockup": "id", "revision": "hash", "scene": "scene as shown | null", "element": "element | null", "state": "state | null", "text": "string" },
-    "choose": { "mockup": "id", "revision": "hash", "scene": "scene as shown | null", "element": "element | null", "state": "state | null", "reason": "string", "openNotes": ["id"], "unresolved": "string | null" }
+    "scenes": { "mockup": "id", "revision": "hash", "scenes": ["scene"], "left": "number that could not be listed" },
+    "note": { "mockup": "id", "revision": "hash", "scene": "scene as shown | null", "element": "element | null", "state": "state | null", "cut": ["string"], "text": "string" },
+    "choose": { "mockup": "id", "revision": "hash", "scene": "scene as shown | null", "element": "element | null", "state": "state | null", "cut": ["string"], "reason": "string", "openNotes": ["id"], "unresolved": "string | null" }
   },
   "messages": {
     "envelope": { "compose": "design-review", "view": "<revision>:<uuid> of this one preview", "type": "string" },
