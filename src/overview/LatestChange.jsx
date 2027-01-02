@@ -7,6 +7,7 @@ import { noRoadmapYet, NO_CHANGES_YET } from '../lib/roadmapStart.js';
 import { RULE, changesIn, latestChange, when } from '../components/roadmap/reader/latestChange.js';
 import { openHistory } from '../components/roadmap/reader/historyLinks.js';
 import { useHistory } from '../components/roadmap/reader/useHistory.js';
+import { linkWords } from '../lib/markdownPlain.js';
 import { pushUrl } from './place.js';
 import './latest-change.css';
 
@@ -57,9 +58,9 @@ export function LatestChange({ roadmap, workspaceId, onNavigate }) {
         >
           <time dateTime={change.ts}>{when(change.ts)}</time>
           <span>
-            <strong>{change.title}</strong>
-            <span>{change.sentence}</span>
-            {others.length > 0 && <small>Same step also changed: {others.join(', ')}</small>}
+            <strong>{linkWords(change.title)}</strong>
+            <span>{linkWords(change.sentence)}</span>
+            {others.length > 0 && <small>Same step also changed: {others.map(linkWords).join(', ')}</small>}
             {change.waiting > 0 && <small>{change.waiting} open {change.waiting === 1 ? 'item needs' : 'items need'} it first</small>}
           </span>
           <span className="latestOpen">Open in History <ArrowRight /></span>

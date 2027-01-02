@@ -4,6 +4,7 @@ import { FeatureFeedback } from '../../cockpit/process/ProductFeedback.jsx';
 import { FactorSummary } from './PlanningFactors.jsx';
 import { FeatureOrigin } from './ResearchDrafts.jsx';
 import { isRemoteMode } from '../../../lib/wsUrl.js';
+import { linkWords } from '../../../lib/markdownPlain.js';
 // The open feature is independent of the path target, so a prerequisite can be inspected in place.
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Assignments, Conditions } from './Portfolio.jsx';
@@ -104,7 +105,7 @@ export function Feature({ workspace, data, go, refresh, tab, index, selected: ro
         <b>{row.id}</b>
         <Status value={shownOf(row)} id={row.id} />
       </div>
-      <h2>{row.title}</h2>
+      <h2>{linkWords(row.title)}</h2>
       {row.class && <small>Work class · {label(row.class)}</small>}
       {review}
       {row.promotedFrom && <small>From Ideabox · {row.ownershipHold
@@ -142,7 +143,7 @@ export function Feature({ workspace, data, go, refresh, tab, index, selected: ro
 
       {block && (
         <button onClick={() => go({ tab: 'map', group: block.id, q: '', status: '', page: '', target: '' })}>
-          ‹ {block.title}
+          ‹ {linkWords(block.title)}
         </button>
       )}
       <div className="rr-line">
@@ -213,7 +214,7 @@ export function Feature({ workspace, data, go, refresh, tab, index, selected: ro
             )}{' '}
             · {statusWord(t.status)}
             <br />
-            {t.title}
+            {linkWords(t.title)}
             <small>{t.source?.file}</small>
           </p>
         ))}
@@ -246,7 +247,7 @@ function Relations({ title, ids, index, open }) {
       </small>
       {ids.map((id) =>
         index.byId.has(id) ? (
-          <button key={id} title={index.byId.get(id).title} onClick={() => open(id)}>
+          <button key={id} title={linkWords(index.byId.get(id).title)} onClick={() => open(id)}>
             {id}
           </button>
         ) : (

@@ -33,6 +33,7 @@ import { LIFECYCLE_PHASE_LABELS, GATE_STEP_LABELS, gateLabel } from '../constant
 import StatusBadge from './StatusBadge.jsx';
 import { useRoadmapFind, LEVEL_WORD, pathLine } from '@/lib/roadmapFind.js';
 import { notLoadedWords } from '@/lib/sourceWords.js';
+import { linkWords } from '@/lib/markdownPlain.js';
 import { subscribeUnitIndex } from '@/lib/useUnitIndex.js';
 import { subscribeOverviewWork, matchWork } from '../../../overview/searchBridge.js';
 import { codeBeside, itemTitle } from '../../../../lib/item-record.js';
@@ -375,9 +376,9 @@ export default function CommandPalette({ workspaceId, recordsReady = true, open,
 
                 {/* Text */}
                 <div className="flex-1 min-w-0">
-                  <div className="text-sm text-foreground truncate">{result.label}</div>
+                  <div className="text-sm text-foreground truncate">{linkWords(result.label)}</div>
                   {result.sub && (
-                    <div className="text-[10px] text-muted-foreground truncate">{result.sub}</div>
+                    <div className="text-[10px] text-muted-foreground truncate">{linkWords(result.sub)}</div>
                   )}
                 </div>
 
