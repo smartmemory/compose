@@ -89,7 +89,7 @@ export function HeldSteps({ data, show, error, workspaceId, initialQuery = '' })
   const visible = rows.filter(({ e, p }) => matches(query, e.name, e.id, p.name, p.id, p.unit, p.text,
     p.decisionNote, p.recorded?.run));
   return <section className="held-step-list" aria-label="Steps across efforts">
-    <p className="muted">Across this project, including efforts that need your decision.</p>
+    <p className="muted">Held steps across this project. Requests to you are under Decisions.</p>
     {error && <p className="caution" role="status">Last known steps. Refresh Monitor to check their current state.</p>}
     {data.heldUnread && <p className="caution">Only some work records could be read.</p>}
     <label className="field"><Search aria-hidden="true" />

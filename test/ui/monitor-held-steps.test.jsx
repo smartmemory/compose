@@ -38,6 +38,12 @@ it('only one step goes directly to the exact attempt, even with a decision on it
   expect(screen.getByRole('status').textContent).toContain('Last known step');
 });
 
+it('the panel says where requests to the person are, and does not call held steps requests', () => {
+  render(<HeldSteps data={data} workspaceId="books" show={() => {}} />);
+  expect(screen.getByText('Held steps across this project. Requests to you are under Decisions.')).toBeTruthy();
+  expect(screen.queryByText(/need your decision/)).toBeNull();
+});
+
 it('finds a held step by reason or effort, then updates the search in place if the reading changes', () => {
   let chosen;
   const view = data => <HeldSteps data={data} workspaceId="books" show={layer => { chosen = layer; }} />;

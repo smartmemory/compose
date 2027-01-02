@@ -4,6 +4,7 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 ## [Unreleased]
 
+- Monitor · The held steps panel no longer says that it includes work that needs your decision. It says that requests to you are under Decisions.
 - Mockups · An open menu or panel of Compose now lies above the bar of a mockup, so every row of the project menu can be clicked.
 - Mockups · A mockup is shown at its full height and the page scrolls, not the frame. The bar, a form and its messages stay in view. Two versions side by side get the height of the taller one. Above 12,000 pixels, and for a page laid out on the window height, the frame still scrolls inside.
 - Mockups · Everything above a mockup now stands in one slim bar, so the mockup fills most of the page. Rare actions are under More. A form opens beside the mockup instead of above it. Two versions side by side share the same bar.
