@@ -4,7 +4,7 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 ## [Unreleased]
 
-- Faster · After a change to a shared roadmap, the next page reads from disk only the records that changed. It read every record of the roadmap again before.
+- Faster · After a change to a shared roadmap, the list of items reads from disk only the records that changed. It read every record of the roadmap again before.
 - Ideas · The page now asks before a reload or a close drops an idea that is not saved yet. The note about a newer draft says it is kept on this page only.
 - Monitor · "Dependency path" is now **Build progress**. Its arrows run from a finished prerequisite toward the step that follows. Steps that share a title, or whose titles only differ far past what a card shows, get a short name such as Integrate or Fix round, with the full title on hover, for screen readers and in the step drawer. The planner, initiative and roadmap views keep their dependency arrows. A line that skips a level now passes between or beside the cards there, in Build progress and in the planner, instead of running behind them.
 - Faster · The first page of a project with a shared roadmap no longer reads every roadmap record from disk again on each visit. Compose keeps its last reading while no file of the roadmap has changed.
