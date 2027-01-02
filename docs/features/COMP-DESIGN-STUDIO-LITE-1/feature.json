@@ -1,10 +1,10 @@
 {
   "code": "COMP-DESIGN-STUDIO-LITE-1",
   "description": "V2.2 · [Build the isolated mockup review loop](docs/features/COMP-DESIGN-STUDIO-LITE/plan.md#first-working-review) in parallel with V2.1 delivery",
-  "status": "PLANNED",
+  "status": "COMPLETE",
   "phase": "COMP-ROOM: Compose room redesigns",
   "created": "2027-01-01",
-  "updated": "2027-01-01",
+  "updated": "2027-01-02",
   "position": 23,
   "parent": "COMP-DESIGN-STUDIO-LITE",
   "tags": [
@@ -18,5 +18,26 @@
       "kind": "related",
       "to_code": "COMP-UX-DOGFOOD-1"
     }
-  ]
+  ],
+  "completions": [
+    {
+      "completion_id": "COMP-DESIGN-STUDIO-LITE-1:fc35bd4b547a16be109e41bebb751a2eb9cb1371",
+      "feature_code": "COMP-DESIGN-STUDIO-LITE-1",
+      "commit_sha": "fc35bd4b547a16be109e41bebb751a2eb9cb1371",
+      "commit_sha_short": "fc35bd4b",
+      "tests_pass": true,
+      "files_changed": [
+        "CHANGELOG.md",
+        "README.md",
+        "compose-mcp/package.json",
+        "compose-mcp/server.json",
+        "docs/install.md",
+        "package.json"
+      ],
+      "recorded_at": "2027-01-02T05:38:28.298Z",
+      "recorded_by": "mcp:agent",
+      "notes": "Delivered in Compose 2.1.2. Owner 2027-01-02 about 12:03, about the Design Studio Lite mockup review: accepted, and we want it out asap"
+    }
+  ],
+  "commit_sha": "fc35bd4b547a16be109e41bebb751a2eb9cb1371"
 }

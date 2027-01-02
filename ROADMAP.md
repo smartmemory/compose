@@ -1967,7 +1967,7 @@ Source: ops `units/COMP-UI-WIRING-AUDIT-1/report-wiring.md` (row numbers `W<n>`)
 | 20 | COMP-SESSION-AUDIT | V2.2 · [Audit agent session monitoring during real use](docs/features/COMP-SESSION-AUDIT/plan.md) | PLANNED |
 | 21 | COMP-UX-DOGFOOD-1 | V2.2 · [Improve existing workflows through everyday use, simplification and first-use validation](docs/features/COMP-UX-DOGFOOD-1/plan.md) | PLANNED |
 | 22 | COMP-DESIGN-STUDIO-LITE | V2.2 · [Design Studio Lite](docs/features/COMP-DESIGN-STUDIO-LITE/plan.md) · Review interactive mockups and hand off accepted revisions | PLANNED |
-| 23 | COMP-DESIGN-STUDIO-LITE-1 | V2.2 · [Build the isolated mockup review loop](docs/features/COMP-DESIGN-STUDIO-LITE/plan.md#first-working-review) in parallel with V2.1 delivery | PLANNED |
+| 23 | COMP-DESIGN-STUDIO-LITE-1 | V2.2 · [Build the isolated mockup review loop](docs/features/COMP-DESIGN-STUDIO-LITE/plan.md#first-working-review) in parallel with V2.1 delivery | COMPLETE |
 
 ---
 
