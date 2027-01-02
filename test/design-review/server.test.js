@@ -112,3 +112,21 @@ test('a retry that brings another page is refused, for a first mockup and for a 
   appendRow(root, 'design-mockup', id, more, { by: 'x', check() {} });
   assert.throws(() => appendRow(root, 'design-mockup', id, { ...more, hash: 'b' }, { by: 'x', check() {} }), /already saved/);
 });
+
+test('a note and a design choice keep the scene they were written about, also when it was named anew meanwhile', async (t) => {
+  const { post, bring, library, call } = await open(t);
+  const { id } = (await bring(page('first'))).body;
+  const revision = (await library()).mockups[0].revisions[0].hash;
+  const name = (scene) => post({ action: 'scenes', mockup: id, revision, scenes: [scene] });
+  await name(reading);
+  await name({ ...reading, label: 'Evening', time: '1 January 2027, 20:00 SGT', control: { ...control, value: '1' } });
+  const about = { mockup: id, revision, scene: reading };
+  for (const sent of [{ action: 'note', text: 'this morning is empty' }, { action: 'choose', reason: 'the morning is calm' }]) {
+    const saved = await post({ ...sent, ...about });
+    assert.equal(saved.status, 200);
+    assert.deepEqual((await call(`/return?id=${saved.body.id}`)).body.row.scene, reading, sent.action);
+    const never = await post({ ...sent, ...about, scene: { ...reading, time: 'some other time' } });
+    assert.equal(never.status, 409, 'a scene this revision never had');
+    assert.match(never.body.error, /^This scene was never named like this\./);
+  }
+});
