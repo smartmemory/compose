@@ -50,7 +50,7 @@ Compose sits above Claude Code, Codex, and Devin rather than in place of them. I
 - **Node.js 24 or newer** covers both programs (`node --version` to check). Compose itself asks for 22.15 or newer. `@smartmemory/stratum`, the engine it runs on, asks for 24 or newer, and on an older Node.js `npm` prints an "unsupported engine" warning for it.
 - **git** (optional to start, needed for `compose hooks install` and for builds to commit their work: run `git init` in a new project first).
 - **Claude Code** (`claude`) for the agent steps. The OpenAI `codex` CLI is only needed for Codex review steps, and a Devin-capable Stratum for Devin agents.
-- Compose 2.1.0 installs Stratum 2.1.0 and its UI 2.0.0 and bundles the 2.0.0 Wiki and Cadence screens. Run `compose init` to register the installed engine's MCP entry point. See the [installation guide](docs/install.md) for details.
+- Compose 2.1.1 installs Stratum 2.1.0 and its UI 2.0.0 and bundles the 2.0.0 Wiki and Cadence screens. Run `compose init` to register the installed engine's MCP entry point. See the [installation guide](docs/install.md) for details.
 
 ### Install
 
