@@ -9,6 +9,7 @@ import { mark, observationProject, TOKEN } from '../helpers/observation-project.
 import { appendRow, openRow } from '../../lib/research-record.js';
 import { readMessage } from '../../lib/design-review/messages.js';
 import { attachDesignReview } from '../../server/design-review/routes.js';
+import { follow, MAX, readHeight, START } from '../../src/design-review/height.js';
 
 const page = (words) => `<!doctype html><title>Made up</title><main><p>${words}</p></main>`;
 const control = { frame: '', path: 'select', value: '0' };
@@ -155,4 +156,46 @@ test('what a page tells beyond the limits is named, and a note keeps that it was
   const note = (await post({ action: 'note', mockup: id, revision, state: cut.state, cut: cut.cut, text: 'x' })).body.id;
   const { row } = (await call(`/return?id=${note}`)).body;
   assert.deepEqual([Object.keys(row.state.filters).length, row.cut, row.notKept], [20, cut.cut, ['release']]);
+});
+
+test('the height a page reports is only a number, from that page, and never above the cap', () => {
+  const from = { view: 'v', frame: '' };
+  const said = (more) => ({ compose: 'design-review', view: 'v', type: 'height', height: 1500, room: 800, low: 1400, ...more });
+  assert.deepEqual(readHeight(said(), from), { height: 1500, room: 800, low: 1400 });
+  for (const height of ['1500', NaN, Infinity, null, undefined, {}, -1]) assert.equal(readHeight(said({ height }), from), null);
+  assert.equal(readHeight(said({ height: 1e300 }), from).height, MAX);
+  assert.equal(readHeight(said(), { view: 'other', frame: '' }), null);
+  assert.equal(readHeight(said(), { view: 'v', frame: '0' }), null, 'a page nested in the mockup');
+  assert.equal(readHeight(said(), { view: 'v', frame: null }), null, 'a window outside the preview');
+});
+
+/** Walks a page to rest: `needs(room)` is how high it is in a frame of that height. Answers the heights its frame had. */
+function walk(needs, { fill = 800, state = START, low = () => 0 } = {}) {
+  const heights = [Math.max(fill, state.want)];
+  for (let turn = 0; turn < 40; turn += 1) {
+    const room = heights.at(-1);
+    const next = follow(state, { height: Math.max(room, needs(room)), room, low: low(room) }, fill);
+    const height = Math.max(fill, next.want);
+    state = next;
+    if (height === room) return { heights, state };
+    heights.push(height);
+  }
+  throw new Error(`no rest: ${heights}`);
+}
+
+test('a frame gets the height of its page, and a page laid out on the window does not grow without end', () => {
+  assert.deepEqual(walk(() => 500).heights, [800], 'short');
+  assert.deepEqual(walk(() => 3000).heights, [800, 808, 3000], 'tall');
+  assert.deepEqual(walk((room) => room).heights, [800], 'exactly the window');
+  assert.deepEqual(walk((room) => room + 16).heights, [800, 808, 800], 'the window and the margins of a page');
+  assert.deepEqual(walk((room) => room + 3000).heights, [800, 808, 800], 'a first part as high as the window, and more below it');
+  assert.equal(walk((room) => 2 * Math.max(room, 1000)).heights.at(-1), 800, 'two parts that are at least as high as the window');
+  assert.equal(walk((room) => Math.max(3000, room + 50)).heights.at(-1), 3000, 'a long page beside a column as high as the window');
+  assert.equal(walk(() => MAX).heights.at(-1), MAX);
+});
+
+test('a page that got shorter gets a shorter frame, down to the window', () => {
+  const tall = walk(() => 3000, { low: () => 2980 }).state;
+  assert.equal(walk(() => 1200, { state: tall, low: () => 1180 }).heights.at(-1), 1200);
+  assert.equal(walk(() => 300, { state: tall, low: () => 280 }).heights.at(-1), 800);
 });

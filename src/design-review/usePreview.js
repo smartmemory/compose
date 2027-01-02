@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { wsFetch } from '../lib/wsFetch.js';
 import { newMark } from '../lib/newMark.js';
 import { readMessage } from '../../lib/design-review/messages.js';
+import { readHeight } from './height.js';
 
 const ROUTE = '/api/design-review';
 
@@ -42,8 +43,8 @@ function useAsk(iframe, view, waiting) {
   }), [iframe, view, waiting]);
 }
 
-/** A new `visit` opens the page afresh. `onMessage` gets what the page says by itself. `pageOffer` is there once a page declares its scenes and state. */
-export function usePreview({ workspace, mockup, revision, visit, onMessage }) {
+/** A new `visit` opens the page afresh. `onMessage` gets what the page says by itself, `onHeight` how high it is. `pageOffer` is there once a page declares its scenes and state. */
+export function usePreview({ workspace, mockup, revision, visit, onMessage, onHeight }) {
   const iframe = useRef(null);
   const waiting = useRef(new Map());
   const listener = useRef(onMessage);
@@ -65,7 +66,10 @@ export function usePreview({ workspace, mockup, revision, visit, onMessage }) {
   useEffect(() => {
     if (!view) return undefined;
     async function hear({ source, data }) {
-      const message = readMessage(data, { view, frame: frameOf(iframe.current?.contentWindow, source) });
+      const from = { view, frame: frameOf(iframe.current?.contentWindow, source) };
+      const height = readHeight(data, from);
+      if (height) return onHeight(height);
+      const message = readMessage(data, from);
       if (!message) return;
       if (message.type === 'answer') {
         const asked = waiting.current.get(message.ask);
@@ -80,7 +84,7 @@ export function usePreview({ workspace, mockup, revision, visit, onMessage }) {
     }
     window.addEventListener('message', hear);
     return () => window.removeEventListener('message', hear);
-  }, [view, question]);
+  }, [view, question, onHeight]);
 
   const focus = useCallback(() => windowAt(iframe.current?.contentWindow, '')?.focus(), []);
   return { iframe, focus, document: shown.document, error: shown.error, view, pageOffer, question };

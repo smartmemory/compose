@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { usePanelDismiss } from '../components/cockpit/useDismissable.js';
 import { button, signed } from '../components/shared/RecordDiscussions.jsx';
 import { act, Item, More } from './Bar.jsx';
+import { useHeight } from './height.js';
 import { ChoiceForm, ChoiceList, NoteForm, NoteList, UnsentWords } from './Notes.jsx';
 import { cutWords, returnTo } from './returnTo.js';
 import { PickHelp, SceneBar, SceneForm } from './Scenes.jsx';
@@ -12,6 +13,8 @@ import { usePreview } from './usePreview.js';
 
 const STOPPED = { link: 'The mockup tried to open a link. A preview cannot leave its frame.', form: 'The mockup tried to send a form. A preview sends nothing.' };
 const SAVED = { note: 'Your note is saved.', choice: 'Your design choice is saved.' };
+/** A mockup can be much higher than the window, so what is said or typed about it stays in view under the bar. */
+const STAYS = ' sticky top-[calc(var(--bar)+0.5rem)] bg-background ';
 const sentence = (names) => new Intl.ListFormat('en').format(names);
 
 /** What the mockup shows right now: read from its control, or from the page itself when it declares its state. */
@@ -95,12 +98,19 @@ function usePicking({ question, view, focus }) {
   return { picking, turn, arrived };
 }
 
-export default function Pane({ workspace, mockup, revision, number, notes, choices, row, at, visit, read, forms: open, bar, menu, beside, onOpen }) {
+export default function Pane({ workspace, mockup, revision, number, notes, choices, row, at, visit, read, forms: open, bar, menu, beside, frames, onOpen }) {
   const handler = useRef(null);
   const [form, setForm] = useState(null);
   const [stopped, setStopped] = useState(null);
   const [saved, setSaved] = useState(null);
-  const preview = usePreview({ workspace, mockup: mockup.id, revision: revision.hash, visit, onMessage: (message) => handler.current(message) });
+  const tall = useRef(null);
+  const page = usePreview({ workspace, mockup: mockup.id, revision: revision.hash, visit, onMessage: (message) => handler.current(message),
+    onHeight: useCallback((said) => tall.current.hear(said), []) });
+  tall.current = useHeight(revision.hash, page.view, frames);
+  // A place is only brought into view once the frame has its height: the page scrolls to it, not the frame.
+  const { question: put } = page;
+  const question = useCallback(async (frame, type, ...more) => { if (type === 'find') await tall.current.settled(); return put(frame, type, ...more); }, [put]);
+  const preview = { ...page, question };
   const scenes = revision.scenes.length ? revision.scenes : preview.pageOffer?.scenes ?? revision.scenes;
   const scenesLeft = revision.scenes.length ? revision.scenesLeft : preview.pageOffer?.scenesLeft ?? 0;
   const [shown, look] = useShown(preview, scenes);
@@ -160,20 +170,22 @@ export default function Pane({ workspace, mockup, revision, number, notes, choic
     {menu && createPortal(rare, menu)}
     <h3 className={'font-medium ' + (beside ? 'lg:sr-only' : 'sr-only')}>Revision {number}</h3>
     <Returned row={row} result={result} error={preview.error} />
-    {picking && <PickHelp what={picking} onStop={() => turn(null)} />}
-    {saved && <Saved what={saved} />}
-    {stopped && <p role="alert">{stopped}</p>}
+    <div className={'z-20 space-y-2 empty:hidden' + STAYS}>
+      {picking && <PickHelp what={picking} onStop={() => turn(null)} />}
+      {saved && <Saved what={saved} />}
+      {stopped && <p role="alert">{stopped}</p>}
+    </div>
     {preview.error && <p role="alert">{preview.error}</p>}
     {/* One mockup keeps its place and has the form at its side. Of two, each has it above. */}
     <div className={'flex flex-col gap-2' + (beside ? '' : ' lg:flex-row-reverse lg:items-start')}>
-    <div ref={forms} className={'empty:hidden' + (beside ? '' : ' lg:w-80 lg:shrink-0')} onInput={changed}>
+    <div ref={forms} className={'z-10 max-h-[calc(100vh-10rem)] overflow-auto empty:hidden' + STAYS + (beside ? '' : ' lg:w-80 lg:shrink-0')} onInput={changed}>
     {form && told && <UnsentWords />}
     {form?.kind === 'note' && <NoteForm target={target} read={read} onClose={close} />}
     {form?.kind === 'choice' && <ChoiceForm target={target} notes={notes} held={held} read={read} onClose={close} />}
     {form?.kind === 'scenes' && <SceneForm mockup={mockup.id} revision={revision.hash} control={form.control} held={held} read={read} onClose={close} />}
     </div>
     {preview.document && <iframe key={preview.view} ref={preview.iframe} title={`${mockup.title}, revision ${number}`} sandbox="allow-scripts" referrerPolicy="no-referrer"
-      srcDoc={preview.document} className="h-[75vh] w-full min-w-0 rounded border border-border bg-white" />}
+      srcDoc={preview.document} style={tall.current.style} className="w-full min-w-0 rounded border border-border bg-white" />}
     </div>
     {choices.length > 0 && <ChoiceList {...{ choices, notes, mockup, at, onOpen }} />}
     <h4 className="font-medium">Notes on revision {number}</h4>

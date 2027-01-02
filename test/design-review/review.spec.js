@@ -66,7 +66,7 @@ async function bring(page, { title, html, submit = 'Save mockup', open = 'Add a 
   await page.getByLabel('One HTML file').setInputFiles({ name: 'mockup.html', mimeType: 'text/html', buffer: Buffer.from(html) });
   if (title) await page.getByLabel('Name of the mockup').fill(title);
   await page.getByRole('button', { name: submit }).click();
-  await expect(page.getByRole('button', { name: submit })).toHaveCount(0);
+  await expect(page.getByLabel('One HTML file')).toHaveCount(0); // the button says “Saving…” long before the form is gone
 }
 
 test('a note leads back to its state after a restart, and a mockup cannot reach Compose or the network', async ({ page }) => {
@@ -317,6 +317,108 @@ test('a note leads back to its state after a restart, and a mockup cannot reach 
   } finally {
     await stopAll(ui?.child);
     outside.close();
+    sandbox.remove();
+  }
+});
+
+/** A page as high as `tall` says. `more` opens something, and a scene can be short again. */
+const tallPage = (tall) => `<!doctype html><title>Tall</title><style>body{margin:0;min-height:100vh}.fill{height:${tall}px;background:linear-gradient(#fff,#9cf)}</style>
+  <select onchange="document.querySelector('.fill').style.height = this.value + 'px'"><option value="${tall}">Long</option><option value="100">Short</option></select>
+  <button onclick="extra.hidden = !extra.hidden">More rows</button><div class="fill"></div><div id="extra" hidden style="height:400px">extra</div><p id="last">The last line</p>`;
+/** Laid out on the window: with the usual margin of a page it is always a little higher than its frame. */
+const WINDOW_HIGH = '<!doctype html><title>Window</title><style>.app{height:100vh;background:#eee}.foot{position:fixed;bottom:0}</style><div class="app"><h1>Window</h1></div><p class="foot">Foot</p>';
+
+test('a mockup is shown at its full height, and the page scrolls instead of the frame', async ({ page }) => {
+  const sandbox = makeSandbox('mockups-height');
+  let ui;
+  try {
+    mkdirSync(join(sandbox.ws, 'docs/features/TALL-1'), { recursive: true });
+    ui = await startServer(sandbox);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${ui.base}/?view=design-review`);
+    await page.getByLabel('Feature', { exact: true }).fill('TALL-1');
+    await page.getByRole('button', { name: 'Open its mockups' }).click();
+    const pane = (number) => page.getByRole('region', { name: `Revision ${number}` });
+    const inside = (number) => pane(number).frameLocator('iframe').frameLocator('iframe');
+    const height = async (number) => (await pane(number).locator('iframe').boundingBox())?.height ?? 0;
+    const scrolls = (number) => inside(number).locator('html').evaluate((html) => html.scrollHeight - html.clientHeight);
+    const bar = page.locator('[data-bar]');
+    /** From the top of the frame to the bottom of the window, with the page at its top. */
+    const room = async (number) => 900 - (await pane(number).locator('iframe').boundingBox()).y;
+    /** The heights the frame has from now on, until `ms` have passed. */
+    const heights = (number, ms) => pane(number).locator('iframe').evaluate(async (frame, until) => {
+      const seen = [];
+      for (const end = performance.now() + until; performance.now() < end;) { const now = frame.offsetHeight; if (seen.at(-1) !== now) seen.push(now); await new Promise(requestAnimationFrame); }
+      return seen;
+    }, ms);
+
+    // Short: down to the bottom of the window.
+    await bring(page, { title: 'Short', html: PLAIN });
+    await expect(inside(1).locator('h1')).toBeVisible();
+    const filled = await height(1);
+    const left = await room(1) - filled;
+    expect(left).toBeGreaterThanOrEqual(0);
+    expect(left).toBeLessThan(16);
+
+    // Laid out on the window: it stays at that height, and a trial of a few pixels is all that moves.
+    await bring(page, { title: 'Window', html: WINDOW_HIGH });
+    await expect(inside(1).getByText('Foot')).toBeVisible();
+    for (const seen of await heights(1, 1500)) expect(Math.abs(seen - filled)).toBeLessThan(12);
+    expect(await height(1)).toBe(filled);
+
+    // Tall: whole, with nothing to scroll inside, and the notes below it.
+    await bring(page, { title: 'Tall', html: tallPage(3000) });
+    await expect.poll(() => height(1)).toBeGreaterThan(3000);
+    await expect.poll(() => scrolls(1)).toBe(0);
+    expect(await height(1)).toBeLessThan(3150);
+    const whole = await height(1);
+
+    // It follows a click inside, both ways, and comes to rest.
+    await inside(1).getByRole('button', { name: 'More rows' }).click();
+    await expect.poll(() => height(1)).toBe(whole + 400);
+    await inside(1).getByRole('button', { name: 'More rows' }).click();
+    await expect.poll(() => height(1)).toBe(whole);
+    await inside(1).locator('select').selectOption('100');
+    await expect.poll(() => height(1)).toBe(filled);
+    expect(await heights(1, 700)).toEqual([filled]);
+    await inside(1).locator('select').selectOption('3000');
+    await expect.poll(() => height(1)).toBe(whole);
+
+    // A note low down: the bar stays in view, the right place is taken, the form is in view, and its link leads back there.
+    await inside(1).locator('#last').scrollIntoViewIfNeeded();
+    const top = (await bar.boundingBox()).y;
+    await expect(page.getByRole('button', { name: 'Pin a note' })).toBeInViewport();
+    await page.getByRole('button', { name: 'Pin a note' }).click();
+    await expect(page.locator('[data-picking]')).toBeInViewport();
+    await inside(1).locator('#last').click();
+    await expect(page.getByLabel('New note')).toContainText('at “The last line”');
+    await expect(page.getByLabel(/What you want to say/)).toBeInViewport();
+    await expect(inside(1).locator('#last')).toBeInViewport();
+    await page.getByLabel(/What you want to say/).fill('low down');
+    await page.getByRole('button', { name: 'Save note' }).click();
+    const note = page.locator('[data-row]', { hasText: 'low down' });
+    await note.getByRole('link', { name: 'Open this state' }).click();
+    await expect(page.locator('[data-returned]')).toContainText('Back as it was: the element “The last line”.');
+    await expect(inside(1).locator('#last')).toBeInViewport();
+    expect((await bar.boundingBox()).y).toBe(top);
+    expect(await height(1)).toBe(whole);
+
+    // Side by side both are as high as the taller one, and the end of the comparison gives the height back.
+    await bring(page, { open: 'Add a revision', submit: 'Save as next revision', html: WINDOW_HIGH });
+    await expect.poll(() => height(2)).toBe(filled);
+    await page.getByRole('button', { name: 'Compare with revision 1' }).click();
+    await expect.poll(() => height(1)).toBeGreaterThan(3000);
+    await expect.poll(async () => await height(2) - await height(1)).toBe(0);
+    await pressIn(page, 'End comparison');
+    await expect.poll(() => height(2)).toBe(filled);
+
+    // Very tall: up to 12,000, and the rest scrolls inside.
+    await bring(page, { title: 'Endless', html: tallPage(20000) });
+    await expect.poll(() => height(1)).toBe(12_002);
+    await inside(1).locator('#last').scrollIntoViewIfNeeded();
+    await expect(inside(1).locator('#last')).toBeInViewport();
+  } finally {
+    await stopAll(ui?.child);
     sandbox.remove();
   }
 });
