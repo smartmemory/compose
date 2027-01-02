@@ -656,3 +656,14 @@ test('validate --fix plans the board status from the record', async () => {
   const { plan } = await reconcileProject(root, { classes: ['status_fj_vision'] });
   assert.deepEqual(plan.map((p) => p.after), ['blocked']);
 });
+
+test('killed.md with a COMPLETE status is information: part of the scope was killed', async () => {
+  const found = await statusFindings(enrolledFixture({ fileStatus: 'COMPLETE', vision: 'complete', killed: true }));
+  assert.deepEqual([...new Set(found.map((f) => f.severity))], ['info']);
+  assert.match(found[0].detail, /complete, with part of its scope killed \(killed\.md\)/);
+});
+
+test('killed.md with an IN_PROGRESS status is still an error', async () => {
+  const found = await statusFindings(enrolledFixture({ fileStatus: 'KILLED', vision: 'in_progress', killed: true }));
+  assert.deepEqual(found.filter((f) => f.kind === 'KILLED_STATUS_NOT_TERMINAL').map((f) => [f.severity, f.source]), [['error', 'vision-state']]);
+});
