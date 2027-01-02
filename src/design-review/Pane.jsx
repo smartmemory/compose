@@ -141,7 +141,7 @@ export default function Pane({ workspace, mockup, revision, number, notes, choic
   return <section aria-label={`Revision ${number}`} className="min-w-0 flex-1 space-y-3">
     <header><h3 className="font-medium">Revision {number}</h3>
       <p className="text-muted-foreground">{revision.file} · {signed(revision)}</p>
-      {revision.outside > 0 && <p className="text-muted-foreground">It names {revision.outside} {revision.outside === 1 ? 'address' : 'addresses'} on the network. The preview loads none, so parts can be missing.</p>}</header>
+      {revision.outside > 0 && <p className="text-muted-foreground">It names {revision.outside} {revision.outside === 1 ? 'address' : 'addresses'} on the network. The preview blocks pictures, styles, scripts and data from the network, so parts can be missing.</p>}</header>
     <Returned row={row} result={result} error={preview.error} />
     <div className="flex flex-wrap items-end gap-2">
       <SceneBar scenes={scenes} left={scenesLeft} scene={shown.scene} known={shown.known} busy={!preview.view || (!!row && !result)} onShow={show} />

@@ -13,7 +13,7 @@
   "records": {
     "mockup": { "id": "string", "feature": "string", "title": "string", "revisions": ["revision, the oldest first"] },
     "revision": { "hash": "string", "successorOf": "hash | null (the first)", "file": "string", "bytes": "number",
-      "outside": "number of addresses on the network the page names, which the preview does not load", "scenes": ["scene"], "scenesLeft": "how many scenes or entries of the control are not in that list", "by": "string", "at": "ISO time" },
+      "outside": "number of addresses on the network the page names, which the preview blocks", "scenes": ["scene"], "scenesLeft": "how many scenes or entries of the control are not in that list", "by": "string", "at": "ISO time" },
     "scene": { "id": "string", "label": "string", "kind": "reading | example", "time": "string as the reviewer or the page wrote it | null; required for a reading",
       "control": "{ frame, path, value } the control of the page that shows it | null when the page declares its scenes itself" },
     "element": { "frame": "position of the nested page, '' for the page itself, '0' or '0.1' for nested ones", "path": "CSS path", "label": "string", "tag": "string" },
