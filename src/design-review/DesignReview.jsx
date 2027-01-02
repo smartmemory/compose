@@ -93,7 +93,8 @@ export default function DesignReview({ featureCode, items }) {
   if (!workspace) return <p role="status" className="p-4">Reading…</p>;
   const elsewhere = place.project && place.project !== workspace;
   const codes = [...new Set((items ?? []).map((item) => item.featureCode ?? item.lifecycle?.featureCode).filter(Boolean))].sort();
-  if (place.feature && !elsewhere) return <div className="h-full min-h-0 overflow-auto text-xs [overflow-wrap:anywhere]"><FeatureLibrary key={`${workspace} ${place.feature}`} {...{ workspace, place, go, leave, forms }} /></div>;
+  // `isolate`: the bar and what stands under it are ordered among themselves, and all of it lies below Compose's menus and panels.
+  if (place.feature && !elsewhere) return <div className="isolate h-full min-h-0 overflow-auto text-xs [overflow-wrap:anywhere]"><FeatureLibrary key={`${workspace} ${place.feature}`} {...{ workspace, place, go, leave, forms }} /></div>;
   return <div className="h-full min-h-0 space-y-4 overflow-auto p-4 text-xs [overflow-wrap:anywhere]">
     <div className="flex flex-wrap items-center gap-2"><h2 className="text-sm font-medium">Mockups</h2>
       {place.feature && <button type="button" className={button} onClick={() => leave({})}>All mockups</button>}</div>

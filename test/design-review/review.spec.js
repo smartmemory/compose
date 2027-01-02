@@ -82,12 +82,24 @@ test('a note leads back to its state after a restart, and a mockup cannot reach 
     page.on('request', (request) => { if (request.method() !== 'GET') written.push(new URL(request.url()).pathname); });
     const shown = (number) => page.getByRole('region', { name: `Revision ${number}` }).frameLocator('iframe').frameLocator('iframe');
 
+    // Made-up known projects, so that the project menu is long enough to reach over the bar.
+    const roots = Object.fromEntries(Array.from({ length: 6 }, (_, n) => [`lane-${n}`, { root: `/made-up/project-${n}`, hasCompose: true }]));
+    await page.route('**/api/fleet/roots', (route) => route.fulfill({ json: { roots } }));
     await page.goto(`${ui.base}/?view=design-review`);
     await page.getByLabel('Feature', { exact: true }).fill('MOCK-1');
     await page.getByRole('button', { name: 'Open its mockups' }).click();
     await bring(page, { title: 'Releases', html: offers('First') });
     await expect(page.locator('[data-example]')).toBeVisible();
     await oneLine(page);
+
+    // The bar is over the mockup, not over what opens from Compose's header.
+    await page.getByRole('button', { name: 'Switch project' }).click();
+    const projects = page.getByRole('dialog', { name: 'Switch project' });
+    expect(await coveredRows(projects)).toEqual([]);
+    await projects.getByRole('button', { name: 'lane-5' }).click({ trial: true, timeout: 3000 });
+    await projects.getByPlaceholder('Absolute path to project...').click({ trial: true, timeout: 3000 });
+    await page.keyboard.press('Escape');
+    await expect(projects).toHaveCount(0);
 
     await shown(1).getByLabel('Filter').fill('late work');
     await shown(1).getByRole('button', { name: 'Select row 3' }).click();
@@ -320,6 +332,13 @@ test('a note leads back to its state after a restart, and a mockup cannot reach 
     sandbox.remove();
   }
 });
+
+/** Every row of an open menu, or its far corners, is what a click there would hit. Answers the ones that are not. */
+const coveredRows = (menu) => menu.evaluate((box) => [...box.querySelectorAll('button, input')].filter((row) => {
+  row.scrollIntoView({ block: 'nearest' });
+  const { left, right, top, bottom, width } = row.getBoundingClientRect();
+  return width && [left + 3, (left + right) / 2, right - 3].some((x) => !box.contains(document.elementFromPoint(x, (top + bottom) / 2)));
+}).map((row) => row.textContent.trim() || row.placeholder));
 
 /** A page as high as `tall` says. `more` opens something, and a scene can be short again. */
 const tallPage = (tall) => `<!doctype html><title>Tall</title><style>body{margin:0;min-height:100vh}.fill{height:${tall}px;background:linear-gradient(#fff,#9cf)}</style>
