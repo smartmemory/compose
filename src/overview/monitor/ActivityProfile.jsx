@@ -185,6 +185,16 @@ function ActivityDetails({ records, read, selection, period, change, workspaceId
   </>;
 }
 
+// Without records of its own a project has no views here, and the page says so instead of leaving them out silently.
+function ViewsAbsent({ workElsewhere, empty, selected, workspaceId }) {
+  const why = empty ? 'The work lists of this project hold no records yet' : 'This project has no matching activity source';
+  return <p className={selected ? 'caution' : 'muted'} role={selected ? 'alert' : 'status'} data-testid="monitor-views-absent">
+    {why}, so Portfolio, Landscape, Command center and Activity are not shown.{' '}
+    {workElsewhere && 'The work read here is recorded in another project. Open that project’s Monitor to see its records.'}
+    {selected && <> <button type="button" onClick={() => reset(workspaceId)}>Reset selection</button></>}
+  </p>;
+}
+
 // Questions and charts share one project-scoped reading. Attention remains
 // available when there is no queue or the chart selection cannot load.
 export function ActivityProfile({ workspaceId, renderAttention, ...props }) {
@@ -220,13 +230,10 @@ function ActivityBody({ workspaceId, openProject, source, index, read, ...props 
   }
   if (source.error && !index) return <p className="caution">Activity could not be read.
     <button type="button" onClick={() => refreshUnitIndex(Date.now())}>Retry</button></p>;
-  if (!read.available) {
-    if (index && Object.keys(selection).length) return <p className="caution" role="alert">
-      This project has no matching activity source. <button type="button" onClick={() => reset(workspaceId)}>Reset selection</button>
-    </p>;
-    return null;
-  }
-  if (!read.records.length && !read.partial && !read.stale && !Object.keys(selection).length) return null;
+  const selected = Object.keys(selection).length > 0;
+  const absent = { workElsewhere: props.data?.workElsewhere, selected, workspaceId };
+  if (!read.available) return index ? <ViewsAbsent {...absent} /> : null;
+  if (!read.records.length && !read.partial && !read.stale && !selected) return <ViewsAbsent {...absent} empty />;
   // A project can own lanes in the index even when the workflow feed
   // belongs elsewhere. Use only those lanes and keep workflow links off.
   return <Dashboard replay={visitFlow} {...{ ...props, read, source, workspaceId, selection, since, shown }}
