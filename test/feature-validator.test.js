@@ -604,25 +604,28 @@ describe('COMP-ROADMAP-RT validator findings', () => {
 });
 
 // BUG-COMPOSE-CHECK-SOURCE-SCHEMA-1 round 3: after enrollment the roadmap record decides; feature.json is the earlier copy.
+/** Turns root into an enrolled roadmap that holds one record. */
+function enroll(root, code, status) {
+  const records = '.compose/roadmaps/cut/records';
+  const sha = 'a'.repeat(64);
+  mkdirSync(join(root, records, code), { recursive: true });
+  writeFileSync(join(root, '.compose', 'compose.json'), JSON.stringify({ workspaceId: 'desk' }));
+  writeFileSync(join(root, '.compose', 'roadmap-portfolio.json'), JSON.stringify({
+    version: 1,
+    enrollment: { workspace: 'desk', project: 'app', digest: sha, revision: sha, catalog: sha, evidence: sha },
+    products: [{ id: 'app', root: '.', projects: [{ id: 'app', records, resources: [{ kind: 'folder', path: '.' }] }] }],
+  }));
+  writeFileSync(join(root, records, code, 'feature.json'),
+    JSON.stringify({ code, description: 'desc', status, level: 'feature', links: [] }));
+}
+
 function enrolledFixture({ record, fileStatus, vision, rows = [], killed = false }) {
   const root = newFixture();
   writeRoadmap(root, rows);
   writeFeatureFolder(root, 'FEAT-1', { 'design.md': '# d', ...(killed && { 'killed.md': 'stopped' }) },
     { code: 'FEAT-1', status: fileStatus, description: 'desc' });
   writeVisionState(root, [{ id: '00000000-0000-0000-0000-000000000001', type: 'feature', featureCode: 'FEAT-1', status: vision }]);
-  if (record) {
-    const records = '.compose/roadmaps/cut/records';
-    const sha = 'a'.repeat(64);
-    writeFileSync(join(root, '.compose', 'compose.json'), JSON.stringify({ workspaceId: 'desk' }));
-    writeFileSync(join(root, '.compose', 'roadmap-portfolio.json'), JSON.stringify({
-      version: 1,
-      enrollment: { workspace: 'desk', project: 'app', digest: sha, revision: sha, catalog: sha, evidence: sha },
-      products: [{ id: 'app', root: '.', projects: [{ id: 'app', records, resources: [{ kind: 'folder', path: '.' }] }] }],
-    }));
-    mkdirSync(join(root, records, 'FEAT-1'), { recursive: true });
-    writeFileSync(join(root, records, 'FEAT-1', 'feature.json'),
-      JSON.stringify({ code: 'FEAT-1', description: 'desc', status: record, level: 'feature', links: [] }));
-  }
+  if (record) enroll(root, 'FEAT-1', record);
   return root;
 }
 
@@ -666,4 +669,35 @@ test('killed.md with a COMPLETE status is information: part of the scope was kil
 test('killed.md with an IN_PROGRESS status is still an error', async () => {
   const found = await statusFindings(enrolledFixture({ fileStatus: 'KILLED', vision: 'in_progress', killed: true }));
   assert.deepEqual(found.filter((f) => f.kind === 'KILLED_STATUS_NOT_TERMINAL').map((f) => [f.severity, f.source]), [['error', 'vision-state']]);
+});
+
+/** Two sibling workspaces: `here` cites `there` through a local external link. */
+function xrefFixture({ here, there, expect }) {
+  const parent = mkdtempSync(join(tmpdir(), 'validator-xref-'));
+  const make = (name, code, { fileStatus, record }, links = []) => {
+    const root = join(parent, name);
+    mkdirSync(join(root, '.compose', 'data'), { recursive: true });
+    writeRoadmap(root, []);
+    writeVisionState(root, []);
+    writeFeatureFolder(root, code, { 'design.md': '# d' }, { code, status: fileStatus, description: 'desc', links });
+    if (record) enroll(root, code, record);
+    return root;
+  };
+  make('there', 'FEAT-2', there);
+  return make('here', 'FEAT-1', here, [{ kind: 'external', provider: 'local', repo: 'there', to_code: 'FEAT-2', ...(expect && { expect }) }]);
+}
+
+const xrefFindings = async (root) => (await validateProject(root, { external: true })).findings
+  .filter((f) => f.kind.startsWith('XREF_'));
+
+test('a local link reads the record of its target, not the stale feature.json', async () => {
+  const root = xrefFixture({ here: { fileStatus: 'IN_PROGRESS' }, there: { fileStatus: 'IN_PROGRESS', record: 'COMPLETE' }, expect: 'COMPLETE' });
+  assert.deepEqual(await xrefFindings(root), []);
+});
+
+test('a local link judges the citing item by its record', async () => {
+  const root = xrefFixture({ here: { fileStatus: 'IN_PROGRESS', record: 'COMPLETE' }, there: { fileStatus: 'IN_PROGRESS' } });
+  const found = await xrefFindings(root);
+  assert.deepEqual(found.map((f) => f.kind), ['XREF_DRIFT']);
+  assert.match(found[0].detail, /citing row is COMPLETE but FEAT-2 is still IN_PROGRESS/);
 });
