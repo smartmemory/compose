@@ -19,7 +19,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseAst } from 'vite';
-import { resolveSpec, testKind } from '../bin/prepush-select.js';
+import { resolveSpec, testKind } from '../bin/prepush-reach.js';
 
 const REPO = '/REPO'; // stands for the root of the checkout in every path worked out below
 const HELPER = /^(?:test|tests|scripts)\//;

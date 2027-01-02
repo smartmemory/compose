@@ -14,7 +14,7 @@
 # (no flag change needed below). XREF_TARGET_MISSING stays error and blocks.
 
 set -u
-HOOK_VERSION="3"
+HOOK_VERSION="5"
 COMPOSE_NODE="__COMPOSE_NODE__"
 COMPOSE_BIN="__COMPOSE_BIN__"
 COMPOSE_WORKSPACE_ID="__COMPOSE_WORKSPACE_ID__"
@@ -35,8 +35,10 @@ command -v perl >/dev/null 2>&1 && perl -MFcntl -e '
 
 # ── Docs-only detection ──────────────────────────────────────────────────────
 # Parse the ref updates git feeds on stdin (this MUST run before anything else
-# touches stdin). If every pushed commit touches only docs/** or *.md, the test
-# gate below is skipped — a roadmap/changelog push shouldn't pay for tests.
+# touches stdin). If every pushed commit touches only texts for people (.md and .txt
+# under docs/ or at the top, pictures under docs/), the test gate below is skipped:
+# a roadmap/changelog push shouldn't pay for tests. A json, yaml or js file under
+# docs/ and a text beside code are content (isProse in bin/prepush-reach.js).
 # Anything we can't positively bound (new branch, unknown remote sha, diff
 # failure) goes to the gate, which finds the changed files from the main branch.
 ZERO_SHA="0000000000000000000000000000000000000000"
@@ -54,11 +56,13 @@ while read -r _local_ref local_sha _remote_ref remote_sha; do
   fi
   SAW_RANGE=1
   RANGES="$RANGES $remote_sha:$local_sha"
-  CHANGED=$(git diff --name-only "$remote_sha".."$local_sha" 2>/dev/null) || { DOCS_ONLY=0; continue; }
+  CHANGED=$(git diff --name-only --no-renames "$remote_sha".."$local_sha" 2>/dev/null) || { DOCS_ONLY=0; continue; }
   while IFS= read -r f; do
     [ -z "$f" ] && continue
     case "$f" in
-      docs/*|*.md) ;;
+      docs/*.md|docs/*.txt|docs/*.png|docs/*.jpg|docs/*.jpeg|docs/*.gif|docs/*.webp|docs/*.svg|docs/*.ico) ;;
+      */*) DOCS_ONLY=0 ;;
+      *.md|*.txt) ;;
       *) DOCS_ONLY=0 ;;
     esac
   done <<EOF
@@ -121,12 +125,9 @@ fi
 # Block the push if the suite is red. This is the gate whose absence let a broken
 # integration test (and a stale-schema consumer bug) reach main — nothing ran the
 # suite before push. Runs the tests the push touches. Auto-skips in a
-# repo with no npm `test` script, and for docs-only pushes (docs/** + *.md,
-# detected above). Emergency bypass (sparingly): git push --no-verify
-TEST_CACHE_TTL_SECONDS=3600
-TEST_CACHE_DIR=".compose/data/pre-push-verified"
+# repo with no npm `test` script, and for docs-only pushes (detected above). Emergency bypass (sparingly): git push --no-verify
 if [ "$DOCS_ONLY" -eq 1 ]; then
-  echo "pre-push: docs-only push (docs/** and *.md) — skipping test gate." >&2
+  echo "pre-push: docs-only push (texts and pictures) — skipping test gate." >&2
 elif [ -f package.json ]; then
   # Probe scripts.test: exit 0 = present, 1 = definitively absent, anything else
   # = could not read package.json. Skip ONLY on a definitive "absent" (1); on
@@ -135,30 +136,6 @@ elif [ -f package.json ]; then
   "$COMPOSE_NODE" -e "let s={};try{s=require(process.cwd()+'/package.json').scripts||{}}catch(e){process.exit(3)};process.exit(s.test?0:1)" 2>/dev/null
   PROBE=$?
   if [ "$PROBE" -ne 1 ]; then
-    HEAD_SHA=$(git rev-parse HEAD 2>/dev/null) || HEAD_SHA=""
-    TEST_CACHE_HIT=0
-    if [ -n "$HEAD_SHA" ]; then
-      TEST_CACHE_FILE="$TEST_CACHE_DIR/$HEAD_SHA"
-      if [ -f "$TEST_CACHE_FILE" ]; then
-        VERIFIED_AT_EPOCH=$(sed -n 's/^verified_at_epoch=//p' "$TEST_CACHE_FILE" | head -n 1)
-        VERIFIED_AT_UTC=$(sed -n 's/^verified_at_utc=//p' "$TEST_CACHE_FILE" | head -n 1)
-        NOW_EPOCH=$(date +%s)
-        case "$VERIFIED_AT_EPOCH" in
-          ''|*[!0-9]*) ;;
-          *)
-            TEST_CACHE_AGE_SECONDS=$((NOW_EPOCH - VERIFIED_AT_EPOCH))
-            if [ "$TEST_CACHE_AGE_SECONDS" -ge 0 ] && [ "$TEST_CACHE_AGE_SECONDS" -lt "$TEST_CACHE_TTL_SECONDS" ]; then
-              TEST_CACHE_HIT=1
-              SHORT_HEAD_SHA=${HEAD_SHA:0:12}
-              [ -n "$VERIFIED_AT_UTC" ] || VERIFIED_AT_UTC="$VERIFIED_AT_EPOCH"
-              echo "pre-push: test suite already verified for $SHORT_HEAD_SHA at $VERIFIED_AT_UTC — skipping (cache $TEST_CACHE_DIR/, TTL 60min)." >&2
-            fi
-            ;;
-        esac
-      fi
-    fi
-
-    if [ "$TEST_CACHE_HIT" -eq 0 ]; then
       # COMP-SETUP-PREFLIGHT-1: `compose preflight --gate` checks the cheap things the
       # suite depends on BEFORE it starts (the Stratum engine; project checks and the
       # run lock from .compose/compose.json verify.preflight), runs `npm test` into
@@ -169,41 +146,54 @@ elif [ -f package.json ]; then
       # (bin/prepush-select.js). Full `npm test` only when somebody asks for it:
       # COMPOSE_PREPUSH_FULL=1, or .compose/compose.json verify.prePush is "full".
       # When the selection fails the push stops and says why. The full suite is for the
-      # nightly run and the release.
+      # nightly run and the release. COMP-PREPUSH-NO-REDUNDANT-RUNS-1: a test that is known
+      # green on this content does not run again, whoever ran it and however long ago, in a
+      # full check as well. Changed files here, or another commit than the one checked out: refused.
       RAN_FULL=1
       GATE_CMD=(npm test)
       SELECT="$(dirname "$COMPOSE_BIN")/prepush-select.js"
       PLAN_FILE="$(mktemp "${TMPDIR:-/tmp}/prepush-plan.XXXXXX" 2>/dev/null)" || PLAN_FILE=""
-      if [ "${COMPOSE_PREPUSH_FULL:-}" = "1" ]; then
+      PLAN_EXIT=1
+      if [ -f "$SELECT" ] && [ -n "$PLAN_FILE" ]; then
+        # shellcheck disable=SC2086
+        PLAN_LINE=$("$COMPOSE_NODE" "$SELECT" --plan "$PLAN_FILE" $RANGES 2>"$PLAN_FILE.err")
+        PLAN_EXIT=$?
+      fi
+      if [ "$PLAN_EXIT" -ne 0 ]; then
+        [ -n "$PLAN_FILE" ] && cat "$PLAN_FILE.err" >&2 2>/dev/null && rm -f "$PLAN_FILE" "$PLAN_FILE.err"
+        PLAN_FILE=""
+        # 4: the files here are not the pushed commit. No test says anything about it, a full run neither.
+        [ "$PLAN_EXIT" -eq 4 ] && exit 1
+        if [ "${COMPOSE_PREPUSH_FULL:-}" != "1" ]; then
+          echo "pre-push: the tests for this push could not be chosen — push aborted. COMPOSE_PREPUSH_FULL=1 git push runs every test instead." >&2
+          exit 1
+        fi
         echo "pre-push: full suite (COMPOSE_PREPUSH_FULL=1)." >&2
       else
-        # shellcheck disable=SC2086
-        if [ ! -f "$SELECT" ] || [ -z "$PLAN_FILE" ] || ! PLAN_LINE=$("$COMPOSE_NODE" "$SELECT" --plan "$PLAN_FILE" $RANGES 2>"$PLAN_FILE.err"); then
-          [ -n "$PLAN_FILE" ] && cat "$PLAN_FILE.err" >&2 2>/dev/null
-          echo "pre-push: the tests for this push could not be chosen — push aborted. COMPOSE_PREPUSH_FULL=1 git push runs every test instead." >&2
-          [ -n "$PLAN_FILE" ] && rm -f "$PLAN_FILE" "$PLAN_FILE.err"
-          exit 1
-        else
-          cat "$PLAN_FILE.err" >> "$LOG" 2>/dev/null; rm -f "$PLAN_FILE.err"
-          PLAN_MODE=${PLAN_LINE%%$'\t'*}
-          IFS=$'\t' read -r _m PLAN_N PLAN_M PLAN_WHY <<EOF
+        cat "$PLAN_FILE.err" >> "$LOG" 2>/dev/null; rm -f "$PLAN_FILE.err"
+        PLAN_MODE=${PLAN_LINE%%$'\t'*}
+        IFS=$'\t' read -r _m PLAN_N PLAN_M PLAN_WHY <<EOF
 $PLAN_LINE
 EOF
-          case "$PLAN_MODE" in
-            none)
-              echo "pre-push: no source or test change ($PLAN_WHY) — no tests run (touched mode)." >&2
-              rm -f "$PLAN_FILE"; RAN_FULL=0; GATE_CMD=() ;;
-            touched)
-              echo "pre-push: running $PLAN_N test files for $PLAN_M changed files (touched mode)" >&2
-              { echo "pre-push: touched mode plan:"; cat "$PLAN_FILE"; } >> "$LOG" 2>&1
-              RAN_FULL=0
-              GATE_CMD=("$COMPOSE_NODE" "$SELECT" --run "$PLAN_FILE") ;;
-            full) echo "pre-push: full suite ($PLAN_WHY)." >&2 ;;
-            *)
-              echo "pre-push: the tests for this push could not be chosen (no plan) — push aborted. COMPOSE_PREPUSH_FULL=1 git push runs every test instead." >&2
-              rm -f "$PLAN_FILE"; exit 1 ;;
-          esac
-        fi
+        case "$PLAN_MODE" in
+          none)
+            echo "pre-push: no tests run: $PLAN_WHY${PLAN_N#0}." >&2
+            rm -f "$PLAN_FILE"; RAN_FULL=0; GATE_CMD=() ;;
+          touched)
+            echo "pre-push: running $PLAN_N test files for $PLAN_M changed files (touched mode)" >&2
+            { echo "pre-push: touched mode plan:"; cat "$PLAN_FILE"; } >> "$LOG" 2>&1
+            RAN_FULL=0
+            GATE_CMD=("$COMPOSE_NODE" "$SELECT" --run "$PLAN_FILE") ;;
+          every)
+            echo "pre-push: full check ($PLAN_WHY), running $PLAN_N test files" >&2
+            { echo "pre-push: full check plan:"; cat "$PLAN_FILE"; } >> "$LOG" 2>&1
+            RAN_FULL=0
+            GATE_CMD=("$COMPOSE_NODE" "$SELECT" --run "$PLAN_FILE") ;;
+          full) echo "pre-push: full suite ($PLAN_WHY)." >&2 ;;
+          *)
+            echo "pre-push: the tests for this push could not be chosen (no plan) — push aborted. COMPOSE_PREPUSH_FULL=1 git push runs every test instead." >&2
+            rm -f "$PLAN_FILE"; exit 1 ;;
+        esac
       fi
       if [ ${#GATE_CMD[@]} -eq 0 ]; then
         TEST_EXIT=0
@@ -234,15 +224,7 @@ EOF
         echo "Bypass at your own risk: git push --no-verify" >&2
         exit "$TEST_EXIT"
       fi
-      echo "pre-push: test suite green." >&2
-      # only a full run vouches for the whole sha
-      if [ -n "$HEAD_SHA" ] && [ "$RAN_FULL" -eq 1 ]; then
-        VERIFIED_AT_EPOCH=$(date +%s)
-        VERIFIED_AT_UTC=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
-        mkdir -p "$TEST_CACHE_DIR" 2>/dev/null &&
-          printf 'verified_at_epoch=%s\nverified_at_utc=%s\n' "$VERIFIED_AT_EPOCH" "$VERIFIED_AT_UTC" > "$TEST_CACHE_FILE" 2>/dev/null || true
-      fi
-    fi
+      [ ${#GATE_CMD[@]} -eq 0 ] || echo "pre-push: test suite green." >&2
   fi
 fi
 

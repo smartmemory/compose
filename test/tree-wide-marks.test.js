@@ -24,7 +24,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { marks, select } from '../bin/prepush-select.js';
+import { marks, select } from '../bin/prepush-reach.js';
 import { everyTest, treeWide } from '../scripts/tree-wide-tests.mjs';
 
 /** The tests that need a mark and have none, each with what was found, and those with two. One that cannot be worked out needs a mark as well. */
