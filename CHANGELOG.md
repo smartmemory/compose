@@ -4,7 +4,7 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 ## [Unreleased]
 
-- Review has a Mockups page. A feature keeps its mockups there, each with its revisions. A page runs in a closed preview that reaches neither the network nor Compose. A note is pinned to the revision, the scene and the place it is about, and its link opens that state again later and names what could not be brought back. Choosing a design records a preference and gives no right to build, merge or release. Opening a note's state again restores it anew, and nothing is said to be back before it was checked. An upload stays with the mockup and the revision it was opened for.
+- Review has a Mockups page. A feature keeps its mockups there, each with its revisions. A page runs in a closed preview that reaches neither the network nor Compose. A note is pinned to the revision, the scene and the place it is about, and its link opens that state again later and names what could not be brought back. Choosing a design records a preference and gives no right to build, merge or release. Opening a note's state again restores it anew, and nothing is said to be back before it was checked. An upload stays with the mockup and the revision it was opened for. A click beside an open form closes it, and anything typed, chosen or ticked there and not saved keeps it open.
 - Planning · The [V2.2 usability sequence](docs/features/COMP-UX-DOGFOOD-1/plan.md#approved-order-of-ux-work) covers eight user questions. The first Lite build can proceed separately while V2.1 ships.
 
 - Planning · [Design Studio Lite](docs/features/COMP-DESIGN-STUDIO-LITE/plan.md) opens V2.2 with a review of release readiness and the universal work inspector. V2.1 scope stays unchanged.

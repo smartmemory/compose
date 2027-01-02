@@ -1,5 +1,6 @@
 // One revision of a mockup: its preview, scenes, notes and design choices. A comparison shows two of these.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { usePanelDismiss } from '../components/cockpit/useDismissable.js';
 import { button, signed } from '../components/shared/RecordDiscussions.jsx';
 import { ChoiceForm, ChoiceList, NoteForm, NoteList } from './Notes.jsx';
 import { returnTo } from './returnTo.js';
@@ -99,7 +100,9 @@ export default function Pane({ workspace, mockup, revision, number, notes, choic
   const { picking, turn, arrived } = usePicking(preview);
   const pin = useRef(null);
   useEffect(() => { setSaved(null); setStopped(null); }, [visit]); // both are about what was done before it
-  const forms = useRef(null);
+  // A click beside the open form closes it and leaves the focus where the person clicked.
+  const held = useRef(false);
+  const forms = usePanelDismiss(Boolean(form), () => setForm(null), { subject: form, hold: () => held.current });
   useEffect(() => { if (form) forms.current?.querySelector('textarea, select, input')?.focus(); }, [form]);
 
   handler.current = async (message) => {
@@ -142,8 +145,8 @@ export default function Pane({ workspace, mockup, revision, number, notes, choic
     {picking && <PickHelp what={picking} onStop={() => turn(null)} />}
     <div ref={forms} className="empty:hidden">
     {form?.kind === 'note' && <NoteForm target={target} read={read} onClose={close} />}
-    {form?.kind === 'choice' && <ChoiceForm target={target} notes={notes} read={read} onClose={close} />}
-    {form?.kind === 'scenes' && <SceneForm mockup={mockup.id} revision={revision.hash} control={form.control} read={read} onClose={close} />}
+    {form?.kind === 'choice' && <ChoiceForm target={target} notes={notes} held={held} read={read} onClose={close} />}
+    {form?.kind === 'scenes' && <SceneForm mockup={mockup.id} revision={revision.hash} control={form.control} held={held} read={read} onClose={close} />}
     </div>
     {saved && <Saved what={saved} />}
     {stopped && <p role="alert">{stopped}</p>}

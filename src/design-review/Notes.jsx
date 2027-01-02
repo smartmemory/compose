@@ -1,5 +1,5 @@
 // The notes and the design choices of one revision, and the forms to add them.
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { button, Form, signed } from '../components/shared/RecordDiscussions.jsx';
 import { newMark } from '../lib/newMark.js';
 import { linkTo } from './address.js';
@@ -30,13 +30,20 @@ export function PlaceKept({ place }) {
 
 const body = ({ mockup, revision, place }) => ({ mockup, revision, scene: place.scene, element: place.element, state: place.state });
 
+/** Tells the page through `held` that a form has something chosen or ticked and not saved. Typed text the page sees itself. */
+export function useHeld(held, unsaved) {
+  useEffect(() => { held.current = unsaved; return () => { held.current = false; }; }, [held, unsaved]);
+}
+
 export function NoteForm({ target, read, onClose }) {
   return <Form label="New note" submit="Save note" names={['text', 'by']} fields={FIELDS} read={read} route={ROUTE} onClose={onClose}
     before={() => <PlaceKept place={target.place} />} make={(typed) => ({ action: 'note', ...body(target), ...typed })} />;
 }
 
-export function ChoiceForm({ target, notes, read, onClose }) {
-  const [open, setOpen] = useState(() => notes.map((note) => note.id));
+export function ChoiceForm({ target, notes, held, read, onClose }) {
+  const [first] = useState(() => notes.map((note) => note.id));
+  const [open, setOpen] = useState(first);
+  useHeld(held, open.length !== first.length || first.some((id) => !open.includes(id)));
   const turn = (id) => setOpen((was) => (was.includes(id) ? was.filter((one) => one !== id) : [...was, id]));
   return <Form label="Design choice" submit="Save design choice" names={['reason', 'unresolved', 'by']} fields={FIELDS} read={read} route={ROUTE} onClose={onClose}
     before={(busy) => <><PlaceKept place={target.place} />

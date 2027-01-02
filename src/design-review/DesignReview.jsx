@@ -1,6 +1,7 @@
 // Mockups: a feature's library, the preview of a revision, notes pinned to a state, and the way back to it.
 // Contract: docs/features/COMP-DESIGN-STUDIO-LITE/review-contract.json.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { usePanelDismiss } from '../components/cockpit/useDismissable.js';
 import { button, field } from '../components/shared/RecordDiscussions.jsx';
 import { useWorkspace } from '../contexts/WorkspaceContext.jsx';
 import { isRemoteMode } from '../lib/wsUrl.js';
@@ -61,6 +62,7 @@ function FeatureLibrary({ workspace, place, go }) {
   // A revision is for the mockup and the last revision shown when its form was opened. Going to another mockup closes it.
   const [adding, setAdding] = useState(null);
   useEffect(() => { setAdding((was) => (was?.mockup && was.mockup.id !== mockup?.id ? null : was)); }, [mockup?.id]);
+  const form = usePanelDismiss(Boolean(adding), () => setAdding(null), { subject: adding });
   if (error && !data) return <p role="alert">{error}</p>;
   if (!data) return <p role="status">Reading…</p>;
   const added = (answer) => { setAdding((was) => (was === adding ? null : was)); if (answer) go({ feature: place.feature, mockup: answer.id }); };
@@ -72,7 +74,7 @@ function FeatureLibrary({ workspace, place, go }) {
         {!mockup && <option value="">Choose…</option>}{data.mockups.map((row) => <option key={row.id} value={row.id}>{row.title}</option>)}</select></label>}
       <button type="button" className={button} onClick={() => setAdding({ mockup: null })}>Add a mockup</button>
       {mockup && <button type="button" className={button} onClick={() => setAdding({ mockup })}>Add a revision</button>}</div>
-    {adding && (!adding.mockup || adding.mockup.id === mockup?.id) && <ImportForm key={adding.mockup ? adding.mockup.revisions.at(-1).hash : 'new'} feature={place.feature} mockup={adding.mockup} last={mockup?.revisions.at(-1).hash} read={read} onClose={added} />}
+    {adding && (!adding.mockup || adding.mockup.id === mockup?.id) && <div ref={form}><ImportForm key={adding.mockup ? adding.mockup.revisions.at(-1).hash : 'new'} feature={place.feature} mockup={adding.mockup} last={mockup?.revisions.at(-1).hash} read={read} onClose={added} /></div>}
     {data.mockups.length === 0 && !adding && <p>This feature has no mockup yet.</p>}
     {place.mockup && !mockup && <p role="alert">This mockup is not in this project.</p>}
     {mockup && <MockupView key={mockup.id} {...{ workspace, library: data, mockup, place, go, read }} />}

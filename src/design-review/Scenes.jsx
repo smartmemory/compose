@@ -1,7 +1,7 @@
 // The scenes of one revision: choosing one, and telling Compose which control of the mockup switches them.
 import React, { useId, useState } from 'react';
 import { button, field, Form } from '../components/shared/RecordDiscussions.jsx';
-import { ROUTE, sceneWords } from './Notes.jsx';
+import { ROUTE, sceneWords, useHeld } from './Notes.jsx';
 
 export function SceneBar({ scenes, scene, known, busy, onShow }) {
   const at = useId();
@@ -14,9 +14,10 @@ export function SceneBar({ scenes, scene, known, busy, onShow }) {
 }
 
 /** The names come from the control. Whether a scene is a dated reading or an example only a person knows. */
-export function SceneForm({ mockup, revision, control, read, onClose }) {
+export function SceneForm({ mockup, revision, control, held, read, onClose }) {
   const at = useId();
   const [rows, setRows] = useState(() => control.options.map(({ value, label }) => ({ value, label, kind: '', time: '' })));
+  useHeld(held, rows.some((row) => row.kind));
   const set = (index, more) => setRows((was) => was.map((row, n) => (n === index ? { ...row, ...more } : row)));
   const scenes = () => rows.map((row, index) => ({ id: `scene-${index + 1}`, label: row.label, kind: row.kind, time: row.kind === 'reading' ? row.time : null,
     control: { frame: control.frame, path: control.path, value: row.value } }));

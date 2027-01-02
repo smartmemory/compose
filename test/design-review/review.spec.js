@@ -19,6 +19,9 @@ const offers = (name) => `<!doctype html><title>${name}</title><main><h1>${name}
       read: () => now, restore: (state) => { Object.assign(now, { scene: state.scene ?? now.scene, filters: state.filters ?? now.filters, selected: state.selected ?? now.selected }); draw(); } });
   </script>`;
 
+/** A mockup that tells Compose nothing. Its list switches its scenes. */
+const PLAIN = '<!doctype html><title>Plain</title><h1>Plain</h1><select><option value="am">Morning</option><option value="pm">Evening</option></select>';
+
 /** A page that wants out in every way it can. */
 const escapes = (address) => `<!doctype html><body><button id="go">Approve</button><a id="link" href="${address}/link">away</a><form action="${address}/form"><button>send</button></form><script>
   const tell = (what) => { document.body.dataset[what] = 'refused'; };
@@ -135,6 +138,56 @@ test('a note leads back to its state after a restart, and a mockup cannot reach 
     await expect(choice('Revision').locator('option')).toHaveText(['Revision 1', 'Revision 2', 'Revision 3 (latest)']);
     await choice('Mockup').selectOption({ label: 'Escapes' });
     await expect(choice('Revision').locator('option')).toHaveText(['Revision 1 (latest)']);
+
+    // A click beside a form closes it. What is typed, chosen or ticked in it and not saved keeps it open.
+    const beside = () => page.getByRole('heading', { name: 'Mockups of MOCK-1' }).click();
+    const closes = async (form) => { await expect(form).toBeVisible(); await beside(); await expect(form).toHaveCount(0); };
+    const stays = async (form) => { await beside(); await page.waitForTimeout(200); await expect(form).toBeVisible(); };
+    const press = (name) => page.getByRole('button', { name, exact: true }).click();
+    const upload = page.getByRole('form', { name: 'New mockup' });
+    await press('Add a mockup');
+    await closes(upload);
+    await press('Add a mockup');
+    await page.getByLabel('One HTML file').setInputFiles({ ...next, buffer: Buffer.from(PLAIN) });
+    await stays(upload);
+    await page.getByLabel('Name of the mockup').fill('Plain');
+    await press('Save mockup');
+    await expect(upload).toHaveCount(0);
+
+    const scenes = page.getByRole('form', { name: 'Scenes' });
+    const nameScenes = async () => { await press('Name its scenes'); await shown(1).locator('select').click(); };
+    await nameScenes();
+    await closes(scenes);
+    await nameScenes();
+    await scenes.getByLabel('Morning').selectOption('example');
+    await stays(scenes);
+    await expect(scenes.getByLabel('Morning')).toHaveValue('example');
+    await scenes.getByRole('button', { name: 'Cancel' }).click();
+
+    const noteForm = page.getByRole('form', { name: 'New note' });
+    const pinNote = async () => { await press('Pin a note'); await shown(1).locator('h1').click(); };
+    await pinNote();
+    await closes(noteForm);
+    await pinNote();
+    await noteForm.getByLabel(/What you want to say/).fill('half a thought');
+    await stays(noteForm);
+    await expect(noteForm.getByLabel(/What you want to say/)).toHaveValue('half a thought');
+    await press('Save note');
+    await expect(page.locator('[data-row]', { hasText: 'half a thought' })).toBeVisible();
+
+    const design = page.getByRole('form', { name: 'Design choice' });
+    await press('Choose this design');
+    await closes(design);
+    await press('Choose this design');
+    await design.getByRole('checkbox', { name: 'half a thought' }).uncheck();
+    await stays(design);
+    await design.getByRole('checkbox', { name: 'half a thought' }).check();
+    await closes(design);
+    await press('Choose this design');
+    await design.getByLabel('Why this design').fill('it is calmer');
+    await stays(design);
+    await press('Save design choice');
+    await expect(page.locator('[data-row]', { hasText: 'it is calmer' })).toBeVisible();
   } finally {
     await stopAll(ui?.child);
     outside.close();
