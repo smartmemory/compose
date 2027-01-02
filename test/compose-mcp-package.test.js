@@ -203,7 +203,8 @@ async function startOnCopy(t, { checkout = false } = {}) {
   mkdirSync(join(project, '.compose'), { recursive: true });
   mkdirSync(join(project, 'docs', 'features'), { recursive: true });
   writeFileSync(join(project, '.compose', 'compose.json'), '{"version":2,"workspaceId":"updated-test","capabilities":{"stratum":false}}');
-  const git = (...args) => execFileSync('git', ['-C', tree, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...args], { encoding: 'utf8' }).trim();
+  // No background tidying: git would still be packing the objects while the cleanup removes them.
+  const git = (...args) => execFileSync('git', ['-C', tree, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'maintenance.auto=false', '-c', 'gc.auto=0', ...args], { encoding: 'utf8' }).trim();
   if (checkout) {
     writeFileSync(join(tree, '.gitignore'), 'node_modules\n');
     git('init', '-q');
