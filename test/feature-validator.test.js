@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { validateFeature, validateProject } from '../lib/feature-validator.js';
@@ -257,6 +257,65 @@ test('MISSING_DESIGN_ARTIFACT (error, IN_PROGRESS)', async () => {
   const f = r.findings.find((x) => x.kind === 'MISSING_DESIGN_ARTIFACT');
   assert.ok(f);
   assert.equal(f.severity, 'error');
+});
+
+// One item with an old folder; returns its findings of one kind.
+async function docFindings(kind, { status, level, files = {}, lifecycle, source }) {
+  const root = newFixture();
+  writeRoadmap(root, [{ code: 'FEAT-1', status }]);
+  writeVisionState(root, lifecycle ? [{ id: 'v1', lifecycle: { featureCode: 'FEAT-1', ...lifecycle } }] : []);
+  const dir = writeFeatureFolder(root, 'FEAT-1', files, { code: 'FEAT-1', description: 'x', status, ...(level ? { level } : {}), ...(source ? { source } : {}) });
+  const old = new Date(Date.now() - 48 * 60 * 60 * 1000);
+  utimesSync(dir, old, old);
+  const r = await validateFeature(root, 'FEAT-1');
+  return r.findings.filter((x) => x.kind === kind);
+}
+const severities = (found) => found.map((x) => x.severity);
+
+test('EMPTY_FEATURE_FOLDER: a planned record with its notes is not empty', async () => {
+  for (const status of ['PLANNED', 'PARKED', 'SUPERSEDED']) {
+    assert.deepEqual(await docFindings('EMPTY_FEATURE_FOLDER', { status, files: { 'notes.md': 'n' } }), [], status);
+  }
+});
+
+test('EMPTY_FEATURE_FOLDER: finished work and tasks with only a record are info', async () => {
+  assert.deepEqual(severities(await docFindings('EMPTY_FEATURE_FOLDER', { status: 'COMPLETE' })), ['info']);
+  assert.deepEqual(severities(await docFindings('EMPTY_FEATURE_FOLDER', { status: 'IN_PROGRESS', level: 'task' })), ['info']);
+});
+
+test('EMPTY_FEATURE_FOLDER: an active feature with only a record still warns', async () => {
+  assert.deepEqual(severities(await docFindings('EMPTY_FEATURE_FOLDER', { status: 'IN_PROGRESS', level: 'feature' })), ['warning']);
+});
+
+const converted = { code: 'FEAT-1', docs_sha: 'abc', roadmap: 'ROADMAP.md', lines: '1-2' };
+
+test('MISSING_DESIGN_ARTIFACT: a converted record with a written plan is a warning', async () => {
+  const found = await docFindings('MISSING_DESIGN_ARTIFACT', { status: 'PARTIAL', files: { 'plan.md': 'p' }, source: converted });
+  assert.deepEqual(severities(found), ['warning']);
+  assert.match(found[0].detail, /plan\.md but no design\.md/);
+});
+
+test('MISSING_DESIGN_ARTIFACT: a converted feature with only its record and notes is still an error', async () => {
+  const found = await docFindings('MISSING_DESIGN_ARTIFACT', { status: 'IN_PROGRESS', level: 'feature', files: { 'notes.md': 'n' }, source: converted });
+  assert.deepEqual(severities(found), ['error']);
+});
+
+test('MISSING_DESIGN_ARTIFACT: a task with nothing written is info', async () => {
+  assert.deepEqual(severities(await docFindings('MISSING_DESIGN_ARTIFACT', { status: 'IN_PROGRESS', level: 'task' })), ['info']);
+});
+
+test('MISSING_DESIGN_ARTIFACT: a lifecycle past the design step is an error, task or not', async () => {
+  const found = await docFindings('MISSING_DESIGN_ARTIFACT', {
+    status: 'IN_PROGRESS', level: 'task', files: { 'plan.md': 'p' }, lifecycle: { currentPhase: 'execute', mode: 'build' },
+  });
+  assert.deepEqual(severities(found), ['error']);
+});
+
+test('MISSING_DESIGN_ARTIFACT: the bug-fix lifecycle asks for no design', async () => {
+  const found = await docFindings('MISSING_DESIGN_ARTIFACT', {
+    status: 'IN_PROGRESS', lifecycle: { currentPhase: 'fix', mode: 'bug' },
+  });
+  assert.deepEqual(found, []);
 });
 
 test('MISSING_COMPLETION_REPORT (info, COMPLETE) — report.md is optional, not warning-level', async () => {

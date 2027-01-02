@@ -6,6 +6,8 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 - Review · The project check no longer reports every record made from a narrative roadmap as an error: `source` in `feature.json` may be a string or the converter's object.
 - Review · The project check also names the Compose version that ran it.
+- Review · The project check no longer calls a planned, parked or superseded record with only its own files an empty folder. Finished items and tasks with only a record are listed as information.
+- Review · A missing design is an error for active work that has nothing written. A task is listed as information, and a record made from a narrative roadmap that has a plan or another work document is a warning.
 - Roadmap · A title that holds a link shows only the words of the link in the last roadmap change, in the roadmap inspector and in Find work.
 - Projects · In the project menu, the row of another project switches to it, header and server together. Before, only its graph opened and the way back was to type the folder path.
 - Monitor · Releases opens again on the version you chose, as long as Monitor is open. Another project starts at all versions.
