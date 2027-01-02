@@ -4,6 +4,7 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 ## [Unreleased]
 
+- Monitor · While the roadmap links are read for the first time, Monitor shows "Reading roadmap links…" above the cards and holds the numbers per product back, instead of showing records under the wrong product.
 - Monitor · Command center keeps its page and its sort order in the address, so Back, a reload or a copied link shows the same rows.
 - Monitor · The popup with the records of a product shows 12 rows per page instead of 4.
 - Flow · Work with a state picked lists only the areas that have such work, so held work no longer stands far below empty headings.

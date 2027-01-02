@@ -64,7 +64,7 @@ function WorkspaceProducts(props) {
   const { read, roadmap, selection, workspaceId, data, open, dates, period, children, renderHold, decide, replay } = props;
   const { features, error, status } = roadmap ?? {};
   const model = useProductScope(props);
-  const { groups, filter, blocked, pending, unavailable, visible, gaps } = model;
+  const { groups, filter, blocked, loading, pending, unavailable, visible, gaps } = model;
   const chosenGaps = model.product ? gaps.filter(g => g.product === model.product) : [];
   const brief = useMemo(() => briefOf(visible, period, read.asOf), [visible, period, read.asOf]);
   const scope = { ...selection, product: model.product };
@@ -104,6 +104,7 @@ function WorkspaceProducts(props) {
     },
   } : null;
   const activity = layout === 'activity';
+  const early = loading && !pending && !activity;
   return <MonitorRoadmap.Provider value={visit}>
     <div className="pm" data-visual="panel">
       <div className="pm-top">
@@ -121,6 +122,7 @@ function WorkspaceProducts(props) {
       </div>
       {error && features && <p className="caution" role="status">Showing last known roadmap links. Refresh failed.</p>}
       {pending && <p role="status">Reading roadmap links for this product…</p>}
+      {early && <p role="status">Reading roadmap links…</p>}
       {unavailable && <p className="caution" role="alert">
         Could not load roadmap links. {selection.product ? 'The product count is unknown.' : 'Product groups may be incomplete.'}{' '}
         {roadmap.refresh && <button type="button" onClick={roadmap.refresh}>Retry</button>}
@@ -131,16 +133,16 @@ function WorkspaceProducts(props) {
       {filter.ambiguous && <p className="caution" role="alert">
         “{selection.product}” matches more than one product. Choose the product by ID to see its records.
       </p>}
-      {!activity && !blocked && <ProductViews savedChoices={detail?.choices} key={JSON.stringify([layout, model.product, selection.status, period?.[0]?.from])}
+      {!activity && !blocked && !early && <ProductViews savedChoices={detail?.choices} key={JSON.stringify([layout, model.product, selection.status, period?.[0]?.from])}
         {...{ groups: visible, layout, inspect, selection: scope, read, update, period, brief }} />}
-      {detail && !pending && <Evidence {...{ detail, replayDay, groups: visible, inspect, data, open, renderHold, decide, asOf: read.asOf, brief, read, selection: scope }}
+      {detail && !loading && <Evidence {...{ detail, replayDay, groups: visible, inspect, data, open, renderHold, decide, asOf: read.asOf, brief, read, selection: scope }}
         change={patch => select(workspaceId, { ...scope, ...patch, layout: 'activity', page: null, record: null })} />}
       <small className="pm-foot">
         <LinkTime roadmap={roadmap} asOf={read.asOf} />
-        {!activity && visible.some(g => g.suggested) && <span>* Suggested by work ID</span>}
+        {!activity && !early && visible.some(g => g.suggested) && <span>* Suggested by work ID</span>}
         {!!gaps.length && !chosenGaps.length && <span>Listed without a roadmap: {gaps.map(g => g.label).join(', ')}. Not counted as empty.</span>}
         {read.partial && ' Partial coverage.'}{read.stale && ' Last known reading.'}
-        {!pending && status === 'reading' && ' Reading roadmap links…'}
+        {!pending && !early && status === 'reading' && ' Reading roadmap links…'}
       </small>
       {!activity && !blocked && <h2 className="pm-all">Activity details</h2>}
     </div>

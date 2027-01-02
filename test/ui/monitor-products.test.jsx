@@ -94,6 +94,29 @@ test('a shared filter waits for grouping and a failed refresh retains marked, wo
   expect(screen.queryByText('Check routes')).toBeNull();
 });
 
+test.each(['portfolio', 'landscape', 'command'])('numbers per product wait for the first roadmap links in %s', layout => {
+  const linked = inspectIndex({ projectLanes: ['build'], asOf, units: [
+    { id: 'WORK', lane: 'build', roadmapId: 'F', state: 'review', dispatchedAt: asOf, title: 'Check routes' },
+  ] });
+  const features = [{ code: 'F', product: 'atlas', project: 'map' }];
+  const portfolio = { products: [{ id: 'atlas', name: 'Atlas' }], projects: [{ id: 'map', product: 'atlas', name: 'Map' }] };
+  const view = roadmap => <ProductMonitor workspaceId="sample" read={linked} roadmap={roadmap} selection={{ layout }}>
+    {({ records }) => <p>{records.length} in the details</p>}
+  </ProductMonitor>;
+  const { rerender } = render(view({ status: 'reading' }));
+  expect(screen.getAllByText(/Reading roadmap links…/)).toHaveLength(1);
+  expect(screen.getByText('Reading roadmap links…').closest('.pm-foot')).toBeNull();
+  for (const part of ['.pm-summary', '.pm-grid', '.pm-table', '.pm-coverage']) expect(document.querySelector(part)).toBeNull();
+  expect(screen.getByText('1 in the details')).toBeTruthy(); // workspace totals do not depend on the links
+  rerender(view({ status: 'ready', features, portfolio }));
+  expect(screen.queryByText(/Reading roadmap links/)).toBeNull();
+  expect(document.querySelector('.pm-summary').textContent).toContain('1 record');
+  rerender(view({ status: 'reading', features, portfolio })); // a refresh keeps the numbers
+  expect(document.querySelector('.pm-summary').textContent).toContain('1 record');
+  rerender(view(undefined)); // a project without a roadmap reading never waits
+  expect(document.querySelector('.pm-summary').textContent).toContain('1 record');
+});
+
 test.each(['portfolio', 'landscape', 'command'])('a failed first read offers retry instead of a false zero in %s', layout => {
   const selection = { layout, product: 'atlas', status: 'review' };
   const view = roadmap => <ProductMonitor workspaceId="sample" read={read} roadmap={roadmap} selection={selection} />;
