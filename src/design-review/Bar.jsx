@@ -71,7 +71,7 @@ function Version({ mockup, revision, row, comparing, place, go, leave }) {
 export function Bar({ place, mockups, mockup, revision, shown, go, leave, add, onSpot }) {
   const comparing = shown.length > 1;
   const halves = shown.length ? shown : [null];
-  return <div role="group" aria-label="Mockup controls" className="flex flex-col gap-x-6 gap-y-1 border-b border-border px-4 py-1.5 lg:flex-row" data-bar>
+  return <div role="group" aria-label="Mockup controls" className="sticky top-0 z-30 flex flex-col gap-x-6 gap-y-1 border-b border-border bg-background px-4 py-1.5 lg:flex-row" data-bar>
     {halves.map((row, index) => <div key={row?.hash ?? 'none'} className="flex min-w-0 flex-1 basis-0 flex-wrap items-center gap-x-2 gap-y-1">
       {index === 0 && <Where {...{ place, mockups, mockup, comparing, leave }} />}
       {row && <><span aria-hidden="true" className={index === 0 ? 'h-4 border-l border-border' : 'hidden'} /><Version {...{ mockup, revision, row, comparing, place, go, leave }} /><Spot id={row.hash} onSpot={onSpot} /></>}
