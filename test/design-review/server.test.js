@@ -6,6 +6,7 @@ import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import express from 'express';
 import { mark, observationProject, TOKEN } from '../helpers/observation-project.js';
+import { appendRow, openRow } from '../../lib/research-record.js';
 import { attachDesignReview } from '../../server/design-review/routes.js';
 
 const page = (words) => `<!doctype html><title>Made up</title><main><p>${words}</p></main>`;
@@ -81,4 +82,33 @@ test('a later revision, scene list or note leaves the earlier revision and its n
   writeFileSync(join(folder, `${old}.html`), page('changed by hand'));
   assert.equal((await call(`/return?id=${note}`)).body.page, 'changed');
   assert.equal((await call(`/page?mockup=${id}&revision=${old}`)).status, 410);
+});
+
+test('a retry that brings another page is refused, for a first mockup and for a later revision', async (t) => {
+  const { root, bring, library } = await open(t);
+  const kept = () => readdirSync(join(root, '.compose/data/design-review')).filter((name) => name.endsWith('.html')).length;
+  const [first, next] = [{ mark: mark() }, { mark: mark(), title: null }];
+  const { id } = (await bring(page('one'), first)).body;
+  const other = await bring(page('two'), first); // the same name, length and number of addresses
+  assert.equal(other.status, 409);
+  assert.match(other.body.error, /^Another page was already saved with this form, so this one was not saved\./);
+  assert.equal((await bring(page('one'), first)).body.id, id, 'the same page again is still the same import');
+
+  const old = (await library()).mockups[0].revisions[0].hash;
+  Object.assign(next, { mockup: id, after: old });
+  assert.equal((await bring(page('six'), next)).status, 200);
+  const changed = await bring(page('ten'), next);
+  assert.deepEqual([changed.status, changed.body.error], [409, other.body.error]);
+  assert.equal((await bring(page('six'), next)).status, 200);
+  const { mockups } = await library();
+  assert.deepEqual(mockups.map((row) => row.revisions.length), [2]);
+  assert.equal(kept(), 2, 'a refused page leaves nothing behind');
+
+  // Two saves at the same moment pass the first look together. The comparison of the records decides then.
+  const entry = { type: 'revision', mark: mark(), successorOf: null, file: 'a.html', hash: 'a', bytes: 1, outside: 0 };
+  openRow(root, 'design-mockup', { subject: 'MOCK-1', keys: {}, title: 'x', entry, by: 'x' });
+  assert.throws(() => openRow(root, 'design-mockup', { subject: 'MOCK-1', keys: {}, title: 'x', entry: { ...entry, hash: 'b' }, by: 'x' }), /already saved/);
+  const more = { ...entry, mark: mark(), successorOf: mockups[0].revisions[1].hash };
+  appendRow(root, 'design-mockup', id, more, { by: 'x', check() {} });
+  assert.throws(() => appendRow(root, 'design-mockup', id, { ...more, hash: 'b' }, { by: 'x', check() {} }), /already saved/);
 });
