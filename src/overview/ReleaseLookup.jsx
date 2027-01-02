@@ -79,7 +79,7 @@ function Receipt({ pkg, row, roadmap, product, workspaceId }) {
   </details>;
 }
 
-export function ReleaseLookup({ workspaceId, origin, roadmap }) {
+export function ReleaseLookup({ workspaceId, origin, roadmap, releaseVersion, keepRelease }) {
   const current = workspaceId && workspaceId === origin && !isRemoteMode();
   const [attempt, retry] = useState(0);
   const read = useWorkspaceRead(current ? workspaceId : null, '/api/release-record?destinations=1', attempt);
@@ -87,11 +87,14 @@ export function ReleaseLookup({ workspaceId, origin, roadmap }) {
   const packages = readPackages(read.data, workspaceId);
   const loading = !read.error && !Object.hasOwn(read, 'data');
   return <ReleaseReading roadmap={roadmap} packages={packages} loading={loading} workspaceId={workspaceId}
+    version={releaseVersion?.workspaceId === workspaceId ? releaseVersion.version : ''}
+    keep={version => keepRelease?.({ workspaceId, version })}
     refresh={() => { retry(n => n + 1); roadmap?.refresh?.(); }} />;
 }
 
-export function ReleaseReading({ roadmap, packages, loading = false, refresh, workspaceId }) {
-  const [filter, choose] = useState('');
+// `version` is the choice kept by Monitor while the panel is closed, `keep` hands a new one back to it.
+export function ReleaseReading({ roadmap, packages, loading = false, refresh, workspaceId, version = '', keep }) {
+  const [filter, choose] = useState(version);
   const [product, select] = useState('');
   const [showAll, expand] = useState(false);
   const groups = useMemo(() => roadmapGroups(roadmap), [roadmap?.features, roadmap?.project, roadmap?.portfolio]);
@@ -108,7 +111,7 @@ export function ReleaseReading({ roadmap, packages, loading = false, refresh, wo
     <div className="release-tools">
       <ReadingProject id={workspaceId || roadmap?.project} />
       <label>Version
-        <select value={filter} onChange={event => { choose(event.target.value); expand(false); }}>
+        <select value={filter} onChange={event => { choose(event.target.value); keep?.(event.target.value); expand(false); }}>
           <option value="">All versions</option>
           {filter && !options.includes(filter) && <option value={filter}>{filter}</option>}
           {options.map(key => <option key={key} value={key}>{key}</option>)}

@@ -1,9 +1,9 @@
-import React from 'react';
-import { afterEach, it, expect } from 'vitest';
+import React, { useState } from 'react';
+import { afterEach, it, expect, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ReleaseLookup, ReleaseReading } from '../../src/overview/ReleaseLookup.jsx';
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 it('only shows the record for the original workspace', () => {
   render(<ReleaseLookup origin="orders" workspaceId="support" roadmap={{ features: [] }} />);
@@ -58,4 +58,28 @@ it('limits counts and empty results to the available roadmap records', () => {
   rerender(<ReleaseReading roadmap={{ ...roadmap, skipped: [] }} packages={[]} />);
   expect(screen.queryByRole('alert')).toBeNull();
   expect(screen.getByText('1 of 1 complete')).toBeTruthy();
+});
+
+it('opens again on the version chosen before, and on all versions in another project', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } })));
+  const roadmap = { status: 'ready', features: [{ id: 'A', title: 'First', status: 'COMPLETE', versionTags: ['v2.1'] },
+    { id: 'B', title: 'Second', status: 'PLANNED', versionTags: ['v2.2'] }] };
+  function Monitor() {
+    const [open, setOpen] = useState(true);
+    const [project, setProject] = useState('orders');
+    const [releaseVersion, keepRelease] = useState(null);
+    return <>
+      <button onClick={() => setOpen(!open)}>Releases</button><button onClick={() => setProject('support')}>Other project</button>
+      {open && <ReleaseLookup key={project} {...{ roadmap, releaseVersion, keepRelease }} workspaceId={project} origin={project} />}
+    </>;
+  }
+  render(<Monitor />);
+  fireEvent.change(screen.getByLabelText('Version'), { target: { value: '2.2.x' } });
+  fireEvent.click(screen.getByText('Releases'));
+  expect(screen.queryByLabelText('Version')).toBeNull();
+  fireEvent.click(screen.getByText('Releases'));
+  expect(screen.getByLabelText('Version').value).toBe('2.2.x');
+  expect(screen.queryByText('First')).toBeNull();
+  fireEvent.click(screen.getByText('Other project'));
+  expect(screen.getByLabelText('Version').value).toBe('');
 });

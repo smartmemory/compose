@@ -77,6 +77,7 @@ export function OverviewView({ data: reading, handoffs, roadmap = null, refresh,
   const data = useSeenDecisions(reading, approvals, workspaceId);
   const [stack, setStack] = useState([]);
   const [initiativeView, setInitiativeView] = useState(null);
+  const [releaseVersion, keepRelease] = useState(null); // {workspaceId, version}: the Releases panel opens on it again
   const [state, setState] = useKeptFilter(['overview', 'status'], 'all');
   const [focus, choose] = useState('');
   // COMP-OVERVIEW-1 (plan section 4): one draft per scope (readiness.js planScope), so changing scope never mixes them.
@@ -247,6 +248,8 @@ export function OverviewView({ data: reading, handoffs, roadmap = null, refresh,
     setInitiative,
     initiativeView,
     setInitiativeView,
+    releaseVersion,
+    keepRelease,
     closeDrawer: () => {
       setStack([]);
       if (decision && page !== 'review') goPage?.(page, null, true);
