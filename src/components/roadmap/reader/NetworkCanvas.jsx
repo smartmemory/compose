@@ -7,18 +7,18 @@ import { CompactNode } from './MapLabels.jsx';
 import { moveFocus } from './networkKeys.js';
 import { done, graphStatus, saidOf } from './model.js';
 
-/** `start`: open with readable text, on this item. Without it use a junction. Fit always shows the whole map. */
+/** `openFitted`: until a person zooms, show what Fit shows. Else open with readable text, on `start` or a junction. */
 const READABLE = 0.68, READABLE_PHONE = 0.75;
 
 /** `sync`: a Set shared by canvases that show one place at one size. A scroll or zoom in one moves the others along. */
-function useZoom(plot, groups, selected, sync, start, positionKey) {
+function useZoom(plot, groups, selected, sync, start, positionKey, openFitted) {
   const box = useRef(null);
   const [fit, setFit] = useState(1);
   const [phone, setPhone] = useState(false);
   const [zoom, setZoom] = useState(null);
-  // Keep names readable on entry. Explicit Fit still shows the whole map.
+  // A null zoom is a view nobody chose: it may follow the window. A chosen one stays.
   const minimum = groups ? 0.49 : phone ? READABLE_PHONE : READABLE;
-  const scale = zoom === 'fit' ? fit : zoom ?? Math.max(minimum, fit);
+  const scale = zoom === 'fit' ? fit : zoom ?? (openFitted ? fit : Math.max(minimum, fit));
   const center = useRef(null);
   useLayoutEffect(() => {
     const el = box.current;
@@ -112,9 +112,9 @@ function takeFocusBack(button) {
   button.focus();
 }
 
-export function NetworkCanvas({ plot, groups, selected, matches, choose, openPair, heading, toggleLayout, layered, zoomToSelection = true, label = 'Dependency map', sync, start, positionKey }) {
+export function NetworkCanvas({ plot, groups, selected, matches, choose, openPair, heading, toggleLayout, layered, zoomToSelection = true, label = 'Dependency map', sync, start, positionKey, openFitted = false }) {
   const arrow = 'net-arrow' + useId();
-  const { box, scale, resize, fit } = useZoom(plot, groups, zoomToSelection ? selected : null, sync, start, positionKey);
+  const { box, scale, resize, fit } = useZoom(plot, groups, zoomToSelection ? selected : null, sync, start, positionKey, openFitted);
   const [hover, setHover] = useState('');
   const [cursor, setCursor] = useState('');
   const entry = [cursor, selected].find((id) => id && plot.nodes.some((n) => n.id === id)) || plot.nodes[0]?.id;

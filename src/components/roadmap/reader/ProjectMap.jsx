@@ -262,6 +262,7 @@ export function ProjectMap(ctx) {
         <section className="rr-panel rr-left">
           {plot.nodes.length ? (
             <NetworkCanvas
+              openFitted
               key={drawing}
               positionKey={ctx.workspace && data.revision && JSON.stringify([ctx.workspace, data.revision, drawing, picked?.id])}
               toggleLayout={plot.large ? () => go({ drawing: layered ? '' : 'layered' }) : null}

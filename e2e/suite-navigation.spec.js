@@ -274,6 +274,8 @@ test.describe('compact navigation and graph', () => {
     await page.goto(url('view=roadmap-map'));
     await loaded(page);
     await reader(page).getByRole('combobox', { name: 'Roadmap view' }).selectOption({ label: 'Dependencies' });
+    // The map opens fitted, too small on a phone for a status line: zoom in to where cards carry one.
+    await reader(page).getByRole('button', { name: 'Zoom in' }).tap();
     const card = reader(page).locator('.net-node.net-compact:not(.net-group)').first();
     await expect(card).toBeVisible();
     await expect(card.locator('strong')).not.toBeEmpty();

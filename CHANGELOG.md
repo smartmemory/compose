@@ -10,6 +10,10 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 - The [release sequence](docs/features/COMP-ROOM-ACCEPTANCE/v2.2.md) prioritizes V2.1 delivery and focused fixes, then V2.2 usability improvements. Product knowledge and test management move to V2.3. The agent workspace, guided handoffs and delegation are proposed for V2.4 through V2.6.
 
+## [2.1.2]
+
+- Roadmap · The Graph and the Map open fitted, the view the Fit button gives, and are fitted again when a filter or another project loads a different drawing. A zoom you chose stays through refreshes and window changes.
+
 ## [2.1.1] - 2027-01-02
 
 A patch of Compose. Stratum and its UI, the Wiki screens and Cadence are unchanged.
