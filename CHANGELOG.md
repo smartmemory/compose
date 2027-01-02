@@ -4,6 +4,7 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 ## [Unreleased]
 
+- Monitor · The popup with the records of a product shows 12 rows per page instead of 4.
 - Flow · Work with a state picked lists only the areas that have such work, so held work no longer stands far below empty headings.
 - Monitor · When no work record names a release, the note under the cards says so and points to Releases for the planned versions.
 - Monitor · The held steps panel no longer says that it includes work that needs your decision. It says that requests to you are under Decisions.

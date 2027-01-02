@@ -51,7 +51,7 @@ export function WorkList({ entries, inspect, table = false, start = 0, onPage })
   const [offset, set] = useState(start);
   const [sort, order] = useState(false);
   const targets = table && entries.some(entry => entry.row.target);
-  const size = table ? 8 : 4;
+  const size = table ? 8 : 12;
   const page = Math.min(offset, Math.max(0, Math.ceil(entries.length / size) - 1));
   const rows = sort ? [...entries].sort((a, b) => a.row.status.localeCompare(b.row.status)) : entries;
   return <div className={table ? 'pm-table' : 'pm-list'} data-targets={targets || undefined}>
