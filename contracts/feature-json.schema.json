@@ -203,8 +203,21 @@
       "description": "De facto field on legacy files. Cross-feature dependency codes."
     },
     "source": {
-      "type": "string",
-      "description": "De facto field on legacy files."
+      "description": "Where the record came from: a string on legacy files, or the object lib/roadmap-narrative-convert.js writes for a record made from a narrative roadmap.",
+      "oneOf": [
+        { "type": "string" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code", "docs_sha", "roadmap", "lines"],
+          "properties": {
+            "code": { "type": "string", "description": "The code of the roadmap entry." },
+            "docs_sha": { "type": "string", "description": "Commit of the docs the entry was read from, or `unknown`." },
+            "roadmap": { "type": "string", "description": "Path of the roadmap file." },
+            "lines": { "type": "string", "description": "First and last line of the entry, as `12-20`." }
+          }
+        }
+      ]
     },
     "profile": {
       "oneOf": [

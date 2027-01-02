@@ -12,7 +12,7 @@ import { readNarrativeRoadmap, orphanPlan, statusWord } from '../lib/roadmap-nar
 import { fileNarrativeEntry, setNarrativeStatus, narrativeDrift, NarrativeWriteRefused } from '../lib/roadmap-narrative-write.js';
 import { convertNarrative, firstSentenceTitle } from '../lib/roadmap-narrative-convert.js';
 import { migrateRoadmap } from '../lib/migrate-roadmap.js';
-import { loadValidationContext, loadFeatureContext, effectiveStatus } from '../lib/feature-validator.js';
+import { validateFeature, loadValidationContext, loadFeatureContext, effectiveStatus } from '../lib/feature-validator.js';
 import { resolveStatusSource } from '../lib/roadmap-config.js';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -174,6 +174,18 @@ describe('convertNarrative', () => {
     assert.equal(r.counts.clean, 4);
     assert.deepEqual(r.counts.leftoverReasons, { 'unknown-status-word': 1, 'cluster-heading': 1 });
     assert.deepEqual(readdirSync(w.featuresDir), []);
+  });
+  test('a converted record passes the feature.json check; an unknown key in source is still reported', async () => {
+    const w = ws();
+    convertNarrative({ ...w, roadmapRel: 'docs/ROADMAP.md', write: true, statusSource: 'record', docsSha: 'abc' });
+    const file = join(w.featuresDir, 'SEC-ONE-1', 'feature.json');
+    const record = JSON.parse(readFileSync(file, 'utf8'));
+    assert.deepEqual(Object.keys(record.source), ['code', 'docs_sha', 'roadmap', 'lines']);
+    const sourceFindings = async () => (await validateFeature(w.root, 'SEC-ONE-1')).findings
+      .filter((f) => f.kind === 'FEATURE_JSON_SCHEMA_VIOLATION');
+    assert.deepEqual(await sourceFindings(), []);
+    writeFileSync(file, JSON.stringify({ ...record, source: { ...record.source, extra: 'x' } }));
+    assert.ok((await sourceFindings()).some((f) => f.detail.includes('/source')));
   });
   test('write is additive and idempotent; the roadmap is never written; existing files are skipped', () => {
     const w = ws();
