@@ -105,7 +105,7 @@ test('without target fields no release choices are manufactured from a source, a
   render(<Dashboard read={noTargets} workspaceId="sample" selection={{}} source={{}} data={{ efforts: [] }} />);
   expect(screen.queryByRole('group', { name: 'Target release' })).toBeNull();
   expect(document.querySelector('.pm-release-links')).toBeNull();
-  expect(screen.getByText(/No release targets recorded/)).toBeTruthy();
+  expect(screen.getByText(/No work record names a release\. Planned versions are under Releases\./)).toBeTruthy();
   expect(screen.getByText(/Source 2.0.2/)).toBeTruthy();
 });
 

@@ -58,7 +58,7 @@ export function ProductViews({ groups, layout, inspect, selection, period, updat
           <Recent {...{ group, inspect }} />
         </ProjectCard>)}</div>}
     {!!total && <small className="pm-coverage">
-      {targets === 0 ? 'No release targets recorded.' : targets < total ? count(total - targets, 'record') + ' without a release target.' : 'All records have a target.'}
+      {targets === 0 ? 'No work record names a release. Planned versions are under Releases.' : targets < total ? count(total - targets, 'record') + ' without a release target.' : 'All records have a target.'}
       {' '}States are current. Landings count events in the selected period.
       {!!readyOnly && ' ' + count(readyOnly, 'ready record') + ' without a milestone in this period.'}
     </small>}

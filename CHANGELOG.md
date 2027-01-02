@@ -4,6 +4,7 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 ## [Unreleased]
 
+- Monitor · When no work record names a release, the note under the cards says so and points to Releases for the planned versions.
 - Monitor · The held steps panel no longer says that it includes work that needs your decision. It says that requests to you are under Decisions.
 - Mockups · An open menu or panel of Compose now lies above the bar of a mockup, so every row of the project menu can be clicked.
 - Mockups · A mockup is shown at its full height and the page scrolls, not the frame. The bar, a form and its messages stay in view. Two versions side by side get the height of the taller one. Above 12,000 pixels, and for a page laid out on the window height, the frame still scrolls inside.
