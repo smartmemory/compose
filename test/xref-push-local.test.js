@@ -8,7 +8,7 @@
 import './helpers/own-port.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -109,4 +109,24 @@ describe('pushExternalRefs — local provider (sibling delegation)', () => {
     assert.equal(calls[0].status, 'COMPLETE');
     assert.equal(calls[0].root, join(parent, 'sib'));
   });
+});
+
+// BUG-COMPOSE-CHECK-SOURCE-SCHEMA-1 round 4: an enrolled sibling's status is its roadmap record.
+test('an enrolled sibling with a stale feature.json is judged by its record', async () => {
+  const { parent, cwd } = layout('IN_PROGRESS');
+  const sib = join(parent, 'sib');
+  const records = '.compose/roadmaps/cut/records';
+  const sha = 'a'.repeat(64);
+  mkdirSync(join(sib, records, 'X-1'), { recursive: true });
+  writeFileSync(join(sib, '.compose', 'compose.json'), JSON.stringify({ workspaceId: 'desk' }));
+  writeFileSync(join(sib, '.compose', 'roadmap-portfolio.json'), JSON.stringify({
+    version: 1,
+    enrollment: { workspace: 'desk', project: 'app', digest: sha, revision: sha, catalog: sha, evidence: sha },
+    products: [{ id: 'app', root: '.', projects: [{ id: 'app', records, resources: [{ kind: 'folder', path: '.' }] }] }],
+  }));
+  writeFileSync(join(sib, records, 'X-1', 'feature.json'),
+    JSON.stringify({ code: 'X-1', description: 'd', status: 'PARTIAL', level: 'feature', links: [] }));
+  seedLocalLink(cwd, 'PARTIAL');
+  const res = await pushExternalRefs(cwd, { apply: true });
+  assert.deepEqual([res.pushed, res.skipped, res.unchanged], [[], [], 1]);
 });

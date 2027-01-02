@@ -637,3 +637,64 @@ describe('Forgejo review regressions', () => {
     }
   });
 });
+
+// BUG-COMPOSE-CHECK-SOURCE-SCHEMA-1 round 4: after enrollment a push sends the record's status.
+/** Turns cwd into an enrolled roadmap that holds one record. `record` is its status; null writes an unreadable record. */
+function enroll(cwd, code, record) {
+  const records = '.compose/roadmaps/cut/records';
+  const sha = 'a'.repeat(64);
+  mkdirSync(join(cwd, records, code), { recursive: true });
+  writeFileSync(join(cwd, '.compose', 'compose.json'), JSON.stringify({ workspaceId: 'desk' }));
+  writeFileSync(join(cwd, '.compose', 'roadmap-portfolio.json'), JSON.stringify({
+    version: 1,
+    enrollment: { workspace: 'desk', project: 'app', digest: sha, revision: sha, catalog: sha, evidence: sha },
+    products: [{ id: 'app', root: '.', projects: [{ id: 'app', records, resources: [{ kind: 'folder', path: '.' }] }] }],
+  }));
+  writeFileSync(join(cwd, records, code, 'feature.json'), record === null
+    ? '{ not json'
+    : JSON.stringify({ code, description: 'd', status: record, level: 'feature', links: [] }));
+}
+
+describe('derived push state and drift check on an enrolled roadmap', () => {
+  /** An item with a derive_expect link; the tracker answers `live`. Returns what push and check say. */
+  async function pushAndCheck(t, { fileStatus, record, live }) {
+    const cwd = freshCwd();
+    t.after(() => rmSync(cwd, { recursive: true, force: true }));
+    seed(cwd, 'A-1', [forgejoLink({ derive_expect: true, push: true })], fileStatus);
+    if (record !== undefined) enroll(cwd, 'A-1', record);
+    const opts = {
+      forgejoAuth: FORGEJO_AUTH,
+      forgejoTransport: transport((method) => {
+        assert.equal(method, 'GET');
+        return { status: 200, body: { state: live, labels: [] } };
+      }),
+    };
+    const push = await pushExternalRefs(cwd, opts);
+    const found = (await validateProject(cwd, { ...opts, external: true })).findings;
+    return { push, drift: found.filter((f) => f.kind === 'XREF_DRIFT').map((f) => f.detail) };
+  }
+
+  test("a stale feature.json: the record's status is sent and expected", async (t) => {
+    const { push, drift } = await pushAndCheck(t, { fileStatus: 'IN_PROGRESS', record: 'COMPLETE', live: 'open' });
+    assert.deepEqual(push.pushed.map((row) => row.state), [{ from: 'open', to: 'closed' }]);
+    assert.equal(drift.length, 1);
+    assert.match(drift[0], /expected o\/r#7 to be closed but it is open/);
+    const agreed = await pushAndCheck(t, { fileStatus: 'IN_PROGRESS', record: 'COMPLETE', live: 'closed' });
+    assert.equal(agreed.push.unchanged, 1);
+    assert.deepEqual(agreed.drift, []);
+  });
+
+  test('an item without a record: feature.json decides, as before', async (t) => {
+    const { push, drift } = await pushAndCheck(t, { fileStatus: 'IN_PROGRESS', live: 'closed' });
+    assert.deepEqual(push.pushed.map((row) => row.state), [{ from: 'closed', to: 'open' }]);
+    assert.equal(drift.length, 1);
+    assert.match(drift[0], /expected o\/r#7 to be open but it is closed/);
+  });
+
+  test('an unreadable roadmap: the older status is not sent, and nothing is expected of the tracker', async (t) => {
+    const { push, drift } = await pushAndCheck(t, { fileStatus: 'IN_PROGRESS', record: null, live: 'closed' });
+    assert.deepEqual(push.pushed, []);
+    assert.deepEqual(push.skipped.map((row) => row.reason), ['The enrolled roadmap cannot be read right now.']);
+    assert.deepEqual(drift, []);
+  });
+});

@@ -7,7 +7,8 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 - Review · The project check no longer reports every record made from a narrative roadmap as an error: `source` in `feature.json` may be a string or the converter's object.
 - Review · The project check also names the Compose version that ran it.
 - Review · The project check no longer calls a planned, parked or superseded record with only its own files an empty folder. Finished items and tasks with only a record are listed as information.
-- Review · After enrollment the project check compares the roadmap record, not the earlier `feature.json`: both status mismatch checks, the `--fix` plan, the killed-status check and the local external links. Without a record nothing changes. `compose xref push` still reads `feature.json`.
+- Review · After enrollment the project check compares the roadmap record, not the earlier `feature.json`: both status mismatch checks, the `--fix` plan, the killed-status check and the local external links. Without a record nothing changes.
+- Review · After enrollment `compose xref push` sends the roadmap record's status, not the earlier `feature.json`, for derived issue states and local links, and the drift check expects the same one. If the record cannot be told (roadmap unreadable, or one name in two projects) the link is skipped with the reason. Without a record nothing changes.
 - Review · A finished item with `killed.md` (part of its scope was dropped) is listed as information instead of an error.
 - Review · A missing design is an error for active work that has nothing written. A task is listed as information, and a record made from a narrative roadmap that has a plan or another work document is a warning.
 - Roadmap · A title that holds a link shows only the words of the link in the last roadmap change, in the roadmap inspector and in Find work.
