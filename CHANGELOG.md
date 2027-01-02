@@ -4,6 +4,7 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 ## [Unreleased]
 
+- Projects · In the project menu, the row of another project switches to it, header and server together. Before, only its graph opened and the way back was to type the folder path.
 - Monitor · Releases opens again on the version you chose, as long as Monitor is open. Another project starts at all versions.
 - Monitor · A project without work records of its own says that Portfolio, Landscape, Command center and Activity are not shown, and when its work is recorded in another project.
 - Monitor · While the roadmap links are read for the first time, Monitor shows "Reading roadmap links…" above the cards and holds the numbers per product back, instead of showing records under the wrong product.

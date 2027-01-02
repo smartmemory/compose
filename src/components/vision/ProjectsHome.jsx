@@ -4,12 +4,13 @@
  * `ProjectTree` is the compact list (the project rooms' left bar and the Projects-tab selector); `ProjectsHome` is the
  * card strip at the top of Project home. Both read GET /api/projects (`useProjectModel`, plain fetch). A lane
  * opens that project's merged graph (`openProjectGraph`): a read, never a project switch. So does a project name, except while
- * the cockpit is bound to one of that project's own modules: then it first switches back to the project (`openProject`). A module row
+ * the cockpit is bound to one of that project's own modules: then it first switches back to the project (`openProject`), and
+ * except in the project menu (`switchProjects`), where the row of another project with a store switches to it. A module row
  * binds that module through the existing switch only when the caller passes `onSwitchModule` (the selector), and only
  * on that explicit click. Every model error, a module with no store and the unassigned lanes are shown, never hidden.
  */
 import React from 'react';
-import { modelConfigured, openProject, openProjectGraph, projectPlace, useProjectModel } from '../../lib/fleetProjects.js';
+import { modelConfigured, openProject, openProjectGraph, projectPlace, switchesProject, useProjectModel } from '../../lib/fleetProjects.js';
 
 const MUTED = { color: 'hsl(var(--muted-foreground))' };
 const WARN = { color: 'hsl(var(--warning))' };
@@ -20,7 +21,7 @@ function moduleNote(m) {
   return null;
 }
 
-export function ProjectTree({ model, focus = null, projectRoot = null, onSwitch = null, onOpened = null, onSwitchModule = null, compact = true, testid = 'project-tree' }) {
+export function ProjectTree({ model, focus = null, projectRoot = null, onSwitch = null, onOpened = null, onSwitchModule = null, compact = true, testid = 'project-tree', switchProjects = false }) {
   if (!modelConfigured(model)) return null;
   const row = compact ? 'text-xs' : 'text-sm';
   return (
@@ -30,8 +31,8 @@ export function ProjectTree({ model, focus = null, projectRoot = null, onSwitch 
         const place = projectPlace(p.label, p.root, model.projects.map((o) => ({ name: o.label, root: o.root })));
         return (
           <div key={p.name} data-testid={`${testid}-project-${p.name}`} className="flex flex-col">
-            <button type="button" onClick={async () => { if (await openProject(p, { projectRoot, onSwitch })) onOpened?.(); }} aria-pressed={isOpen && !focus?.lane}
-              title={`Open the ${p.label} graph (${p.root})`} data-testid={`${testid}-open-${p.name}`}
+            <button type="button" onClick={async () => { if (await openProject(p, { projectRoot, onSwitch, switchProjects })) onOpened?.(); }} aria-pressed={isOpen && !focus?.lane}
+              title={switchProjects && switchesProject(p, projectRoot) ? `Switch to ${p.label} (${p.root})` : `Open the ${p.label} graph (${p.root})`} data-testid={`${testid}-open-${p.name}`}
               className={`flex items-center justify-between rounded-md px-2 py-0.5 text-left font-medium ${row} hover:bg-sidebar-accent/50 ${isOpen ? 'bg-sidebar-accent' : ''}`}>
               <span className="truncate">{p.label}{place ? <span className="font-normal" style={MUTED}> {place}</span> : null}</span>
               <span className="ml-2 shrink-0 text-[10px]" style={MUTED}>{p.lanes.length} lanes{p.modules.length ? ` · ${p.modules.length} modules` : ''}</span>

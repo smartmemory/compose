@@ -284,14 +284,19 @@ export function openProjectGraph(project, lane = null) {
   for (const fn of focusSubscribers) fn(focus);
 }
 
+/** In the project menu: the row of another project with a store of its own switches to it. */
+export const switchesProject = (p, projectRoot) => !!projectRoot && projectRoot !== p.root && !!p.hasStore;
+
 /**
  * A project's own name was picked. While the cockpit is bound to one of that project's modules this is the way back: the
  * cockpit switches to the project first (page, header and server together), then its graph opens, since a switch closes any
- * open graph. A refused switch opens nothing and answers false. In every other case it stays a plain read, never a switch.
+ * open graph. A refused switch opens nothing and answers false. With `switchProjects` (the project menu) another project
+ * with a store is switched to as well, without its graph. In every other case it stays a plain read, never a switch.
  */
-export async function openProject(p, { projectRoot = null, onSwitch = null } = {}) {
+export async function openProject(p, { projectRoot = null, onSwitch = null, switchProjects = false } = {}) {
   const inModule = !!projectRoot && projectRoot !== p.root && (p.modules ?? []).some((m) => m.realpath === projectRoot);
   if (inModule && p.hasStore && onSwitch && (await onSwitch(p.root)) === false) return false;
+  if (!inModule && switchProjects && onSwitch && switchesProject(p, projectRoot)) return !!(await onSwitch(p.root));
   openProjectGraph(p.name);
   return true;
 }

@@ -98,6 +98,42 @@ describe('choosing the project from one of its modules goes back to the project'
     expect(ok.mock.calls).toEqual([['/r/suite']]);
   });
 
+  const menu = async (projectRoot, onSwitch) => {
+    stubModel();
+    render(<ProjectSwitchPopover brand={false} projectName="here" projectRoot={projectRoot} onSwitch={onSwitch} />);
+    fireEvent.click(screen.getByTestId('project-btn'));
+    return screen.findByTestId('project-tree-open-suite');
+  };
+
+  it.each([['another project', '/r/other'], ['a module of another project', '/r/bare/part']])('the header list switches to a project picked from %s, without its graph', async (_, from) => {
+    const ok = switchOk();
+    const row = await menu(from, ok);
+    expect(row.title).toBe('Switch to Suite (/r/suite)');
+    fireEvent.click(row);
+    await waitFor(() => expect(screen.queryByTestId('project-popover')).toBeNull());
+    expect(ok.mock.calls).toEqual([['/r/suite']]);
+    expect(graph()).toBeNull();
+  });
+
+  it('the header list stays open when that switch is refused', async () => {
+    const refused = vi.fn(async () => false);
+    fireEvent.click(await menu('/r/other', refused));
+    await refused.mock.results[0].value;
+    await Promise.resolve();
+    expect(screen.getByTestId('project-popover')).toBeTruthy();
+    expect(graph()).toBeNull();
+  });
+
+  it('the header list only reads the bound project and one without a store', async () => {
+    const ok = switchOk();
+    fireEvent.click(await menu('/r/suite', ok));
+    await waitFor(() => expect(graph()).toBe('suite'));
+    fireEvent.click(screen.getByTestId('project-btn'));
+    fireEvent.click(await screen.findByTestId('project-tree-open-bare'));
+    await waitFor(() => expect(graph()).toBe('bare'));
+    expect(ok).not.toHaveBeenCalled();
+  });
+
   it('the app gives the cards and the side panel its own switch', () => {
     const app = readFileSync(join(process.cwd(), 'src/App.jsx'), 'utf8');
     expect(app).toMatch(/<ProjectsHome [^>]*projectRoot=\{projectRoot\} onSwitch=\{onRoadmapSwitch\}/);
