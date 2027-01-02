@@ -12,11 +12,14 @@ export const SHARED = [
 
 // ── 1. Classification ───────────────────────────────────────────────────────
 export function testKind(f) {
-  if (/^test\/(?:[^/]+|comp-obs-branch\/[^/]+|integration\/[^/]+|golden\/[^/]+|tracker\/[^/]+)\.test\.js$/.test(f)) return 'node';
+  if (/^test\/(?:[^/]+|comp-obs-branch\/[^/]+|integration\/[^/]+|golden\/[^/]+|design-review\/[^/]+|tracker\/[^/]+)\.test\.js$/.test(f)) return 'node';
   if (/^(?:test\/ui\/.+|src\/.+)\.test\.jsx?$/.test(f)) return 'ui';
   if (/^tests\/.+\.test\.js$/.test(f)) return 'tracker';
   return null;
 }
+/** Tests in a folder of a feature's own depend on all of that feature's source folders, also where they import only the way in. */
+const COVERS = { 'test/design-review/': ['lib/design-review/', 'server/design-review/', 'src/design-review/'] };
+const covered = (test, changed) => Object.entries(COVERS).find(([tests]) => test.startsWith(tests))?.[1].find((folder) => changed.some((f) => f.startsWith(folder)));
 const MARK = /^(tree-wide|tree-wide, full run only|not tree-wide): \S/;
 /**
  * The marks of a test file: 'tree-wide', 'tree-wide, full run only' or 'not tree-wide'. Only a comment line above the first
@@ -151,6 +154,8 @@ export function select(changed, files, readText, { named = false, outside = [] }
     const body = text(t), from = [...specifiers(body)].map((s) => resolveSpec(t, s, known)).find((r) => r && reach.has(r));
     if (read.has(t)) return read.get(t);
     if (from) return 'imports ' + from;
+    const folder = covered(t, changed);
+    if (folder) return 'covers ' + folder;
     const name = pathPats.find(({ f, re }) => body.includes(f) || re.test(body));
     if (name) return 'names ' + name.f;
     if (named && reach.has(t)) return 'uses a test or a helper that changed';

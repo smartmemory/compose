@@ -80,7 +80,7 @@ function look() {
   try { return surroundings(); } catch (e) { throw new Refused('this push is refused, because nobody can tell which files are here: ' + e.message); }
 }
 
-const NODE_TESTS = ['test/*.test.js', 'test/comp-obs-branch/*.test.js', 'test/integration/*.test.js', 'test/golden/*.test.js', 'test/tracker/*.test.js'];
+const NODE_TESTS = ['test/*.test.js', 'test/comp-obs-branch/*.test.js', 'test/design-review/*.test.js', 'test/integration/*.test.js', 'test/golden/*.test.js', 'test/tracker/*.test.js'];
 const PAGE_TESTS = 'vitest run', TRACKER_TESTS = 'vitest run --config vitest.tracker.config.js';
 /** Whether `npm test` of this project is every test file by testKind(), run as runPlan() runs them. Of another command nobody knows which files it ran. */
 export function runsEveryTest(scripts = {}) {

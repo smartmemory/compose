@@ -30,9 +30,18 @@ test('positive control on the real tree: lib/status-projection.js selects its te
   assert.ok(more.length < 40, 'a handful of files, not the suite: ' + more.length);
 });
 
+test('a change in a source folder of the design review brings its server test', () => {
+  const files = trackedFiles();
+  const picked = (...changed) => select(changed, files, (f) => readFileSync(join(ROOT, f), 'utf8')).node.includes('test/design-review/server.test.js');
+  for (const file of ['lib/design-review/store.js', 'lib/design-review/messages.js', 'server/design-review/routes.js', 'src/design-review/Pane.jsx', 'src/design-review/a-new-file.js']) assert.ok(picked(file), file);
+  assert.ok(!picked('lib/status-projection.js'));
+});
+
 test('classification matches the npm test globs', () => {
   assert.equal(testKind('test/a.test.js'), 'node');
   assert.equal(testKind('test/golden/a.test.js'), 'node');
+  assert.equal(testKind('test/design-review/a.test.js'), 'node');
+  assert.equal(testKind('test/design-review/review.spec.js'), null, 'the browser walk has its own command');
   assert.equal(testKind('test/ui/A.test.jsx'), 'ui');
   assert.equal(testKind('src/x/A.test.jsx'), 'ui');
   assert.equal(testKind('tests/tracker/cli.test.js'), 'tracker');
