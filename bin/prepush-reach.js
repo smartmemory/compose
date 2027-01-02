@@ -1,7 +1,7 @@
 // COMP-PREPUSH-TOUCHED-TESTS-1, COMP-PREPUSH-NO-REDUNDANT-RUNS-1: which test files a changed file reaches, for bin/prepush-select.js.
 // What the code builds its paths from is read in bin/prepush-folders.js.
 import { posix } from 'node:path';
-import { builtPaths, counted, reads } from './prepush-folders.js';
+import { builtPaths, counted, pathsFrom, reads } from './prepush-folders.js';
 
 const CODE = /\.(?:m?js|cjs|jsx|ts|tsx)$/;
 /** A change here can reach any test. The push runs what names or imports the file, and says that the rest waits for the nightly run. */
@@ -99,8 +99,9 @@ const pathsOf = (body) => { if (!builtFrom.has(body)) builtFrom.set(body, builtP
 /** Source file -> why it reads something that changed, for what no import says: a path put together in the code, or a package. */
 function readers(changed, outside, files, text) {
   const found = new Map(), counts = counted([...files, ...changed]), skip = new Set(changed), owned = new Map();
-  const readsIt = (f, c) => reads(f, pathsOf(text(f)), c, counts, { code: CODE.test(c) });
-  const hasOwner = (c) => { if (!owned.has(c)) owned.set(c, [...files].some((f) => CODE.test(f) && f !== c && readsIt(f, c)?.owner)); return owned.get(c); };
+  const paths = new Map([...files].filter((f) => CODE.test(f)).map((f) => [f, pathsFrom(f, pathsOf(text(f)))]));
+  const readsIt = (f, c) => reads(paths.get(f), c, counts, { code: CODE.test(c) });
+  const hasOwner = (c) => { if (!owned.has(c)) owned.set(c, [...paths.keys()].some((f) => f !== c && readsIt(f, c)?.owner)); return owned.get(c); };
   for (const f of files) {
     if (!CODE.test(f) || skip.has(f)) continue;
     let why = null;

@@ -51,7 +51,9 @@ function afterCall(tokens, i) {
   return i;
 }
 
-const glob = (piece) => new RegExp('^' + piece.split(HOLE).map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$');
+const globs = new Map();
+const glob = (piece) => { if (!globs.has(piece)) globs.set(piece, asGlob(piece)); return globs.get(piece); };
+const asGlob = (piece) => new RegExp('^' + piece.split(HOLE).map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$');
 const said = (piece) => piece.replaceAll(HOLE, '').replace(/\.[^.]*$/, '').length; // what a name with a hole says besides its ending
 const fits = (piece, name) => piece === name || (piece.includes(HOLE) && piece !== HOLE && glob(piece).test(name));
 
@@ -82,6 +84,21 @@ function starts(segments, from) {
   return { rest: ups ? segments.slice(ups) : rest, places: [...new Set(places.filter((p) => !p.startsWith('..')).map((p) => p === '.' ? '' : p))] };
 }
 
+/** The built paths of the source file `f`, each from every place it can start, with the words that rule out most targets at once. */
+export function pathsFrom(f, paths) {
+  const from = posix.dirname(f) === '.' ? '' : posix.dirname(f), rows = [], words = new Set();
+  let open = false; // a path that begins with a hole can lead anywhere
+  for (const { segments, computed, compared } of paths) {
+    if (compared && !/^tests?\//.test(f)) continue;
+    const { rest, places } = starts(segments, from);
+    if (!rest.length) continue;
+    if (rest[0].includes(HOLE)) open = true;
+    for (const word of rest) words.add(word);
+    for (const place of places) rows.push({ rest, computed, place: place && place + '/', at: place ? place.split('/').length : 0, first: rest[0].includes(HOLE) ? null : rest[0] });
+  }
+  return { rows, words, open };
+}
+
 /** What counts the tracked files of every folder and of every file name. */
 export function counted(files) {
   const folders = new Map(), names = new Map(), add = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
@@ -91,32 +108,26 @@ export function counted(files) {
 }
 
 /**
- * How the source file `f` with the built paths `paths` can read `target`: { why, owner, alone }, or null. `owner`: it names the folder the
+ * How a source file with these paths (pathsFrom) can read `target`: { why, owner, alone }, or null. `owner`: it names the folder the
  * file lies in, or the file itself. `alone`: only the file's name agrees, and the folder is not known. Then it counts when there is no owner.
  * Product code that compares a text reads nothing. A test does so to pick its files from a list.
  */
-export function reads(f, paths, target, counts, { code = false } = {}) {
-  const parts = target.split('/'), base = parts.at(-1), from = posix.dirname(f) === '.' ? '' : posix.dirname(f);
+export function reads({ rows, words, open }, target, counts, { code = false } = {}) {
+  const parts = target.split('/'), base = parts.at(-1);
+  if (!open && !parts.some((part) => words.has(part))) return null;
   const common = (counts.names.get(base) ?? 0) > COMMON;
   const narrow = (depth) => depth > 0 && (counts.folders.get(parts.slice(0, depth).join('/')) ?? 0) <= WIDE;
-  const folder = (depth) => parts.slice(0, depth).join('/') + '/';
-  const isTest = /^tests?\//.test(f), at = (why, depth) => ({ why, owner: depth >= parts.length - 1 });
+  const folder = (depth) => parts.slice(0, depth).join('/') + '/', says = (why, depth) => ({ why, owner: depth >= parts.length - 1 });
   let alone = null;
-  for (const { segments, computed, compared } of paths) {
-    if (compared && !isTest) continue;
-    const { rest, places } = starts(segments, from);
-    if (!rest.length) continue;
-    for (const place of places) {
-      if (place && !target.startsWith(place + '/')) continue;
-      const found = follow(rest, parts, place ? place.split('/').length : 0);
-      if (!found) continue;
-      if (found.kind === 'name' && !code) return at('names ' + target, parts.length);
-      if (found.kind === 'open' && (narrow(found.depth) || (found.depth && computed) || (found.exact && !common))) return at('reads a file of ' + folder(found.depth), found.depth);
-      if (found.kind === 'folder' && narrow(found.depth) && (!code || computed)) return at('reads ' + folder(found.depth), found.depth);
-    }
-    if (code) continue;
+  for (const { rest, computed, place, at, first } of rows) {
+    if (place && !target.startsWith(place)) continue;
+    const found = first === null || first === parts[at] ? follow(rest, parts, at) : null;
+    if (found?.kind === 'name' && !code) return says('names ' + target, parts.length);
+    if (found?.kind === 'open' && (narrow(found.depth) || (found.depth && computed) || (found.exact && !common))) return says('reads a file of ' + folder(found.depth), found.depth);
+    if (found?.kind === 'folder' && narrow(found.depth) && (!code || computed)) return says('reads ' + folder(found.depth), found.depth);
+    if (code || !words.has(base)) continue;
     const last = rest.lastIndexOf(base); // from a folder that has a name of its own
-    if (last > 0 && rest[last - 1] === parts.at(-2)) return at('names ' + target, parts.length);
+    if (last > 0 && rest[last - 1] === parts.at(-2)) return says('names ' + target, parts.length);
     if (last >= 0 && !common) alone = { why: 'names ' + target, alone: true };
   }
   return alone;
