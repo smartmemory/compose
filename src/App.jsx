@@ -88,6 +88,7 @@ import DecisionsPane from './components/cockpit/DecisionsPane.jsx';
 import NewFeatureDialog from './components/vision/NewFeatureDialog.jsx';
 import JournalView from './components/vision/JournalView.jsx';
 import DesignView from './components/vision/DesignView.jsx';
+import DesignReview from './design-review/DesignReview.jsx';
 import DesignSidebar from './components/vision/DesignSidebar.jsx';
 import FleetProjectsSection, { NoComposeProject } from './components/vision/FleetProjectsSection.jsx';
 import ProjectsHome from './components/vision/ProjectsHome.jsx';
@@ -400,6 +401,8 @@ function CockpitView({
       return <ValidateView featureCode={featureCode} />;
     case 'design':
       return <DesignView key={projectRoot} />;
+    case 'design-review':
+      return <DesignReview featureCode={selectedCode || featureCode} items={items} />;
     case 'ideabox':
       return <IdeaboxView />;
     case 'ops':

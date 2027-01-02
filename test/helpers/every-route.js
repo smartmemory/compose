@@ -96,7 +96,7 @@ export const NOT_REACHED = {
   'GET /api/stratum/flows/:flowId': 'needs a run of the engine',
   'GET /api/stratum-ui/specs/:name': 'needs a saved pipeline of the engine',
   'GET /api/snapshot': 'needs an open page',
-  ...Object.fromEntries(['decisions/ledger-line', 'decisions/queue-entry', 'discussions', 'efforts/cite', 'evidence/:id', 'ideabox/claims', 'launch/jobs', 'launch/list',
+  ...Object.fromEntries(['decisions/ledger-line', 'decisions/queue-entry', 'design-review/page', 'design-review/return', 'discussions', 'efforts/cite', 'evidence/:id', 'ideabox/claims', 'launch/jobs', 'launch/list',
     'launch/plan', 'process/evidence', 'process/observations/source', 'projects/:name/doc', 'research/source', 'review-evidence/compare', 'roadmap/execution', 'roadmap/execution/status',
     'roadmap/map/ideas', 'roadmap/reader/comparison', 'roadmap/reader/history/plans', 'units/:id/file', 'units/:id/record', 'usage/hourly/calls',
     'vision/gates/:id/versions/:version'].map(path => ['GET /api/' + path, RECORDS])),
@@ -114,7 +114,7 @@ export const MOUNTS = {
   'USE /assets': ['GET /assets/none.js'],
   // The larger confirmation parser reads JSON only. POST still has to pass the write check.
   'USE /api/build/start': ['POST /api/build/start'],
-  'USE /api/export': [], 'USE /api/projects': [], 'USE /api/pipeline/save': [],
+  'USE /api/export': [], 'USE /api/projects': [], 'USE /api/design-review': [], 'USE /api/pipeline/save': [],
 };
 /** Stands in front of every route: the body, the desktop check, this door, the project of a request. One more needs a look too. */
 export const IN_FRONT = 12;

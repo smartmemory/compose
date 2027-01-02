@@ -183,7 +183,7 @@ app.use(cors({ origin: /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/ }));
 if (remoteMode) await attachCadenceUiRoutes(app, { remote: true });
 // Maps, workflow saves with recovery copies and Build all confirmations with
 // one revision per item. Other routes keep the default JSON limit.
-app.use(['/api/export', '/api/projects', '/api/pipeline/save', '/api/build/start'], express.json({ limit: '2mb', verify: keepDigest }));
+app.use(['/api/export', '/api/projects', '/api/pipeline/save', '/api/build/start', '/api/design-review'], express.json({ limit: '2mb', verify: keepDigest }));
 // COMPOSE-STRAT-TAB-1: /api/stratum-ui/* reads its own request bodies, all but the saved flows.
 const readJson = express.json({ verify: keepDigest });
 app.use((req, res, next) => (/^\/api\/stratum-ui\/(?!specs(\/|$))/i.test(req.path) ? next() : readJson(req, res, next)));
