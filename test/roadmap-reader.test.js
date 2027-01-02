@@ -371,10 +371,12 @@ test('a kept reading ends with an edited, an added and a removed record', async 
   assert.deepEqual(look().said, ['Edited', 'Second', undefined]);
   await settle();
   record('APP-3', 'Added');
-  assert.deepEqual(look().said, ['Edited', 'Second', 'Added']);
+  const added = look();
+  assert.deepEqual([added.said, added.codes], [['Edited', 'Second', 'Added'], ['APP-3']]);
   await settle();
   rmSync(join(records, 'APP-2'), { recursive: true });
-  assert.deepEqual(look().said, ['Edited', undefined, 'Added']);
+  const removed = look();
+  assert.deepEqual([removed.said, removed.codes], [['Edited', undefined, 'Added'], []]);
 });
 
 test('a record written twice within a second with the same length shows its second text', async (t) => {
@@ -384,6 +386,7 @@ test('a record written twice within a second with the same length shows its seco
   assert.equal(look().said[0], 'Text A');
   record('APP-1', 'Text B');
   assert.equal(look().said[0], 'Text B');
+  assert.deepEqual(look().codes, ['APP-1']);
   assert.ok(look().reads > 0, 'a record this fresh is read again, also where the file system keeps coarse times');
 });
 
@@ -408,28 +411,6 @@ test('after an edit only that record is read, and once it is a second old it is 
     assert.deepEqual(seen.said, ['Edited', 'Second', undefined]);
   }
   assert.deepEqual(look().codes, []);
-});
-
-test('a second write of the same length within a second shows, and only that record is read', async (t) => {
-  const { record, look, settle } = await sharedRoadmap(t);
-  await settle();
-  for (const text of ['Text A', 'Text B']) {
-    record('APP-1', text);
-    const seen = look();
-    assert.deepEqual([seen.said[0], seen.codes], [text, ['APP-1']]);
-  }
-});
-
-test('an added record is the only one read, and a removed one is gone without reading the others', async (t) => {
-  const { records, record, look, settle } = await sharedRoadmap(t);
-  await settle();
-  record('APP-3', 'Added');
-  const added = look();
-  assert.deepEqual([added.said, added.codes], [['First', 'Second', 'Added'], ['APP-3']]);
-  await settle();
-  rmSync(join(records, 'APP-2'), { recursive: true });
-  const removed = look();
-  assert.deepEqual([removed.said, removed.codes], [['First', undefined, 'Added'], []]);
 });
 
 test('a changed plan has its own record read again, and no other', async (t) => {
