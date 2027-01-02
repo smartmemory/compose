@@ -9,18 +9,24 @@ const TOKEN = /\/\/[^\n]*|\/\*[^]*?\*\/|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|
 const ENCODING = /^(?:utf-?8|base64|hex|latin1|ascii|r|w|a)$/i;
 const HOLE = '\0';
 const WIDE = 100; // a folder with more files than this has no single reader: what lists it is marked tree-wide
+const COMPARES = /\.(?:startsWith|endsWith|includes)$/; // what is given to one of these is looked for in another text
 const COMMON = 3; // a file name that more files than this share says nothing by itself
 
-/** Every path a source file puts together: a list of segments, where HOLE stands for what is only known while it runs. */
+/**
+ * Every path a source file puts together: a list of segments, where HOLE stands for what is only known while it runs. `compared`: it is
+ * only held against another text.
+ */
 export function builtPaths(text) {
   const out = [], tokens = text.match(TOKEN) ?? [];
-  let path = null, sep = null, computed = false;
-  const end = () => { if (path !== null) out.push({ segments: path.split('/').filter((s) => s !== '').map((s) => s.replace(/^\0+$/, HOLE)), computed }); path = null; sep = null; };
+  let path = null, sep = null, computed = false, compared = false;
+  const end = () => { if (path !== null) out.push({ segments: path.split('/').filter((s) => s !== '').map((s) => s.replace(/^\0+$/, HOLE)), computed, compared }); path = null; sep = null; };
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i], c = t[0];
     if (/^\s/.test(t) || t.startsWith('//') || t.startsWith('/*')) continue;
     const isText = t.length > 1 && (c === "'" || c === '"' || c === '`');
     if (isText || /^[A-Za-z_$]/.test(t)) {
+      if (sep === ',' && next(tokens, i) === ':') { end(); continue; } // the next field of an object
+      if (COMPARES.test(t) && next(tokens, i) === '(') { end(); compared = true; i = tokens.indexOf('(', i); continue; }
       if (t === 'import' && next(tokens, i) === '(') { end(); computed = true; i = tokens.indexOf('(', i); continue; }
       const piece = isText ? textOf(t) : HOLE, goesOn = path !== null && sep;
       if (path !== null && sep) path += (sep === ',' ? '/' : '') + piece;
@@ -28,7 +34,7 @@ export function builtPaths(text) {
       sep = null;
       if (!isText && goesOn) i = afterCall(tokens, i);
     } else if ((c === ',' || c === '+') && path !== null && !sep) sep = c;
-    else { end(); computed = false; }
+    else { end(); computed = compared = false; }
   }
   end();
   return out;
@@ -84,26 +90,34 @@ export function counted(files) {
   return { folders, names };
 }
 
-/** How the source file `f` with the built paths `paths` can read `target`, in words, or null. */
+/**
+ * How the source file `f` with the built paths `paths` can read `target`: { why, owner, alone }, or null. `owner`: it names the folder the
+ * file lies in, or the file itself. `alone`: only the file's name agrees, and the folder is not known. Then it counts when there is no owner.
+ * Product code that compares a text reads nothing. A test does so to pick its files from a list.
+ */
 export function reads(f, paths, target, counts, { code = false } = {}) {
   const parts = target.split('/'), base = parts.at(-1), from = posix.dirname(f) === '.' ? '' : posix.dirname(f);
   const common = (counts.names.get(base) ?? 0) > COMMON;
   const narrow = (depth) => depth > 0 && (counts.folders.get(parts.slice(0, depth).join('/')) ?? 0) <= WIDE;
   const folder = (depth) => parts.slice(0, depth).join('/') + '/';
-  for (const { segments, computed } of paths) {
+  const isTest = /^tests?\//.test(f), at = (why, depth) => ({ why, owner: depth >= parts.length - 1 });
+  let alone = null;
+  for (const { segments, computed, compared } of paths) {
+    if (compared && !isTest) continue;
     const { rest, places } = starts(segments, from);
     if (!rest.length) continue;
     for (const place of places) {
       if (place && !target.startsWith(place + '/')) continue;
       const found = follow(rest, parts, place ? place.split('/').length : 0);
       if (!found) continue;
-      if (found.kind === 'name' && !code) return 'names ' + target;
-      if (found.kind === 'open' && (narrow(found.depth) || (found.depth && computed) || (found.exact && !common))) return 'reads a file of ' + folder(found.depth);
-      if (found.kind === 'folder' && narrow(found.depth) && (!code || computed)) return 'reads ' + folder(found.depth);
+      if (found.kind === 'name' && !code) return at('names ' + target, parts.length);
+      if (found.kind === 'open' && (narrow(found.depth) || (found.depth && computed) || (found.exact && !common))) return at('reads a file of ' + folder(found.depth), found.depth);
+      if (found.kind === 'folder' && narrow(found.depth) && (!code || computed)) return at('reads ' + folder(found.depth), found.depth);
     }
     if (code) continue;
-    const at = rest.lastIndexOf(base); // from a folder that has a name of its own
-    if (at >= 0 && (!common || (at && rest[at - 1] === parts.at(-2)))) return 'names ' + target;
+    const last = rest.lastIndexOf(base); // from a folder that has a name of its own
+    if (last > 0 && rest[last - 1] === parts.at(-2)) return at('names ' + target, parts.length);
+    if (last >= 0 && !common) alone = { why: 'names ' + target, alone: true };
   }
-  return null;
+  return alone;
 }

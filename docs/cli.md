@@ -436,7 +436,7 @@ A test that is known green on this content does not run again. Every run of the 
 These run again:
 
 - the test files that changed, and the tests that import or name a changed file, also through a helper or a program
-- the tests that can read a changed data file: they name it, its folder, or a path that is put together in the code. An `import()` with a computed path reads its whole folder
+- the tests that can read a changed data file: they name it, its folder, or a path that is put together in the code. An `import()` with a computed path reads its whole folder. A file name without its folder counts only when no code names that folder, and a text that product code only compares with is no path
 - the tests that use a package whose installed version changed, also through another package, and the tests that load the screens of a checkout beside this one that changed
 - every test marked `tree-wide`, and every test of a kind whose setup file or runner configuration changed, as soon as a file other than a text for people differs
 - every file that was red or did not end, and every file with a skipped or todo test: a test that did not run has no result

@@ -98,13 +98,14 @@ const pathsOf = (body) => { if (!builtFrom.has(body)) builtFrom.set(body, builtP
 
 /** Source file -> why it reads something that changed, for what no import says: a path put together in the code, or a package. */
 function readers(changed, outside, files, text) {
-  const found = new Map(), counts = counted([...files, ...changed]), skip = new Set(changed);
+  const found = new Map(), counts = counted([...files, ...changed]), skip = new Set(changed), owned = new Map();
+  const readsIt = (f, c) => reads(f, pathsOf(text(f)), c, counts, { code: CODE.test(c) });
+  const hasOwner = (c) => { if (!owned.has(c)) owned.set(c, [...files].some((f) => CODE.test(f) && f !== c && readsIt(f, c)?.owner)); return owned.get(c); };
   for (const f of files) {
     if (!CODE.test(f) || skip.has(f)) continue;
-    const body = text(f), paths = pathsOf(body);
     let why = null;
-    for (const c of changed) if ((why = reads(f, paths, c, counts, { code: CODE.test(c) }))) break;
-    why ??= outside.map((one) => usesOutside(f, body, one, files)).find(Boolean) ?? null;
+    for (const c of changed) { const one = readsIt(f, c); if (one && !(one.alone && hasOwner(c))) { why = one.why; break; } }
+    why ??= outside.map((one) => usesOutside(f, text(f), one, files)).find(Boolean) ?? null;
     if (why) found.set(f, why);
   }
   return found;
