@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { validateFeature, validateProject } from '../lib/feature-validator.js';
+import { reconcileProject } from '../lib/feature-reconciler.js';
 import { writeRoadmap as generateRoadmapFile } from '../lib/roadmap-gen.js';
 
 function newFixture() {
@@ -600,4 +601,58 @@ describe('COMP-ROADMAP-RT validator findings', () => {
     assert.ok(!findings.some((f) => newKinds.includes(f.kind)),
       JSON.stringify(findings.map((f) => f.kind)));
   });
+});
+
+// BUG-COMPOSE-CHECK-SOURCE-SCHEMA-1 round 3: after enrollment the roadmap record decides; feature.json is the earlier copy.
+function enrolledFixture({ record, fileStatus, vision, rows = [], killed = false }) {
+  const root = newFixture();
+  writeRoadmap(root, rows);
+  writeFeatureFolder(root, 'FEAT-1', { 'design.md': '# d', ...(killed && { 'killed.md': 'stopped' }) },
+    { code: 'FEAT-1', status: fileStatus, description: 'desc' });
+  writeVisionState(root, [{ id: '00000000-0000-0000-0000-000000000001', type: 'feature', featureCode: 'FEAT-1', status: vision }]);
+  if (record) {
+    const records = '.compose/roadmaps/cut/records';
+    const sha = 'a'.repeat(64);
+    writeFileSync(join(root, '.compose', 'compose.json'), JSON.stringify({ workspaceId: 'desk' }));
+    writeFileSync(join(root, '.compose', 'roadmap-portfolio.json'), JSON.stringify({
+      version: 1,
+      enrollment: { workspace: 'desk', project: 'app', digest: sha, revision: sha, catalog: sha, evidence: sha },
+      products: [{ id: 'app', root: '.', projects: [{ id: 'app', records, resources: [{ kind: 'folder', path: '.' }] }] }],
+    }));
+    mkdirSync(join(root, records, 'FEAT-1'), { recursive: true });
+    writeFileSync(join(root, records, 'FEAT-1', 'feature.json'),
+      JSON.stringify({ code: 'FEAT-1', description: 'desc', status: record, level: 'feature', links: [] }));
+  }
+  return root;
+}
+
+const statusFindings = async (root) => (await validateFeature(root, 'FEAT-1')).findings
+  .filter((f) => /^(STATUS_MISMATCH|KILLED_STATUS)/.test(f.kind));
+
+test('record COMPLETE and vision complete: a stale feature.json reports nothing', async () => {
+  const root = enrolledFixture({ record: 'COMPLETE', fileStatus: 'IN_PROGRESS', vision: 'complete' });
+  assert.deepEqual(await statusFindings(root), []);
+});
+
+test('record IN_PROGRESS and vision complete still reports, naming the record', async () => {
+  const root = enrolledFixture({ record: 'IN_PROGRESS', fileStatus: 'COMPLETE', vision: 'complete' });
+  const found = await statusFindings(root);
+  assert.deepEqual(found.map((f) => [f.kind, f.severity, f.detail]), [['STATUS_MISMATCH_FEATUREJSON_VS_VISION_STATE', 'error',
+    'roadmap record says IN_PROGRESS, vision-state says COMPLETE']]);
+});
+
+test('without a record the feature.json status is still compared', async () => {
+  const root = enrolledFixture({ fileStatus: 'IN_PROGRESS', vision: 'complete' });
+  assert.deepEqual((await statusFindings(root)).map((f) => f.detail), ['feature.json says IN_PROGRESS, vision-state says COMPLETE']);
+});
+
+test('the ROADMAP row is compared with the record, not the stale feature.json', async () => {
+  const rows = [{ code: 'FEAT-1', status: 'COMPLETE' }];
+  assert.deepEqual(await statusFindings(enrolledFixture({ record: 'COMPLETE', fileStatus: 'IN_PROGRESS', vision: 'complete', rows })), []);
+});
+
+test('validate --fix plans the board status from the record', async () => {
+  const root = enrolledFixture({ record: 'BLOCKED', fileStatus: 'PLANNED', vision: 'complete' });
+  const { plan } = await reconcileProject(root, { classes: ['status_fj_vision'] });
+  assert.deepEqual(plan.map((p) => p.after), ['blocked']);
 });
