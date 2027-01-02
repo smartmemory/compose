@@ -193,7 +193,7 @@ test('on a phone the newest interval starts in view and earlier periods stay rea
 
 test('a record stays open when its product links arrive and closes back to the same work', async ({ page }) => {
   await monitor(page, async ({ area, write, ws }) => {
-    writeFileSync(join(ws, '.compose', 'roadmap-portfolio.json'), JSON.stringify({
+    const portfolio = () => writeFileSync(join(ws, '.compose', 'roadmap-portfolio.json'), JSON.stringify({
       version: 1, products: [{ id: 'globe', name: 'Atlas', root: 'atlas' }],
     }));
     const directory = join(ws, 'atlas', 'docs', 'features', 'MAP-1');
@@ -205,16 +205,19 @@ test('a record stays open when its product links arrive and closes back to the s
       'TEST-1': { product: 'ATLAS', project: 'ATLAS', title: 'Label only', state: 'review', dispatched_at: day(-1, 11) },
       'TEST-2': { product: 'Atlas', project: 'Atlas', title: 'Ready one', state: 'ready', ready_at: day(-1, 10) },
     });
-    // Delay the request, then allow the real workspace reader to answer it.
+    // Cards wait for the first links. Later links arrive by a refresh: delay that request,
+    // then allow the real workspace reader to answer it.
     const gate = Promise.withResolvers();
     const route = '**/api/roadmap/reader';
-    await page.route(route, async request => { await gate.promise; await request.continue(); });
     const card = area.locator('.pm-card');
     const row = area.locator('button.pm-row').filter({ hasText: 'Ready one' });
     const dialog = page.getByRole('dialog', { name: 'Monitor evidence' });
     try {
       await page.reload();
       await expect(card).toHaveCount(3);
+      portfolio();
+      await page.route(route, async request => { await gate.promise; await request.continue(); });
+      await page.getByRole('button', { name: 'Refresh data' }).click();
       await row.click();
       await expect(dialog).toContainText('TEST-2');
     } finally { gate.resolve(); }

@@ -1,6 +1,7 @@
 // Two real projects, one shared activity source. Each has work named TEST-1.
 // A switch must not transfer the visit mark, selected work or product filters.
 import { test, expect } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
 import { copyFileSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { makeSandbox, startServer, startCockpit, stopAll } from '../scripts/flows/flow-env.mjs';
@@ -16,7 +17,9 @@ async function projects(page, check, { question = false } = {}) {
     ([id, title, at]) => [id, { title, state: 'landed', landed_at: new Date(at).toISOString() }])) }));
   const start = Date.now() - 60000;
   const original = ['TEST-1', 'Publish report', start];
-  const env = { COMPOSE_PROCESS_QUEUES_DIR: dirname(a), COMPOSE_PROCESS_EXTRA: 'studio=' + b };
+  const token = randomUUID(); // switching a project needs one, and this server is the test's own
+  const env = { COMPOSE_PROCESS_QUEUES_DIR: dirname(a), COMPOSE_PROCESS_EXTRA: 'studio=' + b,
+    COMPOSE_API_TOKEN: token, VITE_COMPOSE_API_TOKEN: token };
   const before = new Map([...Object.keys(env), 'COMPOSE_FLEET_OWNER_QUEUE'].map(k => [k, process.env[k]]));
   const faults = [];
   let server, ui;

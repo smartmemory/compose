@@ -32,13 +32,13 @@ test('a project day opens workspace receipts, then returns from the exact attemp
     const target = button(monitor, '2.0.2');
     await target.click();
     await expect(target).toHaveAttribute('aria-pressed', 'true');
-    const bar = monitor.locator('.pm-sky').getByRole('button', { name: /Dispatched 6/ });
+    const bar = monitor.locator('.pm-sky').getByRole('button', { name: /Dispatched 14/ });
     await bar.press('Enter');
-    await expect(popup).toContainText('6 records');
+    await expect(popup).toContainText('14 records');
     const search = popup.getByLabel('Find in these records');
     await search.fill('accounts');
     await button(popup, 'Next items').click();
-    await expect(popup).toContainText('5–5 of 5');
+    await expect(popup).toContainText('13–13 of 13');
     const url = page.url();
     const replay = button(popup, 'Replay workspace activity');
     await expect(replay).toBeVisible();
@@ -63,7 +63,7 @@ test('a project day opens workspace receipts, then returns from the exact attemp
     await button(page, 'Return to Monitor').click();
     await expect(replay).toBeFocused();
     await expect(search).toHaveValue('accounts');
-    await expect(popup).toContainText('5–5 of 5');
+    await expect(popup).toContainText('13–13 of 13');
     await page.keyboard.press('Escape');
     await expect(bar).toBeFocused();
     await expect(monitor.getByLabel('Monitor period')).toHaveValue('7');
@@ -75,8 +75,9 @@ test('a project day opens workspace receipts, then returns from the exact attemp
     expect(readFileSync(journal)).toEqual(original);
   }, null, {
     from: yesterday.setHours(11, 0, 0, 0),
-    queue: ({ visit }) => Object.fromEntries(['Export accounts', 'Check accounts', 'Add accounts', 'Update accounts',
-      'Read accounts', 'Review taxes'].map((title, i) => [i ? 'TEST-' + i : 'TEST-EXPORT', {
+    // One more than the 12 rows of a popup page mention accounts.
+    queue: ({ visit }) => Object.fromEntries(['Export accounts', ...Array.from({ length: 12 }, (_, i) => 'Check accounts ' + (i + 1)),
+      'Review taxes'].map((title, i) => [i ? 'TEST-' + i : 'TEST-EXPORT', {
         ...row(title, visit.from + 120000), target_release: i ? '2.0.2' : '2.1.0',
       }])),
   });
