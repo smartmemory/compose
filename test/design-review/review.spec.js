@@ -46,8 +46,23 @@ const escapes = (address) => `<!doctype html><body><button id="go">Approve</butt
 
 const UNSENT = 'This form still has unsent text or choices. Save it, or press Cancel, before you open another one.';
 
+/** Presses a button of the page. The rare ones stand behind More in the bar. */
+async function pressIn(page, name) {
+  const button = page.getByRole('button', { name, exact: true });
+  await expect(button.or(page.getByRole('button', { name: 'More', exact: true })).first()).toBeVisible();
+  if (!await button.isVisible()) await page.getByRole('button', { name: 'More', exact: true }).click();
+  await button.click();
+}
+
+/** The bar is one line, and the mockup starts right under it. */
+async function oneLine(page) {
+  const bar = await page.locator('[data-bar]').boundingBox();
+  expect(bar.height).toBeLessThan(45);
+  for (const frame of await page.locator('iframe').all()) expect((await frame.boundingBox()).y - bar.y).toBeLessThan(110);
+}
+
 async function bring(page, { title, html, submit = 'Save mockup', open = 'Add a mockup' }) {
-  await page.getByRole('button', { name: open }).click();
+  await pressIn(page, open);
   await page.getByLabel('One HTML file').setInputFiles({ name: 'mockup.html', mimeType: 'text/html', buffer: Buffer.from(html) });
   if (title) await page.getByLabel('Name of the mockup').fill(title);
   await page.getByRole('button', { name: submit }).click();
@@ -72,6 +87,7 @@ test('a note leads back to its state after a restart, and a mockup cannot reach 
     await page.getByRole('button', { name: 'Open its mockups' }).click();
     await bring(page, { title: 'Releases', html: offers('First') });
     await expect(page.locator('[data-example]')).toBeVisible();
+    await oneLine(page);
 
     await shown(1).getByLabel('Filter').fill('late work');
     await shown(1).getByRole('button', { name: 'Select row 3' }).click();
@@ -138,7 +154,7 @@ test('a note leads back to its state after a restart, and a mockup cannot reach 
     const choice = (name) => page.getByRole('combobox', { name, exact: true });
     const next = { name: 'mockup.html', mimeType: 'text/html', buffer: Buffer.from(offers('Third')) };
     await choice('Mockup').selectOption({ label: 'Releases' });
-    await page.getByRole('button', { name: 'Add a revision' }).click();
+    await pressIn(page, 'Add a revision');
     await page.getByLabel('One HTML file').setInputFiles(next);
     await choice('Mockup').selectOption({ label: 'Escapes' });
     await expect(page.getByText(UNSENT)).toBeVisible();
@@ -155,6 +171,8 @@ test('a note leads back to its state after a restart, and a mockup cannot reach 
 
     // More than a note can keep: the page says what is left out before it is saved, and again on the way back.
     await bring(page, { title: 'Many', html: MANY });
+    await page.getByRole('button', { name: '1 more scene' }).click();
+    await expect(page.locator('[data-scenes-left]')).toBeVisible();
     await expect(page.locator('[data-scenes-left]')).toHaveText('1 more scene of this mockup cannot be listed here. Compose takes up to 40.');
     await page.getByRole('button', { name: 'Pin a note' }).click();
     await shown(1).locator('h1').click();
@@ -170,19 +188,21 @@ test('a note leads back to its state after a restart, and a mockup cannot reach 
     await expect(page.locator('[data-not-kept]')).toHaveText('Never known, because the mockup did not tell it: selected item and inspector.');
 
     await bring(page, { title: 'Long list', html: LONG_LIST });
-    await page.getByRole('button', { name: 'Name its scenes' }).click();
+    await pressIn(page, 'Name its scenes');
     await shown(1).locator('select').click();
     const hours = page.getByRole('form', { name: 'Scenes' });
     await expect(hours.locator('[data-left]')).toHaveText('1 more entry of this list cannot be named here. Compose takes up to 40, each with a name.');
     for (let hour = 0; hour < 40; hour += 1) await hours.locator('select').nth(hour).selectOption('example');
     await hours.getByRole('button', { name: 'Save scenes' }).click();
+    await page.getByRole('button', { name: '1 more scene' }).click();
+    await expect(page.locator('[data-scenes-left]')).toBeVisible();
     await expect(page.locator('[data-scenes-left]')).toHaveText('1 more scene of this mockup cannot be listed here. Compose takes up to 40.');
 
     // A click beside a form closes it. What is typed, chosen or ticked in it and not saved keeps it open.
     const beside = () => page.getByRole('heading', { name: 'Mockups of MOCK-1' }).click();
     const closes = async (form) => { await expect(form).toBeVisible(); await beside(); await expect(form).toHaveCount(0); };
     const stays = async (form) => { await beside(); await page.waitForTimeout(200); await expect(form).toBeVisible(); };
-    const press = (name) => page.getByRole('button', { name, exact: true }).click();
+    const press = (name) => pressIn(page, name);
     /** Another form's button leaves this one open as it is, opens nothing, and says why. */
     const refuses = async (form, ...names) => {
       for (const name of names) {
@@ -272,8 +292,18 @@ test('a note leads back to its state after a restart, and a mockup cannot reach 
     await press('Compare with revision 2');
     await expect(shown(2).locator('h1')).toBeVisible();
     await expect(words).toHaveValue('not sent yet');
+    // What stands behind More is reached with the keyboard too, and Escape gives the focus back.
+    const more = page.getByRole('button', { name: 'More', exact: true });
+    await more.press('Enter');
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Add a revision' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(more).toBeFocused();
+    await staysHere(() => press('Choose this design (revision 2)'));
     await staysHere(() => press('End comparison'));
     await noteForm.getByRole('button', { name: 'Cancel' }).click();
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await oneLine(page);
     await press('End comparison');
     await expect(shown(2).locator('h1')).toHaveCount(0);
     await openState('a later thought').click();

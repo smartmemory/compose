@@ -1,7 +1,9 @@
 // One revision of a mockup: its preview, scenes, notes and design choices. A comparison shows two of these.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { usePanelDismiss } from '../components/cockpit/useDismissable.js';
 import { button, signed } from '../components/shared/RecordDiscussions.jsx';
+import { act, Item, More } from './Bar.jsx';
 import { ChoiceForm, ChoiceList, NoteForm, NoteList, UnsentWords } from './Notes.jsx';
 import { cutWords, returnTo } from './returnTo.js';
 import { PickHelp, SceneBar, SceneForm } from './Scenes.jsx';
@@ -62,7 +64,7 @@ function useReturn(row, { view, question, pageOffer }, look) {
 
 function Returned({ row, result, error }) {
   if (!row) return null;
-  return <div role="status" className="space-y-1 rounded border border-border px-2 py-1" data-returned>
+  return <div role="status" className="flex flex-wrap gap-x-4 gap-y-1 rounded border border-border px-2 py-1" data-returned>
     <p><strong>{row.reason ? 'The state this design was chosen in' : 'The state this note was made in'}</strong></p>
     {!result && !error && <p>Going back to it…</p>}
     {result?.back.length > 0 && <p>Back as it was: {sentence(result.back)}.</p>}
@@ -93,7 +95,7 @@ function usePicking({ question, view, focus }) {
   return { picking, turn, arrived };
 }
 
-export default function Pane({ workspace, mockup, revision, number, notes, choices, row, at, visit, read, forms: open, onOpen }) {
+export default function Pane({ workspace, mockup, revision, number, notes, choices, row, at, visit, read, forms: open, bar, menu, beside, onOpen }) {
   const handler = useRef(null);
   const [form, setForm] = useState(null);
   const [stopped, setStopped] = useState(null);
@@ -138,30 +140,41 @@ export default function Pane({ workspace, mockup, revision, number, notes, choic
   const target = { mockup: mockup.id, revision: revision.hash, place: form?.place };
   const close = (answer) => { setSaved(answer?.id && SAVED[form.kind] ? { kind: form.kind, id: answer.id } : null); setForm(null); pin.current?.focus(); };
 
-  return <section aria-label={`Revision ${number}`} className="min-w-0 flex-1 space-y-3">
-    <header><h3 className="font-medium">Revision {number}</h3>
-      <p className="text-muted-foreground">{revision.file} · {signed(revision)}</p>
-      {revision.outside > 0 && <p className="text-muted-foreground">It names {revision.outside} {revision.outside === 1 ? 'address' : 'addresses'} on the network. The preview blocks pictures, styles, scripts and data from the network, so parts can be missing.</p>}</header>
+  /** The design as it is now, with no place in it. */
+  const choose = async () => { if (!start(null)) return; const now = await look(); setForm({ kind: 'choice', place: { scene: now.scene, state: now.state, cut: now.cut, element: null } }); };
+
+  const controls = <>
+    <SceneBar beside={beside && number} scenes={scenes} left={scenesLeft} scene={shown.scene} known={shown.known} busy={!preview.view || (!!row && !result)} onShow={show} />
+    {shown.scene?.kind === 'example' && <span role="note" title="Example scenario. What you see is made up." className="shrink-0 rounded border border-amber-600 px-1.5 py-1" data-example>{beside ? 'Example' : 'Example, made up'}</span>}
+    {revision.outside > 0 && <More label={beside ? '!' : 'Parts can be missing'} name="Parts can be missing" mark><p className="p-1">It names {revision.outside} {revision.outside === 1 ? 'address' : 'addresses'} on the network. The preview blocks pictures, styles, scripts and data from the network, so parts can be missing.</p></More>}
+    <button ref={pin} type="button" aria-label={beside ? `Pin a note on revision ${number}` : undefined} className={act + ' ml-auto'} disabled={!preview.view} onClick={() => start('note')}>Pin a note</button>
+    {!beside && <button type="button" className={act} disabled={!preview.view} onClick={choose}>Choose this design</button>}
+  </>;
+  const rare = <div role="group" aria-label={`About revision ${number}`} className="space-y-1 border-t border-border pt-1">
+    {beside && <Item disabled={!preview.view} onClick={choose}>Choose this design (revision {number})</Item>}
+    {!preview.pageOffer?.scenes.length && <Item disabled={!preview.view} onClick={() => start('scenes')}>{scenes.length ? 'Name the scenes again' : 'Name its scenes'}{beside && ` (revision ${number})`}</Item>}
+    <p className="px-2 py-1 text-muted-foreground" data-file>Revision {number}: {revision.file} · {signed(revision)}</p></div>;
+
+  return <section aria-label={`Revision ${number}`} className="min-w-0 flex-1 space-y-2">
+    {bar && createPortal(controls, bar)}
+    {menu && createPortal(rare, menu)}
+    <h3 className={'font-medium ' + (beside ? 'lg:sr-only' : 'sr-only')}>Revision {number}</h3>
     <Returned row={row} result={result} error={preview.error} />
-    <div className="flex flex-wrap items-end gap-2">
-      <SceneBar scenes={scenes} left={scenesLeft} scene={shown.scene} known={shown.known} busy={!preview.view || (!!row && !result)} onShow={show} />
-      <button ref={pin} type="button" className={button} disabled={!preview.view} onClick={() => start('note')}>Pin a note</button>
-      <button type="button" className={button} disabled={!preview.view} onClick={async () => { if (!start(null)) return; const now = await look(); setForm({ kind: 'choice', place: { scene: now.scene, state: now.state, cut: now.cut, element: null } }); }}>Choose this design</button>
-      {!preview.pageOffer?.scenes.length && <button type="button" className={button} disabled={!preview.view} onClick={() => start('scenes')}>{scenes.length ? 'Name the scenes again' : 'Name its scenes'}</button>}
-    </div>
-    {shown.scene?.kind === 'example' && <p role="note" className="rounded border border-amber-600 px-2 py-1" data-example>Example scenario. What you see is made up.</p>}
     {picking && <PickHelp what={picking} onStop={() => turn(null)} />}
-    <div ref={forms} className="empty:hidden" onInput={changed}>
+    {saved && <Saved what={saved} />}
+    {stopped && <p role="alert">{stopped}</p>}
+    {preview.error && <p role="alert">{preview.error}</p>}
+    {/* One mockup keeps its place and has the form at its side. Of two, each has it above. */}
+    <div className={'flex flex-col gap-2' + (beside ? '' : ' lg:flex-row-reverse lg:items-start')}>
+    <div ref={forms} className={'empty:hidden' + (beside ? '' : ' lg:w-80 lg:shrink-0')} onInput={changed}>
     {form && told && <UnsentWords />}
     {form?.kind === 'note' && <NoteForm target={target} read={read} onClose={close} />}
     {form?.kind === 'choice' && <ChoiceForm target={target} notes={notes} held={held} read={read} onClose={close} />}
     {form?.kind === 'scenes' && <SceneForm mockup={mockup.id} revision={revision.hash} control={form.control} held={held} read={read} onClose={close} />}
     </div>
-    {saved && <Saved what={saved} />}
-    {stopped && <p role="alert">{stopped}</p>}
-    {preview.error && <p role="alert">{preview.error}</p>}
     {preview.document && <iframe key={preview.view} ref={preview.iframe} title={`${mockup.title}, revision ${number}`} sandbox="allow-scripts" referrerPolicy="no-referrer"
-      srcDoc={preview.document} className="h-[75vh] w-full rounded border border-border bg-white" />}
+      srcDoc={preview.document} className="h-[75vh] w-full min-w-0 rounded border border-border bg-white" />}
+    </div>
     {choices.length > 0 && <ChoiceList {...{ choices, notes, mockup, at, onOpen }} />}
     <h4 className="font-medium">Notes on revision {number}</h4>
     <NoteList {...{ notes, mockup, at, onOpen }} />

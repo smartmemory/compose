@@ -1,19 +1,20 @@
 // The scenes of one revision: choosing one, and telling Compose which control of the mockup switches them.
 import React, { useId, useState } from 'react';
 import { button, field, Form } from '../components/shared/RecordDiscussions.jsx';
+import { More, pick } from './Bar.jsx';
 import { ROUTE, sceneWords, useHeld } from './Notes.jsx';
 
 const shortened = (left, one, more) => `${left} more ${left === 1 ? one : more}`;
 
-export function SceneBar({ scenes, left, scene, known, busy, onShow }) {
-  const at = useId();
-  const cut = left > 0 && <p className="basis-full text-muted-foreground" data-scenes-left>{shortened(left, 'scene', 'scenes')} of this mockup cannot be listed here. Compose takes up to 40.</p>;
-  if (!scenes.length) return <>{cut}<p className="basis-full text-muted-foreground">No scenes are named for this revision.</p></>;
-  return <>{cut}<label htmlFor={at} className="block min-w-0 max-w-full">Scene
-      <select id={at} className={field} disabled={busy} value={scene?.id ?? ''} onChange={(event) => onShow(scenes.find((row) => row.id === event.target.value))}>
+/** `beside` is the number of this revision while it stands beside another one. */
+export function SceneBar({ scenes, left, beside, scene, known, busy, onShow }) {
+  const cut = left > 0 && <More label={beside ? `+${left}` : shortened(left, 'scene', 'scenes')} name={shortened(left, 'scene', 'scenes')} mark><p className="p-1" data-scenes-left>{shortened(left, 'scene', 'scenes')} of this mockup cannot be listed here. Compose takes up to 40.</p></More>;
+  if (!scenes.length) return <>{cut}<span className="shrink-0 text-muted-foreground">No scenes named</span></>;
+  // It takes what is left of the bar. The full words are in its list and in its title.
+  return <><select aria-label={beside ? `Scene of revision ${beside}` : 'Scene'} title={scene ? sceneWords(scene) : undefined} className={pick + ' min-w-0 max-w-72 flex-[1_1_4rem]'} disabled={busy} value={scene?.id ?? ''} onChange={(event) => onShow(scenes.find((row) => row.id === event.target.value))}>
         {!scene && <option value="">{known ? 'The mockup shows none of these' : 'Reading the mockup…'}</option>}
         {scenes.map((row) => <option key={row.id} value={row.id}>{sceneWords(row)}</option>)}
-      </select></label></>;
+      </select>{cut}</>;
 }
 
 /** The names come from the control. Whether a scene is a dated reading or an example only a person knows. */
