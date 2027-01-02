@@ -1,4 +1,4 @@
-// Unsent text in one form stops the buttons that open another one: nothing a person typed goes away without their word.
+// Unsent text in a form stops what opens another form or goes elsewhere on this page: nothing a person typed goes away without their word.
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const TICKS = ['checkbox', 'radio', 'button', 'submit'];

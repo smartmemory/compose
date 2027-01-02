@@ -44,6 +44,8 @@ const escapes = (address) => `<!doctype html><body><button id="go">Approve</butt
   link.click(); document.forms[0].requestSubmit(); go.onclick = () => { location.href = '${address}/self'; };
 </script>`;
 
+const UNSENT = 'This form still has unsent text or choices. Save it, or press Cancel, before you open another one.';
+
 async function bring(page, { title, html, submit = 'Save mockup', open = 'Add a mockup' }) {
   await page.getByRole('button', { name: open }).click();
   await page.getByLabel('One HTML file').setInputFiles({ name: 'mockup.html', mimeType: 'text/html', buffer: Buffer.from(html) });
@@ -139,7 +141,11 @@ test('a note leads back to its state after a restart, and a mockup cannot reach 
     await page.getByRole('button', { name: 'Add a revision' }).click();
     await page.getByLabel('One HTML file').setInputFiles(next);
     await choice('Mockup').selectOption({ label: 'Escapes' });
-    await expect(page.getByLabel('One HTML file')).toHaveCount(0);
+    await expect(page.getByText(UNSENT)).toBeVisible();
+    await expect(choice('Mockup').locator('option:checked')).toHaveText('Releases');
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await choice('Mockup').selectOption({ label: 'Escapes' });
+    await expect(choice('Revision').locator('option')).toHaveText(['Revision 1 (latest)']);
     await choice('Mockup').selectOption({ label: 'Releases' });
     await expect(page.getByLabel('One HTML file')).toHaveCount(0);
     await bring(page, { open: 'Add a revision', submit: 'Save as next revision', html: offers('Third') });
@@ -181,7 +187,7 @@ test('a note leads back to its state after a restart, and a mockup cannot reach 
     const refuses = async (form, ...names) => {
       for (const name of names) {
         await press(name);
-        await expect(form.locator('xpath=..').getByRole('alert')).toHaveText('This form still has unsent text or choices. Save it, or press Cancel, before you open another one.');
+        await expect(form.locator('xpath=..').getByRole('alert')).toHaveText(UNSENT);
         await page.waitForTimeout(200);
         await expect(form).toBeVisible();
         await expect(page.locator('form')).toHaveCount(1);
@@ -235,7 +241,49 @@ test('a note leads back to its state after a restart, and a mockup cannot reach 
     await design.getByLabel('Why this design').fill('it is calmer');
     await stays(design);
     await press('Save design choice');
-    await expect(page.locator('[data-row]', { hasText: 'it is calmer' })).toBeVisible();
+    const openState = (words) => page.locator('[data-row]', { hasText: words }).getByRole('link', { name: 'Open this state' });
+    await expect(openState('it is calmer')).toBeVisible();
+
+    // Going elsewhere on this page is refused in the same way, and the mockup stays where it was.
+    const words = noteForm.getByLabel(/What you want to say/);
+    const staysHere = async (leave) => {
+      await words.fill('before');
+      await words.fill('not sent yet');
+      await expect(page.getByText(UNSENT)).toHaveCount(0);
+      const address = page.url();
+      await leave();
+      await expect(noteForm.locator('xpath=..').getByRole('alert')).toHaveText(UNSENT);
+      await expect(words).toHaveValue('not sent yet');
+      expect(page.url()).toBe(address);
+    };
+    await pinNote();
+    await staysHere(() => openState('it is calmer').click());
+    await noteForm.getByRole('button', { name: 'Cancel' }).click();
+    await choice('Mockup').selectOption({ label: 'Releases' });
+    await choice('Revision').selectOption({ label: 'Revision 1' });
+    await pinNote();
+    await staysHere(() => choice('Revision').selectOption({ label: 'Revision 2' }));
+    await expect(choice('Revision').locator('option:checked')).toHaveText('Revision 1');
+    await staysHere(() => choice('Mockup').selectOption({ label: 'Escapes' }));
+    await staysHere(() => openState('a later thought').click());
+    await staysHere(() => press('All mockups'));
+    await staysHere(() => page.goBack());
+    // A comparison opens beside the form. Ending it could drop one, so that is refused too.
+    await press('Compare with revision 2');
+    await expect(shown(2).locator('h1')).toBeVisible();
+    await expect(words).toHaveValue('not sent yet');
+    await staysHere(() => press('End comparison'));
+    await noteForm.getByRole('button', { name: 'Cancel' }).click();
+    await press('End comparison');
+    await expect(shown(2).locator('h1')).toHaveCount(0);
+    await openState('a later thought').click();
+    await expect(page.locator('[data-returned]')).toContainText('Back as it was');
+    await choice('Revision').selectOption({ label: 'Revision 2' });
+    await expect(shown(2).locator('h1')).toBeVisible();
+    await page.goBack();
+    await expect(shown(1).locator('h1')).toBeVisible();
+    await press('All mockups');
+    await expect(page.getByRole('button', { name: 'Open its mockups' })).toBeVisible();
   } finally {
     await stopAll(ui?.child);
     outside.close();
