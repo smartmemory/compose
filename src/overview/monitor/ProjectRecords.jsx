@@ -47,19 +47,20 @@ function Pages({ total, page, size, set }) {
   </div>;
 }
 
-export function WorkList({ entries, inspect, table = false, start = 0, onPage }) {
-  const [offset, set] = useState(start);
-  const [sort, order] = useState(false);
+// `place` = {page, sort, set} keeps the page and the order outside, as Command center does in the address.
+export function WorkList({ entries, inspect, table = false, start = 0, onPage, place }) {
+  const [kept, keep] = useState({ page: start, sort: false });
+  const { page: offset, sort, set = keep } = place ?? kept;
   const targets = table && entries.some(entry => entry.row.target);
   const size = table ? 8 : 12;
   const page = Math.min(offset, Math.max(0, Math.ceil(entries.length / size) - 1));
   const rows = sort ? [...entries].sort((a, b) => a.row.status.localeCompare(b.row.status)) : entries;
   return <div className={table ? 'pm-table' : 'pm-list'} data-targets={targets || undefined}>
     {table && <div className="pm-head"><span>Project</span><span>Work</span>{targets && <span>Target</span>}<span>Model</span>
-      <button type="button" aria-pressed={sort} onClick={() => { order(!sort); set(0); }}>State ↕</button><span>Latest</span></div>}
+      <button type="button" aria-pressed={sort} onClick={() => set({ page: 0, sort: !sort })}>State ↕</button><span>Latest</span></div>}
     {rows.slice(page * size, (page + 1) * size).map(entry =>
       <Work key={entry.row.key} {...entry} table={table} targets={targets} inspect={next => inspect(next, page)} />)}
     {!rows.length && <small>No matching work in this project</small>}
-    <Pages total={entries.length} {...{ page, size }} set={n => { set(n); onPage?.(n); }} />
+    <Pages total={entries.length} {...{ page, size }} set={n => { set({ page: n, sort }); onPage?.(n); }} />
   </div>;
 }

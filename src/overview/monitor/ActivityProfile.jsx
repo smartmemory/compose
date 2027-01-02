@@ -126,7 +126,9 @@ export function Dashboard({ read, roadmap, selection, workspaceId, data, open, s
   const end = selection.end ?? dayKey(new Date(read.asOf));
   const period = useMemo(() => daysEnding(end, days), [end, days]);
   const change = (patch, keepRecord = false) => {
-    const next = { ...selection, ...monitorScope(selection), end, days, ...(!keepRecord && { page: null, record: null }), ...patch };
+    const moved = 'days' in patch || 'end' in patch; // another period is another table, read from its first page
+    const next = { ...selection, ...monitorScope(selection), end, days, ...(!keepRecord && { page: null, record: null }),
+      ...(moved && { listPage: null }), ...patch };
     history.replaceState(history.state, '', withMonitor(location.search, workspaceId, next));
     window.dispatchEvent(new Event('compose:reader-place'));
   };

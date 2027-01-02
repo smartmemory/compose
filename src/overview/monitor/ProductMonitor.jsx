@@ -91,7 +91,7 @@ function WorkspaceProducts(props) {
   });
   const update = patch => {
     const narrowed = 'product' in patch || 'status' in patch;
-    select(workspaceId, { ...scope, layout, ...(narrowed && { page: null, record: null }), ...patch });
+    select(workspaceId, { ...scope, layout, ...(narrowed && { page: null, record: null, listPage: null }), ...patch });
   };
   // Use the project-qualified link. An older plan change can predate this Monitor interval.
   const leave = url => pushUrl(url, detail && { monitorEvidence: { workspace: workspaceId, layout, detail } });

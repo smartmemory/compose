@@ -30,6 +30,13 @@ function windowTitle(buckets) {
   return first === last ? first : first + ' to ' + last;
 }
 
+// The address holds the page and the order, so a way back lands on the same rows.
+const tablePlace = (selection, update) => ({
+  page: selection.listPage ?? 0,
+  sort: selection.listSort === 'state',
+  set: ({ page, sort }) => update({ listPage: page || null, listSort: sort ? 'state' : null }),
+});
+
 export function ProductViews({ groups, layout, inspect, selection, period, update, brief, read, savedChoices }) {
   const [cursor, point] = useState(null);
   const [choices, pick] = useState(savedChoices ?? {});
@@ -49,7 +56,7 @@ export function ProductViews({ groups, layout, inspect, selection, period, updat
     </div>
     {!total ? <p>No matching records in this period. {(selection.status || selection.product) &&
       <button type="button" onClick={() => update({ product: '', status: '' })}>All products and states</button>}</p> :
-      table ? <WorkList table inspect={next => inspect(next)} entries={groups.flatMap(group =>
+      table ? <WorkList table place={tablePlace(selection, update)} inspect={next => inspect(next)} entries={groups.flatMap(group =>
         group.rows.map(row => ({ group, row }))).sort((a, b) => latest(a.row, b.row))} /> :
       <div className={'pm-grid pm-' + layout}>{groups.map(group =>
         <ProjectCard key={group.key} {...{ group, layout, cursor, point }} active={choices[group.key]}
