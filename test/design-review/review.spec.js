@@ -22,6 +22,14 @@ const offers = (name) => `<!doctype html><title>${name}</title><main><h1>${name}
 /** A mockup that tells Compose nothing. Its list switches its scenes. */
 const PLAIN = '<!doctype html><title>Plain</title><h1>Plain</h1><select><option value="am">Morning</option><option value="pm">Evening</option></select>';
 
+/** A mockup that tells Compose more than a note can keep: 41 scenes with the last one showing, 21 filters, and a long project. */
+const MANY = `<!doctype html><title>Many</title><h1>Many</h1><script>
+  let filters = Object.fromEntries(Array.from({ length: 21 }, (_, n) => ['f' + n, 'on']));
+  composeReview.declare({ scenes: Array.from({ length: 41 }, (_, n) => ({ id: 's' + n, label: 'Scene ' + n, kind: 'example' })),
+    read: () => ({ scene: 's40', project: 'x'.repeat(301), release: 'R1', filters, selected: null, inspector: null }), restore: (state) => { filters = { ...filters, ...state.filters }; } });
+</script>`;
+const LONG_LIST = `<!doctype html><title>Long list</title><h1>Long list</h1><select>${Array.from({ length: 41 }, (_, n) => `<option value="${n}">Hour ${n}</option>`).join('')}</select>`;
+
 /** A page that wants out in every way it can. */
 const escapes = (address) => `<!doctype html><body><button id="go">Approve</button><a id="link" href="${address}/link">away</a><form action="${address}/form"><button>send</button></form><script>
   const tell = (what) => { document.body.dataset[what] = 'refused'; };
@@ -139,17 +147,54 @@ test('a note leads back to its state after a restart, and a mockup cannot reach 
     await choice('Mockup').selectOption({ label: 'Escapes' });
     await expect(choice('Revision').locator('option')).toHaveText(['Revision 1 (latest)']);
 
+    // More than a note can keep: the page says what is left out before it is saved, and again on the way back.
+    await bring(page, { title: 'Many', html: MANY });
+    await expect(page.locator('[data-scenes-left]')).toHaveText('1 more scene of this mockup cannot be listed here. Compose takes up to 40.');
+    await page.getByRole('button', { name: 'Pin a note' }).click();
+    await shown(1).locator('h1').click();
+    const cut = ['The scene it shows is not in the list of scenes, so none is kept.', 'Only 20 of its filters can be kept. A link brings back those and no others.',
+      'Its project cannot be kept, because it is longer than 300 characters or not plain text.'];
+    for (const words of cut) await expect(page.locator('[data-kept]')).toContainText(words);
+    await expect(page.locator('[data-kept]')).toContainText('does not tell Compose its selected item and inspector, so');
+    await page.getByLabel(/What you want to say/).fill('too much of it');
+    await page.getByRole('button', { name: 'Save note' }).click();
+    await page.locator('[data-row]', { hasText: 'too much of it' }).getByRole('link', { name: 'Open this state' }).click();
+    await expect(page.locator('[data-returned]')).toContainText('Back as it was: the release, a part of the filters, and the element “Many”.');
+    for (const words of cut) await expect(page.locator('[data-returned] [data-cut]')).toContainText(words);
+    await expect(page.locator('[data-not-kept]')).toHaveText('Never known, because the mockup did not tell it: selected item and inspector.');
+
+    await bring(page, { title: 'Long list', html: LONG_LIST });
+    await page.getByRole('button', { name: 'Name its scenes' }).click();
+    await shown(1).locator('select').click();
+    const hours = page.getByRole('form', { name: 'Scenes' });
+    await expect(hours.locator('[data-left]')).toHaveText('1 more entry of this list cannot be named here. Compose takes up to 40, each with a name.');
+    for (let hour = 0; hour < 40; hour += 1) await hours.locator('select').nth(hour).selectOption('example');
+    await hours.getByRole('button', { name: 'Save scenes' }).click();
+    await expect(page.locator('[data-scenes-left]')).toHaveText('1 more scene of this mockup cannot be listed here. Compose takes up to 40.');
+
     // A click beside a form closes it. What is typed, chosen or ticked in it and not saved keeps it open.
     const beside = () => page.getByRole('heading', { name: 'Mockups of MOCK-1' }).click();
     const closes = async (form) => { await expect(form).toBeVisible(); await beside(); await expect(form).toHaveCount(0); };
     const stays = async (form) => { await beside(); await page.waitForTimeout(200); await expect(form).toBeVisible(); };
     const press = (name) => page.getByRole('button', { name, exact: true }).click();
+    /** Another form's button leaves this one open as it is, opens nothing, and says why. */
+    const refuses = async (form, ...names) => {
+      for (const name of names) {
+        await press(name);
+        await expect(form.locator('xpath=..').getByRole('alert')).toHaveText('This form still has unsent text or choices. Save it, or press Cancel, before you open another one.');
+        await page.waitForTimeout(200);
+        await expect(form).toBeVisible();
+        await expect(page.locator('form')).toHaveCount(1);
+        await expect(page.locator('[data-picking]')).toHaveCount(0);
+      }
+    };
     const upload = page.getByRole('form', { name: 'New mockup' });
     await press('Add a mockup');
     await closes(upload);
     await press('Add a mockup');
     await page.getByLabel('One HTML file').setInputFiles({ ...next, buffer: Buffer.from(PLAIN) });
     await stays(upload);
+    await refuses(upload, 'Add a revision', 'Pin a note');
     await page.getByLabel('Name of the mockup').fill('Plain');
     await press('Save mockup');
     await expect(upload).toHaveCount(0);
@@ -161,6 +206,7 @@ test('a note leads back to its state after a restart, and a mockup cannot reach 
     await nameScenes();
     await scenes.getByLabel('Morning').selectOption('example');
     await stays(scenes);
+    await refuses(scenes, 'Name its scenes', 'Choose this design');
     await expect(scenes.getByLabel('Morning')).toHaveValue('example');
     await scenes.getByRole('button', { name: 'Cancel' }).click();
 
@@ -171,6 +217,7 @@ test('a note leads back to its state after a restart, and a mockup cannot reach 
     await pinNote();
     await noteForm.getByLabel(/What you want to say/).fill('half a thought');
     await stays(noteForm);
+    await refuses(noteForm, 'Pin a note', 'Choose this design', 'Name its scenes', 'Add a revision');
     await expect(noteForm.getByLabel(/What you want to say/)).toHaveValue('half a thought');
     await press('Save note');
     await expect(page.locator('[data-row]', { hasText: 'half a thought' })).toBeVisible();
@@ -181,6 +228,7 @@ test('a note leads back to its state after a restart, and a mockup cannot reach 
     await press('Choose this design');
     await design.getByRole('checkbox', { name: 'half a thought' }).uncheck();
     await stays(design);
+    await refuses(design, 'Choose this design', 'Add a revision');
     await design.getByRole('checkbox', { name: 'half a thought' }).check();
     await closes(design);
     await press('Choose this design');

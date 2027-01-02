@@ -2,9 +2,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { usePanelDismiss } from '../components/cockpit/useDismissable.js';
 import { button, signed } from '../components/shared/RecordDiscussions.jsx';
-import { ChoiceForm, ChoiceList, NoteForm, NoteList } from './Notes.jsx';
+import { ChoiceForm, ChoiceList, NoteForm, NoteList, UnsentWords } from './Notes.jsx';
 import { cutWords, returnTo } from './returnTo.js';
 import { PickHelp, SceneBar, SceneForm } from './Scenes.jsx';
+import { useOpenForm } from './unsent.js';
 import { usePreview } from './usePreview.js';
 
 const STOPPED = { link: 'The mockup tried to open a link. A preview cannot leave its frame.', form: 'The mockup tried to send a form. A preview sends nothing.' };
@@ -92,7 +93,7 @@ function usePicking({ question, view, focus }) {
   return { picking, turn, arrived };
 }
 
-export default function Pane({ workspace, mockup, revision, number, notes, choices, row, at, visit, read, onOpen }) {
+export default function Pane({ workspace, mockup, revision, number, notes, choices, row, at, visit, read, forms: open, onOpen }) {
   const handler = useRef(null);
   const [form, setForm] = useState(null);
   const [stopped, setStopped] = useState(null);
@@ -108,6 +109,7 @@ export default function Pane({ workspace, mockup, revision, number, notes, choic
   // A click beside the open form closes it and leaves the focus where the person clicked.
   const held = useRef(false);
   const forms = usePanelDismiss(Boolean(form), () => setForm(null), { subject: form, hold: () => held.current });
+  const { told, changed } = useOpenForm(open, form, forms, held);
   useEffect(() => { if (form) forms.current?.querySelector('textarea, select, input')?.focus(); }, [form]);
 
   handler.current = async (message) => {
@@ -131,7 +133,8 @@ export default function Pane({ workspace, mockup, revision, number, notes, choic
     else await preview.question(preview.pageOffer.frame, 'restore', { scene: scene.id, state: {} });
     look();
   }
-  const start = (what) => { setForm(null); setStopped(null); setSaved(null); turn(what); };
+  /** Opens nothing while a form of this library holds unsent text. */
+  const start = (what) => { if (!open.free()) return false; setForm(null); setStopped(null); setSaved(null); turn(what); return true; };
   const target = { mockup: mockup.id, revision: revision.hash, place: form?.place };
   const close = (answer) => { setSaved(answer?.id && SAVED[form.kind] ? { kind: form.kind, id: answer.id } : null); setForm(null); pin.current?.focus(); };
 
@@ -143,12 +146,13 @@ export default function Pane({ workspace, mockup, revision, number, notes, choic
     <div className="flex flex-wrap items-end gap-2">
       <SceneBar scenes={scenes} left={scenesLeft} scene={shown.scene} known={shown.known} busy={!preview.view || (!!row && !result)} onShow={show} />
       <button ref={pin} type="button" className={button} disabled={!preview.view} onClick={() => start('note')}>Pin a note</button>
-      <button type="button" className={button} disabled={!preview.view} onClick={async () => { start(null); const now = await look(); setForm({ kind: 'choice', place: { scene: now.scene, state: now.state, cut: now.cut, element: null } }); }}>Choose this design</button>
+      <button type="button" className={button} disabled={!preview.view} onClick={async () => { if (!start(null)) return; const now = await look(); setForm({ kind: 'choice', place: { scene: now.scene, state: now.state, cut: now.cut, element: null } }); }}>Choose this design</button>
       {!preview.pageOffer?.scenes.length && <button type="button" className={button} disabled={!preview.view} onClick={() => start('scenes')}>{scenes.length ? 'Name the scenes again' : 'Name its scenes'}</button>}
     </div>
     {shown.scene?.kind === 'example' && <p role="note" className="rounded border border-amber-600 px-2 py-1" data-example>Example scenario. What you see is made up.</p>}
     {picking && <PickHelp what={picking} onStop={() => turn(null)} />}
-    <div ref={forms} className="empty:hidden">
+    <div ref={forms} className="empty:hidden" onInput={changed}>
+    {form && told && <UnsentWords />}
     {form?.kind === 'note' && <NoteForm target={target} read={read} onClose={close} />}
     {form?.kind === 'choice' && <ChoiceForm target={target} notes={notes} held={held} read={read} onClose={close} />}
     {form?.kind === 'scenes' && <SceneForm mockup={mockup.id} revision={revision.hash} control={form.control} held={held} read={read} onClose={close} />}

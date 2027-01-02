@@ -54,6 +54,10 @@ export function ChoiceForm({ target, notes, held, read, onClose }) {
     make={(typed) => ({ action: 'choose', ...body(target), ...typed, openNotes: open })} />;
 }
 
+export function UnsentWords() {
+  return <p role="alert" className="mb-2">This form still has unsent text or choices. Save it, or press Cancel, before you open another one.</p>;
+}
+
 function Row({ row, mockup, current, onOpen, children }) {
   const place = { feature: mockup.feature, mockup: mockup.id, revision: row.revision, at: row.id };
   return <li className={'space-y-1 border-l-2 pl-2 ' + (current ? 'border-accent' : 'border-border')} aria-current={current || undefined} data-row={row.id}>

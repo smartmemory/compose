@@ -7,7 +7,9 @@ import { useWorkspace } from '../contexts/WorkspaceContext.jsx';
 import { isRemoteMode } from '../lib/wsUrl.js';
 import { usePlace } from './address.js';
 import { FeatureChoice, ImportForm } from './Library.jsx';
+import { UnsentWords } from './Notes.jsx';
 import Pane from './Pane.jsx';
+import { useOpenForm, useOpenForms } from './unsent.js';
 import { ask } from './usePreview.js';
 
 /** `path` and `query` name what to read; null reads nothing. What was read last stays while it is read again, but not in a new `visit`. */
@@ -39,7 +41,7 @@ function Revisions({ mockup, revision, other, go, place }) {
   </div>;
 }
 
-function MockupView({ workspace, library, mockup, place, go, read }) {
+function MockupView({ workspace, library, mockup, place, go, read, forms }) {
   const at = useAnswer(workspace, '/return', place.at ? { id: place.at } : null, place.visit);
   const revision = mockup.revisions.find((row) => row.hash === place.revision) ?? (place.revision ? null : mockup.revisions.at(-1));
   if (!revision) return <p role="alert">This revision is not in this mockup.</p>;
@@ -51,7 +53,7 @@ function MockupView({ workspace, library, mockup, place, go, read }) {
     <Revisions {...{ mockup, revision, other, go, place }} />
     {at.error && <p role="alert">The state this link names cannot be opened: {at.error}</p>}
     {at.data && revision !== latest && <p>The mockup has moved on since. You see revision {mockup.revisions.indexOf(revision) + 1}, the one this is about.</p>}
-    <div className="flex flex-col gap-6 lg:flex-row">{shown.map((row) => <Pane key={row.hash} {...{ workspace, mockup, read }} revision={row} number={mockup.revisions.indexOf(row) + 1}
+    <div className="flex flex-col gap-6 lg:flex-row">{shown.map((row) => <Pane key={row.hash} {...{ workspace, mockup, read, forms }} revision={row} number={mockup.revisions.indexOf(row) + 1}
       notes={of(library.notes, row)} choices={of(library.choices, row)} at={place.at} visit={place.visit} row={at.data?.row.revision === row.hash ? at.data.row : null} onOpen={go} />)}</div>
   </div>;
 }
@@ -63,6 +65,9 @@ function FeatureLibrary({ workspace, place, go }) {
   const [adding, setAdding] = useState(null);
   useEffect(() => { setAdding((was) => (was?.mockup && was.mockup.id !== mockup?.id ? null : was)); }, [mockup?.id]);
   const form = usePanelDismiss(Boolean(adding), () => setAdding(null), { subject: adding });
+  const forms = useOpenForms();
+  const { told, changed } = useOpenForm(forms, adding, form);
+  const add = (next) => { if (forms.free()) setAdding(next); };
   if (error && !data) return <p role="alert">{error}</p>;
   if (!data) return <p role="status">Reading…</p>;
   const added = (answer) => { setAdding((was) => (was === adding ? null : was)); if (answer) go({ feature: place.feature, mockup: answer.id }); };
@@ -72,12 +77,12 @@ function FeatureLibrary({ workspace, place, go }) {
     <div className="flex flex-wrap items-end gap-2">
       {data.mockups.length > 0 && <label>Mockup<select className={field} value={mockup?.id ?? ''} onChange={(event) => go({ feature: place.feature, mockup: event.target.value })}>
         {!mockup && <option value="">Choose…</option>}{data.mockups.map((row) => <option key={row.id} value={row.id}>{row.title}</option>)}</select></label>}
-      <button type="button" className={button} onClick={() => setAdding({ mockup: null })}>Add a mockup</button>
-      {mockup && <button type="button" className={button} onClick={() => setAdding({ mockup })}>Add a revision</button>}</div>
-    {adding && (!adding.mockup || adding.mockup.id === mockup?.id) && <div ref={form}><ImportForm key={adding.mockup ? adding.mockup.revisions.at(-1).hash : 'new'} feature={place.feature} mockup={adding.mockup} last={mockup?.revisions.at(-1).hash} read={read} onClose={added} /></div>}
+      <button type="button" className={button} onClick={() => add({ mockup: null })}>Add a mockup</button>
+      {mockup && <button type="button" className={button} onClick={() => add({ mockup })}>Add a revision</button>}</div>
+    {adding && (!adding.mockup || adding.mockup.id === mockup?.id) && <div ref={form} onInput={changed}>{told && <UnsentWords />}<ImportForm key={adding.mockup ? adding.mockup.revisions.at(-1).hash : 'new'} feature={place.feature} mockup={adding.mockup} last={mockup?.revisions.at(-1).hash} read={read} onClose={added} /></div>}
     {data.mockups.length === 0 && !adding && <p>This feature has no mockup yet.</p>}
     {place.mockup && !mockup && <p role="alert">This mockup is not in this project.</p>}
-    {mockup && <MockupView key={mockup.id} {...{ workspace, library: data, mockup, place, go, read }} />}
+    {mockup && <MockupView key={mockup.id} {...{ workspace, library: data, mockup, place, go, read, forms }} />}
   </div>;
 }
 
