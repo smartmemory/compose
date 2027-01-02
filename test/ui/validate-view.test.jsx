@@ -44,6 +44,10 @@ describe('ValidateView', () => {
     const { unmount } = render(<ValidateView />);
     expect(await screen.findByText(/Checked on version aaaaaaa with uncommitted changes/)).toBeTruthy();
     unmount();
+    mockValidate(validateResponse({ composeVersion: '9.8.7', version: { commit: 'b'.repeat(40), uncommitted: false } }));
+    const named = render(<ValidateView />);
+    expect(await screen.findByText(/Checked by Compose 9\.8\.7 on version bbbbbbb/)).toBeTruthy();
+    named.unmount();
     mockValidate(validateResponse());
     render(<ValidateView />);
     expect(await screen.findByText(/Checked on version unknown/)).toBeTruthy();

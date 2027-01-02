@@ -125,7 +125,7 @@ export default function ValidateView({ featureCode }) {
         {data && !data.unavailable && <div className="px-3 py-2 text-xs text-muted-foreground">
           {data.scope ? (data.feature_code || 'Project') : 'Scope unconfirmed'} · {Number.isFinite(Date.parse(data.validated_at))
             ? new Date(data.validated_at).toLocaleString('en-US') : 'Time unavailable'}
-          <span className="block">Checked on {versionWords(data.version)}. Only the records of the project were checked here.</span>
+          <span className="block">Checked{data.composeVersion ? ` by Compose ${data.composeVersion}` : ''} on {versionWords(data.version)}. Only the records of the project were checked here.</span>
         </div>}
         {error && <div className="px-3 py-2 text-destructive text-xs">{lostWords('The check', error)}</div>}
         {data?.unavailable && !error && (

@@ -6,7 +6,8 @@
  *     Surfaces `compose validate` (lib/feature-validator.js validateFeature/
  *     validateProject) as structured JSON for the cockpit Validate view.
  *     Read-only; local-only (no network xref resolution); degrades, never 500s.
- *     `version` is the version of the project that was checked (server/work-version.js). For a feature,
+ *     `version` is the version of the project that was checked (server/work-version.js). `composeVersion` is
+ *     the version of the Compose that ran the check, as /api/health reports it (never for a remote client). For a feature,
  *     `review` names the version under review, its findings with the commits they were made for and what
  *     is still missing (COMP-ROOM-REVIEW B-VA); a remote client gets no `review`. An answer with
  *     `unavailable` has `findings: null`: nothing was checked, which is not the same as nothing found.
@@ -20,6 +21,8 @@
 import { workVersion as defaultWorkVersion } from './work-version.js';
 import { reviewSummary as defaultReviewSummary } from '../lib/review-view.js';
 import { fromPhone } from './auth-middleware.js';
+import { runningIdentity as defaultRunningIdentity } from '../lib/release-identity.js';
+import { healthIdentity } from './release-record.js';
 import {
   validateFeature as defaultValidateFeature,
   validateProject as defaultValidateProject,
@@ -47,6 +50,7 @@ export function attachValidateRoutes(app, {
   validateProject = defaultValidateProject,
   workVersion = defaultWorkVersion,
   reviewSummary = defaultReviewSummary,
+  runningIdentity = defaultRunningIdentity,
   remote = false,
 } = {}) {
   app.get('/api/validate', async (req, res) => {
@@ -71,7 +75,8 @@ export function attachValidateRoutes(app, {
       const findings = Array.isArray(result.findings) ? result.findings : [];
       // Pass the validator result through verbatim + add the severity rollup.
       const review = scope === 'feature' && !remote && !fromPhone(req) ? { review: reviewSummary(root, featureCode, req.workspace.id) } : {};
-      return res.json({ ...result, bySeverity: summarizeFindings(findings), version, ...review });
+      const composeVersion = healthIdentity(remote || fromPhone(req), runningIdentity).running?.version;
+      return res.json({ ...result, bySeverity: summarizeFindings(findings), version, ...(composeVersion && { composeVersion }), ...review });
     } catch (err) {
       // validateCode throws INVALID_INPUT on a malformed feature code → 400.
       if (err && err.code === 'INVALID_INPUT') {

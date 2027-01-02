@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "compose/review-evidence",
   "title": "Review evidence (COMP-ROOM-REVIEW 061, 101, B-VA)",
-  "description": "What is under review and what landed, read from the private work journal, the host settings and Git. Read only and loopback only. GET /api/review-evidence?featureCode= answers `evidence` (404 unknown feature, 409 workspace changed, 503 {unavailable:true} when a record cannot be read). GET /api/review-evidence/compare?work=&from=&to= answers `comparison` (404 no such version). GET /api/validate carries `version` (server/work-version.js) and, for a feature and never for a remote client, `review` as `validateReview`. A null value is not known. It never stands for zero.",
+  "description": "What is under review and what landed, read from the private work journal, the host settings and Git. Read only and loopback only. GET /api/review-evidence?featureCode= answers `evidence` (404 unknown feature, 409 workspace changed, 503 {unavailable:true} when a record cannot be read). GET /api/review-evidence/compare?work=&from=&to= answers `comparison` (404 no such version). GET /api/validate carries `version` (server/work-version.js), `composeVersion` (the Compose that ran the check, never for a remote client) and, for a feature and never for a remote client, `review` as `validateReview`. A null value is not known. It never stands for zero.",
   "definitions": {
     "commits": {
       "type": "object",

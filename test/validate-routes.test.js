@@ -113,6 +113,23 @@ describe('GET /api/validate (injected stubs)', () => {
     assert.equal(c.feature.length, 0);
   });
 
+  test('names the Compose version that ran the check, and not to a remote client', async () => {
+    for (const remote of [false, true]) {
+      const app = express();
+      app.use((req, _res, nextFn) => { req.workspace = { id: 'ws-1', root: '/repo/one' }; nextFn(); });
+      attachValidateRoutes(app, {
+        validateProject: async () => ({ scope: 'project', findings: [] }),
+        runningIdentity: () => ({ version: '9.8.7' }),
+        remote,
+      });
+      const httpServer = createServer(app);
+      await new Promise((done) => httpServer.listen(0, '127.0.0.1', done));
+      servers.push({ httpServer });
+      const { body } = await getValidate(`http://127.0.0.1:${httpServer.address().port}`);
+      assert.equal(body.composeVersion, remote ? undefined : '9.8.7');
+    }
+  });
+
   test('feature scope → calls validateFeature with (root, code) and returns its findings', async () => {
     const c = mkCalls();
     const featureFindings = [
