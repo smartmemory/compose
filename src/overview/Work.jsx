@@ -27,7 +27,10 @@ export function Efforts({ data, compact = false, open, filter, state, area = '',
   const scoped = inArea(listed, area);
   const results = compact ? scoped : scoped.filter((e) => (state === 'all' || e.state === state) && matches(query, e.name, e.id));
   const where = area ? areaName(data.areas, area) ?? area : null;
-  const groups = byArea(results, data.areas).filter((g) => !area || g.id === area);
+  // With a state picked, an area without such work is left out. One that could not be read stays, since that is not "none".
+  const narrowed = !compact && state !== 'all' && !data.effortsUnread;
+  const groups = byArea(results, data.areas).filter((g) =>
+    (!area || g.id === area) && (!narrowed || g.efforts.length || g.unavailable));
   return (
     <section data-visual="panel" className="efforts">
       <div className="sectionHead">

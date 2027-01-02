@@ -92,6 +92,18 @@ describe('COMP-OVERVIEW-1 work areas and links', () => {
     expect(wave.textContent).toBe('2 steps · 1 held');
   });
 
+  it('with a state picked, areas without such work are left out, and come back with all states', async () => {
+    open('?view=first&tab=work');
+    const status = await screen.findByLabelText('Effort status');
+    fireEvent.change(status, { target: { value: 'held' } });
+    await waitFor(() => expect(screen.queryByTestId('overview-group-9')).toBeNull());
+    expect(screen.queryByTestId('overview-group-2')).toBeNull();
+    expect(within(screen.getByTestId('overview-group-5')).getByText('Wave one')).toBeTruthy();
+    expect(screen.queryByText('No active work in this area.')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Effort status'), { target: { value: 'all' } });
+    await waitFor(() => expect(screen.getByTestId('overview-group-9')).toBeTruthy());
+  });
+
   it('follows a cross-area prerequisite and its downstream work with the citation, then Back', async () => {
     open('?view=first&tab=work');
     fireEvent.click((await screen.findAllByTitle(/^Wave one/))[0]);
