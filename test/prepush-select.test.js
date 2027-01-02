@@ -4,7 +4,7 @@ import './helpers/git-env-scrub.js';
 import { pollUntil } from './helpers/poll-until.js';
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
@@ -590,8 +590,10 @@ test('keep green: page tests are recorded by vitest, and an error outside of a t
   assert.deepEqual(greens(w).filter((f) => f.startsWith('src/')), ['src/good.test.js'], 'not the red one, and none with a skipped or todo test: ' + red.stdout + red.stderr);
   w.put('src/bad.test.js', page('expect(x).toBe(2)')); w.g('commit', '-q', '-a', '-m', 'c'); // the link stays untracked
   const next = w.planPush();
-  assert.deepEqual(next.p.ui, ['src/bad.test.js', 'src/during.test.js', 'src/skip.test.js', 'src/suite.test.js', 'src/todo.test.js']);
-  assert.ok(next.kept.includes('src/good.test.js'));
+  // A runner box links every single package. Of a linked vitest nobody knows the files, so there the green page test runs again too.
+  const linked = lstatSync(join(ROOT, 'node_modules', 'vitest')).isSymbolicLink(), again = linked ? ['src/good.test.js'] : [];
+  assert.deepEqual(next.p.ui, ['src/bad.test.js', 'src/during.test.js', ...again, 'src/skip.test.js', 'src/suite.test.js', 'src/todo.test.js']);
+  assert.equal(next.kept.includes('src/good.test.js'), !linked);
   w.put('src/bad.test.js', page("setTimeout(() => { throw new Error('loose') }, 0); await new Promise((r) => setTimeout(r, 50))")); w.g('commit', '-q', '-a', '-m', 'c');
   w.g('commit', '-q', '--allow-empty', '-m', 'c');
   rmSync(join(w.env.COMPOSE_PREPUSH_STORE, 'world'), { recursive: true });

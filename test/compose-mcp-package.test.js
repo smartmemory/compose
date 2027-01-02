@@ -1,4 +1,5 @@
 // tree-wide: asks npm which files the compose-mcp package holds
+import './helpers/git-env-scrub.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
